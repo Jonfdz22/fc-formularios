@@ -1,0 +1,1492 @@
+/* ==========================================================================
+   FC FORMULARIOS V4 — CONTROLADOR PRINCIPAL Y GESTIÓN DE INTERFAZ (UI)
+   ========================================================================== */
+
+// Variables de estado global
+window.DATABASE_SW = leerJSONSeguro("fc_conv_db", []);
+if (!Array.isArray(window.DATABASE_SW)) window.DATABASE_SW = [];
+
+window.FORMULAS_PROPIAS = leerJSONSeguro("fc_formulas_propias", []);
+if (!Array.isArray(window.FORMULAS_PROPIAS)) window.FORMULAS_PROPIAS = [];
+
+// Unir fórmulas propias a la base de datos al inicio
+window.FORMULAS_PROPIAS.forEach(fp => {
+  if (!fp) return;
+  if (!fp.tipo_pintura) fp.tipo_pintura = fp.linea || "BASE AGUA";
+  if (!fp.base_color) fp.base_color = fp.base || "EXTRA WHITE";
+
+  // Si no tiene arreglo de colorantes pero tiene texto de fórmula, parsearlo
+  if (!Array.isArray(fp.colorantes) || fp.colorantes.length === 0) {
+    if (typeof fp.formula === "string" && fp.formula.trim()) {
+      fp.colorantes = [];
+      const lineas = fp.formula.split("\n");
+      lineas.forEach(l => {
+        const p = l.includes("=") ? l.split("=") : l.split(":");
+        if (p.length < 2) return;
+        const nom = p[0].trim();
+        const cant = p.slice(1).join("=").trim();
+        const u128 = typeof parsearCantidad === "function" ? parsearCantidad(cant) : 0;
+        if (u128) {
+          const oz = u128 / 128;
+          fp.colorantes.push({
+            tinta: nom,
+            oz_litro: oz,
+            oz_galon: oz * 4,
+            oz_cubeta: oz * 20
+          });
+        }
+      });
+    }
+  }
+
+  if (!window.DATABASE_SW.find(f => f.codigo === fp.codigo && (f.base_color || f.base) === fp.base_color && (f.tipo_pintura || f.linea) === fp.tipo_pintura)) {
+    window.DATABASE_SW.push(fp);
+  }
+});
+
+window.HISTORIAL_PREP = leerJSONSeguro("fc_hist_prep", []);
+if (!Array.isArray(window.HISTORIAL_PREP)) window.HISTORIAL_PREP = [];
+
+window.CONTADOR_SUCURSAL = parseInt(localStorage.getItem("fc_contador") || "0", 10);
+window.busquedaActual = [];
+window.busquedaEmerald = [];
+window.emeraldContexto = null;
+window.prepTemporal = null;
+window.etiquetaTemporal = null;
+
+let histPaginaActual = 1;
+let histDatosFiltrados = [];
+let debounceTimerBuscar = null;
+let debounceTimerPrep = null;
+
+/* ==================== TEMA (CLARO / OSCURO) ==================== */
+
+if (localStorage.getItem("fc_tema") === "light") {
+  document.body.classList.add("light-mode");
+}
+
+function toggleTema() {
+  document.body.classList.toggle("light-mode");
+  localStorage.setItem("fc_tema", document.body.classList.contains("light-mode") ? "light" : "dark");
+}
+
+/* ==================== PESTAÑAS Y NAVEGACIÓN ==================== */
+
+function cambiarTab(id, btn) {
+  if (id === 'tab-db') id = 'tab-config';
+  document.querySelectorAll(".tab-content").forEach(t => t.classList.remove("activo"));
+  document.querySelectorAll(".tab-btn").forEach(b => b.classList.remove("activo"));
+  const target = document.getElementById(id);
+  if (target) target.classList.add("activo");
+  if (btn) btn.classList.add("activo");
+
+  if (id === 'tab-hist') {
+    inicializarFiltrosHistorial();
+    aplicarFiltrosHistorial();
+  } else if (id === 'tab-comp') {
+    llenarDatalistComparar();
+  } else if (id === 'tab-config') {
+    actualizarResumenDB();
+    renderGestorCatalogo();
+  } else if (id === 'tab-inicio') {
+    actualizarDashboard();
+  } else if (id === 'tab-clientes') {
+    if (typeof renderizarListaClientes === 'function') renderizarListaClientes();
+  } else if (id === 'tab-igualar') {
+    if (typeof renderizarSesionMezclador === 'function') renderizarSesionMezclador();
+  }
+}
+
+function irATab(id) {
+  if (id === 'tab-db') id = 'tab-config';
+  const b = document.querySelector(`.tab-btn[data-target="${id}"]`);
+  if (b) cambiarTab(id, b);
+  window.scrollTo({ top: 0, behavior: 'smooth' });
+}
+
+function guardarOrdenPestañas() {
+  const orden = Array.from(document.querySelectorAll('.tab-btn')).map(t => t.dataset.target);
+  localStorage.setItem('fc_tab_order', JSON.stringify(orden));
+}
+
+function cargarOrdenPestañas() {
+  const ordenGuardado = localStorage.getItem('fc_tab_order');
+  if (ordenGuardado) {
+    try {
+      const orden = JSON.parse(ordenGuardado);
+      const contenedor = document.getElementById('tabsContainer');
+      const botones = {};
+      document.querySelectorAll('.tab-btn').forEach(b => { botones[b.dataset.target] = b; });
+      orden.forEach(target => {
+        if (botones[target] && contenedor) contenedor.appendChild(botones[target]);
+      });
+    } catch (e) {}
+  }
+}
+
+/* ==================== BÚSQUEDA GENERAL DE FÓRMULAS (SW) ==================== */
+
+function buscarSW() {
+  const q = document.getElementById('inputBuscarSW')?.value.trim() || '';
+  const brand = document.getElementById('filtroMarcaBusqueda')?.value || 'TODAS';
+  const line = document.getElementById('filtroLineaBusqueda')?.value || 'TODAS';
+  const msg = document.getElementById('msgBusqueda');
+  const cont = document.getElementById('resultadoBusqueda');
+
+  if (!q) {
+    if (msg) msg.textContent = 'Escribe un código o nombre de color.';
+    if (cont) cont.style.display = 'none';
+    return;
+  }
+
+  const hits = (window.DATABASE_SW || [])
+    .map(f => ({ f, score: coincidenciaTexto(f, q) }))
+    .filter(x => x.score > 0)
+    .filter(x => (brand === 'TODAS' || (x.f.marca || 'SHERWIN WILLIAMS') === brand) && (line === 'TODAS' || x.f.tipo_pintura === line))
+    .sort((a, b) => b.score - a.score)
+    .slice(0, 80)
+    .map(x => x.f);
+
+  if (!hits.length) {
+    if (msg) msg.textContent = 'No se encontraron coincidencias. Prueba solo con parte del código o nombre.';
+    if (cont) cont.style.display = 'none';
+    return;
+  }
+
+  if (msg) msg.textContent = `${hits.length} coincidencia(s) encontrada(s).`;
+  window.busquedaActual = hits;
+
+  if (cont) {
+    cont.innerHTML = hits.map((f, i) => {
+      const tono = obtenerTonoEstimado(f);
+      return `
+      <div class="item-resultado">
+        <div class="prep-header-with-swatch">
+          <span class="swatch-preview-box" style="background: #${tono.hex};" title="Tono: #${tono.hex}"></span>
+          <div style="flex: 1; min-width: 0;">
+            <h4>${safe(f.codigo)} — ${safe(f.nombre)} ${f.esPropia ? '<span style="background:#a855f7; color:white; padding:2px 6px; border-radius:4px; font-size:0.65rem; font-weight:bold;">PROPIA</span>' : ''} ${f.base_color === 'N/A' ? '<span class="badge-na">Sin fórmula</span>' : ''}</h4>
+            <p class="small-note" style="margin-bottom:8px;">
+              Marca: <b>${safe(f.marca || 'SHERWIN WILLIAMS')}</b> · Base: <b>${safe(f.base_color)}</b> · Línea: ${safe(f.tipo_pintura)} · RGB: <b>#${tono.hex}</b>
+            </p>
+          </div>
+        </div>
+        ${f.base_color !== 'N/A' ? `
+          <div class="fila" style="margin-bottom:0; margin-top:8px;">
+            <button class="btn secundario" onclick="cargarFormulaSW('LITRO', ${i})">🧪 Litro</button>
+            <button class="btn secundario" onclick="cargarFormulaSW('GALON', ${i})">🥫 Galón</button>
+            <button class="btn secundario" onclick="cargarFormulaSW('CUBETA', ${i})">🪣 Cubeta</button>
+          </div>` : ''}
+      </div>
+    `;
+    }).join('');
+    cont.style.display = 'block';
+  }
+}
+
+function buscarSWDebounced() {
+  clearTimeout(debounceTimerBuscar);
+  debounceTimerBuscar = setTimeout(buscarSW, 250);
+}
+
+/* ==================== BÚSQUEDA PARA PREPARAR ==================== */
+
+function buscarParaPreparar() {
+  window.emeraldContexto = null;
+  const q = document.getElementById('prepBuscar')?.value.trim() || '';
+  const origen = document.getElementById('prepFiltroOrigen')?.value || 'TODOS';
+  const base = document.getElementById('prepFiltroBase')?.value || 'TODAS';
+  const brand = document.getElementById('prepFiltroMarca')?.value || 'TODAS';
+  const cont = document.getElementById('prepResultados');
+
+  const fuente = (window.DATABASE_SW || []);
+  let hits = [];
+
+  if (!q && origen === 'PROPIAS') {
+    hits = fuente
+      .filter(f => f.esPropia)
+      .slice(0, 100);
+  } else if (!q) {
+    if (cont) cont.innerHTML = '<p class="small-note">Escribe un código o nombre para buscar, o selecciona <b>"⭐ Solo Fórmulas Propias"</b> para ver tus creaciones.</p>';
+    return;
+  } else {
+    hits = fuente
+      .map(f => ({ f, score: coincidenciaTexto(f, q) }))
+      .filter(x => x.score > 0)
+      .filter(x => {
+        if (origen === 'PROPIAS' && !x.f.esPropia) return false;
+        if (origen === 'CATALOGO' && x.f.esPropia) return false;
+        const tipoPintura = x.f.tipo_pintura || x.f.linea || 'BASE AGUA';
+        if (base !== 'TODAS' && tipoPintura !== base) return false;
+        const marcaFormula = x.f.marca || 'SHERWIN WILLIAMS';
+        if (brand !== 'TODAS' && marcaFormula !== brand) return false;
+        return true;
+      })
+      .sort((a, b) => b.score - a.score)
+      .slice(0, 100)
+      .map(x => x.f);
+  }
+
+  if (!hits.length) {
+    if (cont) cont.innerHTML = '<p>No se encontraron resultados. Revisa los filtros o intenta con menos caracteres.</p>';
+    return;
+  }
+
+  window.busquedaActual = hits;
+  if (cont) {
+    cont.innerHTML = hits.map((f, i) => generarHTMLPreparar(f, i)).join('');
+    bindEventosPreparar(hits);
+  }
+}
+
+function buscarParaPrepararDebounced() {
+  clearTimeout(debounceTimerPrep);
+  debounceTimerPrep = setTimeout(buscarParaPreparar, 250);
+}
+
+function generarHTMLPreparar(f, i) {
+  const isNA = f.base_color === "N/A";
+  const badgePropia = f.esPropia ? '<span style="background:#a855f7; color:white; padding:2px 6px; border-radius:4px; font-size:0.65rem; font-weight:bold; margin-left:6px; text-transform:uppercase;">PROPIA</span>' : '';
+  const tono = obtenerTonoEstimado(f);
+
+  return `
+    <div class="prep-item">
+      <div class="prep-header-with-swatch">
+        <span class="swatch-preview-box" style="background: #${tono.hex};" title="Tono: #${tono.hex}"></span>
+        <div style="flex: 1; min-width: 0;">
+          <div class="prep-titulo">
+            ${safe(f.codigo)} — ${safe(f.nombre)} ${badgePropia} ${isNA ? '<span class="badge-na">N/A - Sin Fórmula</span>' : ''}
+          </div>
+          <div class="prep-sub">
+            <span class="badge-base">BASE: ${safe(f.base_color)}</span>
+            <span>| Línea: ${safe(f.tipo_pintura)}</span>
+            <span>| Marca: <b>${safe(f.marca || 'N/A')}</b></span>
+            <span>| RGB: <b>#${tono.hex}</b></span>
+            <span>| Pág: ${safe(f.pagina || 'N/A')}</span>
+          </div>
+        </div>
+      </div>
+      
+      ${!isNA ? `
+      <div class="prep-opciones">
+        <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:10px; margin-bottom:8px;">
+          <label style="display:flex; align-items:center; gap:6px; cursor:pointer;">
+            <input type="checkbox" id="chk-exacto-${i}" onchange="recalcularActual(${i}, '')"> Mostrar fracciones exactas (1/256, 1/512)
+          </label>
+          <label style="display:flex; align-items:center; gap:6px; font-size:0.85rem;">
+            ⚙️ Máquina:
+            <select id="sel-maquina-${i}" onchange="recalcularActual(${i}, '')" style="padding:4px 8px; font-size:0.82rem; border-radius:6px; background:var(--bg-card); color:var(--txt);">
+              <option value="64" ${f.maquina == 32 ? '' : 'selected'}>64ths (Arquitectónica / SW)</option>
+              <option value="32" ${f.maquina == 32 ? 'selected' : ''}>32nds (Solvente / Taller)</option>
+            </select>
+          </label>
+        </div>
+        <div class="prep-botones">
+          <button class="btn secundario" onclick="verFormulaPreparar(${i}, 'LITRO', 1, '')">🧪 Litro</button>
+          <button class="btn secundario" onclick="verFormulaPreparar(${i}, 'GALON', 4, '')">🥫 Galón</button>
+          <button class="btn secundario" onclick="verFormulaPreparar(${i}, 'CUBETA', 19, '')">🪣 Cubeta</button>
+          <button class="btn secundario" onclick="verFormulaCustom(${i}, '')">➕ Otro...</button>
+        </div>
+      </div>` : ''}
+
+      <div class="prep-detalle" id="detalle-${i}">
+        <div class="prep-detalle-header">
+          <h4 style="margin: 0; color: var(--primario);">🎨 Fórmula a preparar</h4>
+          <span class="small-note">Revisa el tono estimado y la dosificación de tintas</span>
+        </div>
+        <div class="prep-formula-txt" id="formula-txt-${i}"></div>
+        
+        <div class="fila">
+          <label style="flex: 1.2;">Producto:
+            <input type="text" id="prod-${i}" list="listaProductosDatalist" placeholder="Selecciona o escribe producto..." style="text-transform: uppercase;">
+          </label>
+          <label style="flex: 1.2;">👥 Cliente:
+            <input type="text" id="cliente-${i}" list="listaClientesDatalist" placeholder="Selecciona o escribe cliente...">
+          </label>
+          <label style="flex: 1;">Comentarios:
+            <input type="text" id="com-${i}" placeholder="Opcional">
+          </label>
+          
+          <label style="flex: 0.8;">👤 Operador:
+            <input type="text" id="operador-${i}" class="campo-operador" readonly tabindex="-1" value="${typeof textoOperadorVisible === "function" ? textoOperadorVisible() : ""}" title="Se registra con tu usuario" style="font-weight: bold; text-transform: uppercase;">
+          </label>
+        </div>
+        
+        <div style="display: flex; gap: 18px; flex-wrap: wrap; margin-bottom: 12px; font-size: 0.88rem;">
+          <label style="display: flex; align-items: center; gap: 8px; cursor: pointer;">
+            <input type="checkbox" id="chk-formula-${i}" checked> 📋 Incluir fórmula en etiqueta DYMO
+          </label>
+          <label style="display: flex; align-items: center; gap: 8px; cursor: pointer;">
+            <input type="checkbox" id="chk-cliente-${i}" checked> 👤 Imprimir nombre de cliente en etiqueta
+          </label>
+        </div>
+        <button class="btn exito" onclick="prepararEImprimir(${i}, '')">🏷️ Ver Etiqueta y Fórmula</button>
+      </div>
+    </div>
+  `;
+}
+
+function bindEventosPreparar(res) {
+  // Los campos de Producto y Operador ahora usan autocompletado nativo con datalist
+}
+
+function recalcularActual(index, prefix = "") {
+  if (window.prepTemporal && window.prepTemporal.index === index && (window.prepTemporal.prefix || "") === prefix) {
+    verFormulaPreparar(index, window.prepTemporal.unidad, window.prepTemporal.cap, prefix);
+  }
+}
+
+function verFormulaPreparar(index, unidad, cap, prefix = "") {
+  const fuenteDatos = prefix === "em-" ? window.busquedaEmerald : window.busquedaActual;
+  const f = fuenteDatos[index];
+  if (!f) return;
+
+  const cols = Array.isArray(f.colorantes) ? f.colorantes : [];
+  if (unidad === 'LITRO' && cols.length > 0 && cols.every(c => c.oz_litro === 0)) {
+    alert("⚠️ Esta fórmula no tiene cantidades registradas para 1 LT.\n\nPor favor, usa la pestaña 'Convertidor' seleccionando Galón como origen y Litro como destino.");
+    return;
+  }
+
+  window.prepTemporal = { index, unidad, cap, prefix };
+  const maquina = parseInt(document.getElementById(`sel-maquina-${prefix}${index}`)?.value || f.maquina || '64', 10);
+  const exacto = document.getElementById(`chk-exacto-${prefix}${index}`)?.checked || false;
+
+  let textoTamano = "GALÓN (4 LT)";
+  if (unidad === 'LITRO') textoTamano = "1 LT";
+  else if (unidad === 'CUBETA') textoTamano = "CUBETA (19 LT)";
+  else if (unidad === 'CUSTOM') textoTamano = cap + " LT";
+
+  const tono = obtenerTonoEstimado(f);
+  const estilo = calcularEstilosTono(tono.hex);
+
+  let htmlTexto = `
+    <div class="formula-tone-banner" style="background: #${estilo.hex}; color: ${estilo.textColor}; border: 2px solid ${estilo.cardBorder}; box-shadow: ${estilo.shadow};">
+      <div class="tone-header-meta">
+        <div class="tone-swatch-badge" style="background: ${estilo.badgeBg}; border: 1px solid ${estilo.badgeBorder}; color: ${estilo.textColor};">
+          <span class="tone-circle-swatch" style="background: #${estilo.hex}; border: 2px solid ${estilo.textColor};"></span>
+          <span class="tone-name"><strong>${safe(f.codigo)}</strong> — ${safe(f.nombre)}</span>
+        </div>
+        <div class="tone-hex-chip" style="background: ${estilo.badgeBg}; border: 1px solid ${estilo.badgeBorder}; color: ${estilo.textColor};">
+          <span>🎨 ${tono.esReal ? 'Tono cargado: #' + tono.hex : 'Tono estimado (' + tono.etiqueta + ')'}</span>
+        </div>
+      </div>
+
+      <div class="formula-header" style="background: transparent; border: none; margin-bottom: 0; box-shadow: none;">
+        <div class="header-item" style="border-color: ${estilo.dividerColor};">
+          <div class="header-label" style="color: ${estilo.labelColor};">Línea</div>
+          <div class="header-value" style="color: ${estilo.textColor};">${safe(String(f.tipo_pintura || f.linea || 'BASE AGUA').replace('BASE ', ''))}</div>
+        </div>
+        <div class="header-item" style="border-color: ${estilo.dividerColor};">
+          <div class="header-label" style="color: ${estilo.labelColor};">Tamaño</div>
+          <div class="header-value" style="color: ${estilo.highlight}; font-size: 1.35rem; font-weight: 900; letter-spacing: -0.02em;">${safe(textoTamano)}</div>
+        </div>
+        <div class="header-item">
+          <div class="header-label" style="color: ${estilo.labelColor};">Base</div>
+          <div class="header-value" style="color: ${estilo.textColor};">${safe(f.base_color || f.base || 'EXTRA WHITE')}</div>
+        </div>
+      </div>
+    </div>
+  `;
+
+  cols.forEach(c => {
+    let oz = 0;
+    if (unidad === 'LITRO') oz = c.oz_litro;
+    else if (unidad === 'CUBETA') oz = c.oz_cubeta;
+    else if (unidad === 'CUSTOM') oz = (c.oz_galon / 4) * cap;
+    else oz = c.oz_galon;
+
+    const total128 = oz * 128;
+    if (total128 > 0.1) {
+      const cantidadFormateada = exacto ? formatearOZExacto(total128) : formatearOZConMaquina(total128, maquina, false);
+      const tStyle = obtenerEstiloTinta(c.tinta);
+
+      htmlTexto += `
+        <div class="formula-item" style="background: ${tStyle.bg}; color: ${tStyle.text}; border: 1px solid ${tStyle.border}; border-left: 6px solid ${tStyle.dot};">
+          <div class="formula-tinta-wrap">
+            <span class="tint-color-dot" style="background: ${tStyle.dot};"></span>
+            <span class="formula-tinta" style="color: ${tStyle.text};">${safe(c.tinta)}</span>
+          </div>
+          <span class="formula-cantidad" style="color: ${tStyle.text};">${safe(cantidadFormateada)}</span>
+        </div>
+      `;
+    }
+  });
+
+  const txtBox = document.getElementById(`formula-txt-${prefix}${index}`);
+  const detalleBox = document.getElementById(`detalle-${prefix}${index}`);
+  if (txtBox) txtBox.innerHTML = htmlTexto;
+  if (detalleBox) detalleBox.classList.add("activo");
+}
+
+function verFormulaCustom(index, prefix = "") {
+  const tam = prompt("Escribe la cantidad en Litros (Ej. 2.5):", "2.5");
+  if (!tam || isNaN(Number(tam)) || Number(tam) <= 0) return;
+  verFormulaPreparar(index, 'CUSTOM', Number(tam), prefix);
+}
+
+async function prepararEImprimir(index, prefix = "") {
+  if (!window.prepTemporal || window.prepTemporal.index !== index || (window.prepTemporal.prefix || "") !== prefix) {
+    return alert("Selecciona un tamaño de presentación primero.");
+  }
+
+  const fuenteDatos = prefix === "em-" ? window.busquedaEmerald : window.busquedaActual;
+  const f = fuenteDatos[index];
+  if (!f) return;
+
+  const producto = document.getElementById(`prod-${prefix}${index}`)?.value.trim().toUpperCase();
+  if (!producto) return alert("Selecciona o escribe un producto.");
+
+  // Quién prepara: usuario conectado, o "¿Quién eres?" + PIN en la PC TIENDA
+  const operador = typeof obtenerOperador === "function" ? await obtenerOperador() : null;
+  if (!operador) return;
+
+  const comentarios = document.getElementById(`com-${prefix}${index}`)?.value.trim() || "";
+  const cliente = document.getElementById(`cliente-${prefix}${index}`)?.value.trim() || "";
+  const incluirFormula = document.getElementById(`chk-formula-${prefix}${index}`)?.checked ?? true;
+  const imprimirCliente = document.getElementById(`chk-cliente-${prefix}${index}`)?.checked ?? true;
+  const exacto = document.getElementById(`chk-exacto-${prefix}${index}`)?.checked || false;
+  const maquina = parseInt(document.getElementById(`sel-maquina-${prefix}${index}`)?.value || f.maquina || '64', 10);
+
+  // Si el cliente no existe en el directorio, registrarlo automáticamente
+  if (cliente && Array.isArray(window.CLIENTES)) {
+    const existe = window.CLIENTES.some(c => c.nombre.toLowerCase() === cliente.toLowerCase());
+    if (!existe) {
+      window.CLIENTES.push({
+        id: "cli_" + Date.now(),
+        nombre: cliente,
+        telefono: "",
+        contacto: "",
+        notas: "Registrado al preparar fórmula",
+        activo: true,
+        fechaCreacion: new Date().toISOString()
+      });
+      if (typeof persistirClientes === "function") persistirClientes();
+    }
+  }
+
+  let textoFormula = "";
+  (f.colorantes || []).forEach(c => {
+    let oz = 0;
+    if (window.prepTemporal.unidad === 'LITRO') oz = c.oz_litro;
+    else if (window.prepTemporal.unidad === 'CUBETA') oz = c.oz_cubeta;
+    else if (window.prepTemporal.unidad === 'CUSTOM') oz = (c.oz_galon / 4) * window.prepTemporal.cap;
+    else oz = c.oz_galon;
+
+    const total128 = oz * 128;
+    if (total128 > 0.1) {
+      textoFormula += c.tinta + " = " + (exacto ? formatearOZExacto(total128) : formatearOZConMaquina(total128, maquina, false)) + " | ";
+    }
+  });
+  if (!textoFormula && f.formula) textoFormula = f.formula;
+  textoFormula = textoFormula.replace(/ \| $/, '');
+
+  window.CONTADOR_SUCURSAL++;
+  localStorage.setItem("fc_contador", window.CONTADOR_SUCURSAL);
+  const contStr = "No. " + String(window.CONTADOR_SUCURSAL).padStart(4, '0');
+  const ahora = new Date();
+  const esEmerald = prefix === "em-" && window.emeraldContexto !== null;
+
+  window.etiquetaTemporal = {
+    contador: contStr,
+    fecha: ahora.toLocaleDateString('es-ES', { weekday: 'long', year: 'numeric', month: 'long', day: 'numeric' }) + " " + ahora.toLocaleTimeString('es-ES', { hour: '2-digit', minute: '2-digit' }),
+    codigo: esEmerald ? window.emeraldContexto.codigoEmerald : f.codigo,
+    nombre: esEmerald ? window.emeraldContexto.nombreEmerald : f.nombre,
+    producto: producto,
+    base: f.base_color,
+    tamano: window.prepTemporal.cap + " LT",
+    cliente: cliente,
+    imprimirCliente: imprimirCliente,
+    comentarios: comentarios,
+    formula: textoFormula,
+    imprimirFormula: incluirFormula,
+    tipo: "preparacion",
+    marca: f.marca || "SHERWIN WILLIAMS",
+    esEmerald: esEmerald,
+    codigoSnap: esEmerald ? f.codigo : null,
+    nombreSnap: esEmerald ? f.nombre : null,
+    timestamp: ahora.getTime(),
+    usuario: operador
+  };
+
+  const elProd = document.getElementById("lblProducto");
+  const elFecha = document.getElementById("lblFecha");
+  const elCodigo = document.getElementById("lblCodigoColor");
+  const elCom = document.getElementById("lblComentarios");
+  const elCont = document.getElementById("lblContador");
+  const elFormula = document.getElementById("lblFormula");
+
+  if (elProd) elProd.textContent = producto;
+  if (elFecha) elFecha.textContent = window.etiquetaTemporal.fecha;
+  if (elCont) elCont.textContent = contStr;
+
+  const obsPartes = [];
+  if (imprimirCliente && cliente) obsPartes.push(`CLIENTE: ${cliente}`);
+  if (comentarios) obsPartes.push(comentarios);
+  const textoObsFinal = obsPartes.join(" | ");
+
+  if (esEmerald) {
+    if (elCodigo) elCodigo.textContent = window.emeraldContexto.codigoEmerald + " (EMERALD) → " + f.codigo + " " + f.nombre.toUpperCase();
+    if (elCom) elCom.textContent = "EMERALD: " + window.emeraldContexto.nombreEmerald + (textoObsFinal ? " | " + textoObsFinal : "");
+  } else {
+    if (elCodigo) elCodigo.textContent = f.codigo + " " + f.nombre.toUpperCase();
+    if (elCom) elCom.textContent = textoObsFinal ? textoObsFinal : "";
+  }
+
+  if (elFormula) {
+    if (incluirFormula && textoFormula) {
+      elFormula.textContent = textoFormula;
+      elFormula.style.display = "block";
+    } else {
+      elFormula.style.display = "none";
+    }
+  }
+
+  const modal = document.getElementById("modalEtiqueta");
+  if (modal) modal.style.display = "flex";
+}
+
+/* ==================== CONVERTIDOR ==================== */
+
+function ejecutarConversion() {
+  const capOrigenEl = document.getElementById("capOrigen");
+  const capDestinoEl = document.getElementById("capDestino");
+  const capOrigen = capOrigenEl.value === "custom" ? (parseFloat(document.getElementById("capOrigenCustom").value) || 1) : Number(capOrigenEl.value);
+  const capDestino = capDestinoEl.value === "custom" ? (parseFloat(document.getElementById("capDestinoCustom").value) || 1) : Number(capDestinoEl.value);
+  const maquina = Number(document.getElementById("maquinaConv").value);
+  const esExacto = document.getElementById("convExacto").checked;
+  const mostrarML = document.getElementById("convMostrarML").checked;
+  const texto = (document.getElementById("entradaConv").value || "").trim();
+
+  const customCapFila = document.getElementById("customCapFila");
+  if (customCapFila) {
+    customCapFila.style.display = (capOrigenEl.value === "custom" || capDestinoEl.value === "custom") ? "flex" : "none";
+  }
+
+  const salidaConv = document.getElementById("salidaConv");
+  if (!texto) {
+    if (salidaConv) salidaConv.textContent = "(escribe algo primero)";
+    return;
+  }
+
+  const out = [];
+  texto.split("\n").filter(l => l.trim()).forEach(linea => {
+    const partes = linea.split(/[|=]/);
+    if (partes.length < 2) return;
+    const tinta = partes[0].trim();
+    const cant = partes.slice(1).join("=").trim();
+    const total128 = parsearCantidad(cant);
+    if (total128 === null) {
+      out.push(tinta + " = ERROR");
+      return;
+    }
+
+    const conv = (total128 / capOrigen) * capDestino;
+    let textoFinal = tinta + " = " + formatearOZConMaquina(conv, maquina, esExacto);
+    if (mostrarML) textoFinal += "   (" + formatearML(conv) + ")";
+    out.push(textoFinal);
+  });
+
+  if (salidaConv) salidaConv.textContent = out.join("\n") || "(vacío)";
+
+  const panelDatos = document.getElementById("panelDatosEtiquetaConv");
+  if (panelDatos && out.length > 0 && !out.some(l => l.includes("ERROR"))) {
+    panelDatos.style.display = "block";
+  }
+}
+
+function cargarFormulaSW(unidad, index) {
+  const formula = window.busquedaActual[index];
+  if (!formula) return;
+  const maquinaFormula = 64;
+  const maquinaInput = document.getElementById("maquinaConv");
+  if (maquinaInput) maquinaInput.value = maquinaFormula;
+
+  const lineas = [];
+  (formula.colorantes || []).forEach(c => {
+    let oz = 0;
+    if (unidad === 'LITRO') oz = c.oz_litro;
+    else if (unidad === 'CUBETA') oz = c.oz_cubeta;
+    else oz = c.oz_galon;
+
+    const total128 = oz * 128;
+    if (Math.round(total128 * 4) > 0) {
+      lineas.push(c.tinta + " = " + formatearOZConMaquina(total128, maquinaFormula, document.getElementById("convExacto")?.checked));
+    }
+  });
+
+  const entradaConv = document.getElementById("entradaConv");
+  if (entradaConv) entradaConv.value = lineas.join("\n");
+
+  const capSelect = document.getElementById("capOrigen");
+  if (capSelect) {
+    if (unidad === 'LITRO') capSelect.value = "1";
+    if (unidad === 'GALON') capSelect.value = "4";
+    if (unidad === 'CUBETA') capSelect.value = "19";
+  }
+
+  cambiarTab('tab-conv', document.querySelector('[data-target="tab-conv"]'));
+
+  const inCodigo = document.getElementById("convCodigo");
+  if (inCodigo) {
+    inCodigo.value = formula.codigo;
+    document.getElementById("convNombre").value = formula.nombre;
+    document.getElementById("convMarca").value = formula.marca || "SHERWIN WILLIAMS";
+    document.getElementById("convBase").value = formula.tipo_pintura === "BASE SOLVENTE" ? "BASE SOLVENTE" : "BASE AGUA";
+    document.getElementById("convTamano").value = unidad === 'LITRO' ? "1" : (unidad === 'GALON' ? "4" : "19");
+  }
+  ejecutarConversion();
+}
+
+async function generarEtiquetaDirectoDesdeConversor() {
+  const codigo = document.getElementById("convCodigo").value.trim().toUpperCase() || "SIN-CODIGO";
+  const nombre = document.getElementById("convNombre").value.trim().toUpperCase() || "SIN-NOMBRE";
+  const marca = document.getElementById("convMarca").value;
+  const base = document.getElementById("convBase").value;
+  const productoSel = document.getElementById("convProducto")?.value.trim().toUpperCase() || "";
+  const tamano = parseFloat(document.getElementById("convTamano").value);
+  const comentarios = document.getElementById("convComentarios").value.trim();
+  const textoFormula = document.getElementById("salidaConv").textContent.trim();
+
+  if (!textoFormula || textoFormula === "(Escribe las tintas arriba)" || textoFormula === "(vacío)" || textoFormula.includes("ERROR")) {
+    return alert("⚠️ Primero ejecuta una conversión válida con el botón 🔄 Convertir.");
+  }
+
+  const producto = productoSel;
+  if (!producto) return alert("Selecciona o escribe un producto.");
+
+  // Quién prepara: usuario conectado, o "¿Quién eres?" + PIN en la PC TIENDA
+  const operador = typeof obtenerOperador === "function" ? await obtenerOperador() : null;
+  if (!operador) return;
+
+  const tamanoTexto = tamano === 1 ? "1 LT" : tamano === 4 ? "GALÓN (4 LT)" : tamano === 19 ? "CUBETA (19 LT)" : tamano + " LT";
+
+  window.CONTADOR_SUCURSAL++;
+  localStorage.setItem("fc_contador", window.CONTADOR_SUCURSAL);
+  const contStr = "No. " + String(window.CONTADOR_SUCURSAL).padStart(4, '0');
+  const ahora = new Date();
+  const formulaLinea = textoFormula.split("\n").filter(l => l.trim()).join(" | ");
+
+  window.etiquetaTemporal = {
+    contador: contStr,
+    fecha: ahora.toLocaleDateString('es-ES', { weekday: 'long', year: 'numeric', month: 'long', day: 'numeric' }) + " " + ahora.toLocaleTimeString('es-ES', { hour: '2-digit', minute: '2-digit' }),
+    codigo: codigo,
+    nombre: nombre,
+    marca: marca,
+    producto: producto,
+    base: base,
+    tamano: tamanoTexto,
+    comentarios: comentarios,
+    formula: formulaLinea,
+    imprimirFormula: true,
+    tipo: "conversion",
+    timestamp: ahora.getTime(),
+    usuario: operador
+  };
+
+  const elProd = document.getElementById("lblProducto");
+  const elFecha = document.getElementById("lblFecha");
+  const elCodigo = document.getElementById("lblCodigoColor");
+  const elCont = document.getElementById("lblContador");
+  const elCom = document.getElementById("lblComentarios");
+  const elFormula = document.getElementById("lblFormula");
+
+  if (elProd) elProd.textContent = window.etiquetaTemporal.producto;
+  if (elFecha) elFecha.textContent = window.etiquetaTemporal.fecha;
+  if (elCodigo) elCodigo.textContent = window.etiquetaTemporal.codigo + " " + window.etiquetaTemporal.nombre.toUpperCase();
+  if (elCont) elCont.textContent = contStr;
+  if (elCom) elCom.textContent = window.etiquetaTemporal.comentarios ? "Obs: " + window.etiquetaTemporal.comentarios : "";
+
+  if (elFormula) {
+    elFormula.textContent = window.etiquetaTemporal.formula;
+    elFormula.style.display = "block";
+  }
+
+  const modal = document.getElementById("modalEtiqueta");
+  if (modal) modal.style.display = "flex";
+}
+
+function guardarEnHistorialConv() {
+  const codigo = document.getElementById("convCodigo").value.trim().toUpperCase() || "SIN-CODIGO";
+  const nombre = document.getElementById("convNombre").value.trim().toUpperCase() || "SIN-NOMBRE";
+  const marca = document.getElementById("convMarca").value;
+  const base = document.getElementById("convBase").value;
+  const producto = document.getElementById("convProducto")?.value.trim().toUpperCase() || "SIN PRODUCTO";
+  const tamano = parseFloat(document.getElementById("convTamano").value);
+  const comentarios = document.getElementById("convComentarios").value.trim();
+  const textoFormula = document.getElementById("salidaConv").textContent.trim();
+
+  if (!textoFormula || textoFormula === "(Escribe las tintas arriba)" || textoFormula === "(vacío)") {
+    return alert("⚠️ Primero ejecuta una conversión válida.");
+  }
+  if (textoFormula.includes("ERROR")) {
+    return alert("⚠️ La fórmula contiene errores. Corrige las cantidades.");
+  }
+
+  const tamanoTexto = tamano === 1 ? "1 LT" : tamano === 4 ? "GALÓN (4 LT)" : tamano === 19 ? "CUBETA (19 LT)" : tamano + " LT";
+  const ahora = new Date();
+  const fechaTexto = ahora.toLocaleDateString('es-ES', { weekday: 'long', year: 'numeric', month: 'long', day: 'numeric' })
+    + " " + ahora.toLocaleTimeString('es-ES', { hour: '2-digit', minute: '2-digit' });
+
+  const registro = {
+    contador: "CONV-" + String(ahora.getTime()).slice(-6),
+    fecha: fechaTexto,
+    codigo: codigo,
+    nombre: nombre,
+    marca: marca,
+    producto: producto,
+    base: base,
+    tamano: tamanoTexto,
+    comentarios: comentarios,
+    formula: textoFormula.split("\n").filter(l => l.trim()).join(" | "),
+    cantidad: 0,
+    tipo: "conversion",
+    timestamp: ahora.getTime()
+  };
+
+  window.HISTORIAL_PREP.unshift(registro);
+  guardarEnStorage("fc_hist_prep", window.HISTORIAL_PREP);
+
+  inicializarFiltrosHistorial();
+  aplicarFiltrosHistorial();
+  actualizarDashboard();
+  mostrarToast("✅ Conversión guardada en el historial");
+}
+
+/* ==================== COMPARADOR ==================== */
+
+function llenarDatalistComparar() {
+  const dl = document.getElementById("listaFormulas");
+  if (!dl) return;
+  dl.innerHTML = "";
+
+  const opcionesAgregadas = new Set();
+  (window.DATABASE_SW || []).forEach(f => {
+    if (!f || !f.codigo) return;
+    const tipo = f.tipo_pintura || f.linea || 'BASE AGUA';
+    const tipoLimpio = String(tipo).replace('BASE ', '');
+    const baseColor = f.base_color || f.base || 'EXTRA WHITE';
+    const keyUnica = `${f.codigo}-${baseColor}-${tipo}`;
+
+    if (!opcionesAgregadas.has(keyUnica)) {
+      opcionesAgregadas.add(keyUnica);
+      const opt = document.createElement("option");
+      opt.value = `${f.codigo} - ${baseColor} - ${tipoLimpio}`;
+      opt.label = f.nombre || f.codigo;
+      dl.appendChild(opt);
+    }
+  });
+}
+
+function buscarFormulaPorTexto(query, filtroBase = 'TODAS', filtroMarca = 'TODAS') {
+  const parts = String(query).split(/\s+-\s+/).map(x => x.trim()).filter(Boolean);
+  const q = parts[0] || String(query);
+  const qBase = parts[1] || '';
+
+  return (window.DATABASE_SW || [])
+    .map(f => ({ f, score: coincidenciaTexto(f, q) }))
+    .filter(x => x.score > 0)
+    .filter(x => (!qBase || normalizar(x.f.base_color).includes(normalizar(qBase))) &&
+      (filtroBase === 'TODAS' || x.f.tipo_pintura === filtroBase) &&
+      (filtroMarca === 'TODAS' || (x.f.marca || 'SHERWIN WILLIAMS') === filtroMarca)
+    )
+    .sort((a, b) => b.score - a.score)[0]?.f || null;
+}
+
+function agregarCampoComparacion() {
+  const actuales = document.querySelectorAll("#inputsComparacion .input-comp").length;
+  if (actuales >= 6) return alert("Máximo 6 fórmulas para comparar.");
+
+  const cont = document.getElementById("inputsComparacion");
+  const div = document.createElement("div");
+  div.className = "fila input-comp";
+  div.id = "comp-row-new-" + Date.now();
+  div.innerHTML = `
+    <label style="flex: 1;">Fórmula adicional:
+      <div style="display: flex; gap: 10px;">
+        <input type="text" class="comp-codigo" list="listaFormulas" placeholder="Código o Nombre" style="flex: 1;">
+        <button class="btn peligro" style="padding: 10px;" onclick="quitarCampoComparacion('${div.id}')" title="Quitar">✕</button>
+      </div>
+    </label>
+  `;
+  cont.appendChild(div);
+}
+
+function quitarCampoComparacion(id) {
+  const row = document.getElementById(id);
+  if (row) row.remove();
+}
+
+function hacerComparacion() {
+  llenarDatalistComparar();
+  const inputs = document.querySelectorAll(".comp-codigo");
+  const filtroBase = document.getElementById("compFiltroBase").value;
+  const filtroMarca = document.getElementById("compFiltroMarca").value;
+  const tamano = parseFloat(document.getElementById("compTamano").value);
+  const textoTamano = tamano === 1 ? "1 LT" : tamano === 4 ? "Galón (4 LT)" : "Cubeta (19 LT)";
+
+  const codigos = Array.from(inputs).map(i => i.value.trim().toUpperCase()).filter(Boolean);
+  if (codigos.length < 2) return alert("Escribe al menos 2 fórmulas para comparar.");
+
+  const formulas = [];
+  codigos.forEach(q => {
+    const f = buscarFormulaPorTexto(q, filtroBase, filtroMarca);
+    if (f) formulas.push(f);
+  });
+
+  const cont = document.getElementById("comparativaResultado");
+  const contDif = document.getElementById("diferenciasResultado");
+  if (cont) cont.innerHTML = "";
+  if (contDif) contDif.innerHTML = "";
+
+  if (formulas.length < 2) {
+    if (cont) cont.innerHTML = `<p style="color:var(--alerta); grid-column: 1/-1;">No se encontraron suficientes fórmulas. Verifica los códigos o nombres.</p>`;
+    return;
+  }
+
+  let alertasGlobales = "";
+  const tipoRef = formulas[0].tipo_pintura;
+  const baseRef = formulas[0].base_color;
+
+  formulas.forEach(f => {
+    if (f.tipo_pintura !== tipoRef) {
+      alertasGlobales += `<div style="color:var(--alerta); font-weight:bold; margin-bottom:5px;">⚠️ ¡CUIDADO! Estás comparando ${tipoRef} con ${f.tipo_pintura} (${f.codigo}). No se pueden mezclar.</div>`;
+    }
+    if (f.base_color !== baseRef) {
+      alertasGlobales += `<div style="color:var(--advertencia); font-weight:bold; margin-bottom:5px;">⚠️ La base es diferente: ${baseRef} vs ${f.base_color} (${f.codigo}).</div>`;
+    }
+  });
+
+  formulas.forEach(f => {
+    let tintasHTML = "";
+    const maquina = 64;
+
+    (f.colorantes || []).forEach(c => {
+      let oz = 0;
+      if (tamano === 1) oz = c.oz_litro;
+      else if (tamano === 19) oz = c.oz_cubeta;
+      else oz = c.oz_galon;
+
+      const total128 = oz * 128;
+      if (Math.round(total128 * 4) > 0) {
+        tintasHTML += `
+          <div class="tinta-row">
+            <span style="color: var(--primario); font-weight: bold;">${safe(c.tinta)}</span>
+            <span style="font-family: monospace;">${formatearOZConMaquina(total128, maquina, false)}</span>
+          </div>`;
+      }
+    });
+
+    if (cont) {
+      cont.innerHTML += `
+        <div class="comparativa-col">
+          <h4>${safe(f.codigo)} - ${safe(f.nombre)}</h4>
+          <p style="font-size: 0.8rem; color: var(--txt-suave); margin-bottom: 10px;">
+            Marca: <b>${safe(f.marca || 'N/A')}</b> | Base: <b>${safe(f.base_color)}</b> | ${safe(f.tipo_pintura)}
+          </p>
+          ${tintasHTML || "<p>Sin tintas (N/A)</p>"}
+        </div>
+      `;
+    }
+  });
+
+  const fRef = formulas[0];
+  const maquinaRef = 64;
+
+  let difHTML = alertasGlobales;
+  difHTML += `<h4 style="color:var(--primario); margin-top: 15px;">Análisis en <b>${safe(textoTamano)}</b> (Tomando <b>${safe(fRef.codigo)} - ${safe(fRef.base_color)}</b> como referencia)</h4>`;
+  difHTML += `<div style="overflow-x: auto;"><table class="historial-tabla"><thead><tr><th>Tinta</th><th>${safe(fRef.codigo)} (Ref)</th>`;
+
+  formulas.slice(1).forEach(f => difHTML += `<th>${safe(f.codigo)}</th>`);
+  difHTML += `<th>Diferencias vs Ref</th></tr></thead><tbody>`;
+
+  const todasTintas = new Set();
+  formulas.forEach(f => (f.colorantes || []).forEach(c => todasTintas.add(c.tinta)));
+
+  todasTintas.forEach(tinta => {
+    difHTML += `<tr><td><b>${safe(tinta)}</b></td>`;
+    const cRef = (fRef.colorantes || []).find(x => x.tinta === tinta);
+    let valRef = 0;
+    if (cRef) {
+      let ozRef = tamano === 1 ? cRef.oz_litro : (tamano === 19 ? cRef.oz_cubeta : cRef.oz_galon);
+      valRef = ozRef * 128;
+    }
+    difHTML += `<td style="${valRef < 0.1 ? 'color:var(--alerta)' : ''}">${valRef < 0.1 ? 'N/A' : formatearOZConMaquina(valRef, maquinaRef, false)}</td>`;
+
+    const diferenciasTexto = [];
+    formulas.slice(1).forEach(f => {
+      const maquinaF = 64;
+      const c = (f.colorantes || []).find(x => x.tinta === tinta);
+      let val = 0;
+      if (c) {
+        let ozF = tamano === 1 ? c.oz_litro : (tamano === 19 ? c.oz_cubeta : c.oz_galon);
+        val = ozF * 128;
+      }
+
+      let celdaEstilo = "color:var(--txt);";
+      let badge = "";
+      if (valRef > 0.1 && val < 0.1) {
+        celdaEstilo = "color:var(--alerta); font-weight:bold;";
+        badge = " <br><span class='badge-na' style='font-size:0.65rem;'>FALTA</span>";
+      } else if (valRef < 0.1 && val > 0.1) {
+        celdaEstilo = "color:var(--exito); font-weight:bold;";
+        badge = " <br><span class='badge-base' style='font-size:0.65rem;'>SOBRA</span>";
+      } else if (val < 0.1) {
+        celdaEstilo = "color:var(--txt-suave); opacity: 0.5;";
+      }
+
+      difHTML += `<td style="${celdaEstilo}">${val < 0.1 ? 'N/A' : formatearOZConMaquina(val, maquinaF, false)}${badge}</td>`;
+
+      if (Math.abs(val - valRef) > 0.01) {
+        const dif = val - valRef;
+        const signo = dif > 0 ? "+" : "-";
+        const absDif = Math.abs(dif);
+        if (absDif > 0.1) {
+          const strDif = formatearOZConMaquina(absDif, maquinaF, false);
+          diferenciasTexto.push(`<span style="color:${dif > 0 ? 'var(--exito)' : 'var(--alerta)'}; font-weight:bold;">${safe(f.codigo)}: ${signo}${strDif}</span>`);
+        }
+      }
+    });
+
+    difHTML += `<td>${diferenciasTexto.length === 0 ? '<span style="color:var(--exito);">Igual</span>' : diferenciasTexto.join("<br>")}</td>`;
+    difHTML += `</tr>`;
+  });
+
+  difHTML += `</tbody></table></div>`;
+  if (contDif) contDif.innerHTML = difHTML;
+}
+
+/* ==================== BÚSQUEDA PERCEPTUAL POR RGB (CIELAB) ==================== */
+
+function buscarPorRGB() {
+  const hex = document.getElementById('inputRGBColor')?.value || '';
+  const brand = document.getElementById('rgbFiltroMarca')?.value || 'TODAS';
+  const cont = document.getElementById('resultadosRGB');
+  if (!cont) return;
+
+  const target = rgbLab(hex);
+  if (!target) {
+    cont.textContent = 'Color hexadecimal no válido.';
+    return;
+  }
+
+  const rows = [];
+  (window.DATABASE_SW || []).forEach(f => {
+    if (brand !== 'TODAS' && (f.marca || 'SHERWIN WILLIAMS') !== brand) return;
+    if (!f.rgb) return;
+    const lab = rgbLab(f.rgb);
+    if (!lab) return;
+    const d = Math.sqrt((target.L - lab.L) ** 2 + (target.a - lab.a) ** 2 + (target.b - lab.b) ** 2);
+    rows.push({ f, d });
+  });
+
+  rows.sort((a, b) => a.d - b.d);
+  if (!rows.length) {
+    cont.innerHTML = '<p>No hay colores con RGB válido en el catálogo.</p>';
+    return;
+  }
+
+  cont.innerHTML = `
+    <p class="small-note">Resultados ordenados por diferencia perceptual CIELAB (Delta E 1976). Un menor valor indica mayor aproximación visual.</p>
+    <div class="rgb-results">
+      ${rows.slice(0, 20).map(x => {
+        const hexv = String(x.f.rgb).replace('#', '');
+        return `
+          <div class="rgb-card" style="background:#${safe(hexv)}; color:${getContrastColor(hexv)}">
+            <b>${safe(x.f.nombre)}</b>
+            <strong>${safe(x.f.codigo)}</strong>
+            <small>${safe(x.f.marca || '')}</small>
+            <span>ΔE ${x.d.toFixed(1)} · ${x.d < 2 ? 'Muy cercano' : (x.d < 5 ? 'Cercano' : (x.d < 10 ? 'Diferencia visible' : 'Diferente'))}</span>
+          </div>`;
+      }).join('')}
+    </div>
+  `;
+}
+
+/* ==================== HISTORIAL Y FILTROS ==================== */
+
+function inicializarFiltrosHistorial() {
+  const selProd = document.getElementById("histFiltroProducto");
+  if (!selProd) return;
+  const productosUnicos = new Set();
+  (window.HISTORIAL_PREP || []).forEach(h => { if (h.producto) productosUnicos.add(h.producto); });
+
+  selProd.innerHTML = `<option value="TODOS">Todos</option>`;
+  Array.from(productosUnicos).sort().forEach(p => {
+    selProd.innerHTML += `<option value="${safe(p)}">${safe(p)}</option>`;
+  });
+}
+
+function aplicarFiltrosHistorial() {
+  const q = document.getElementById("histBuscar")?.value.toUpperCase().trim() || "";
+  const tipo = document.getElementById("histFiltroTipo")?.value || "TODOS";
+  const fechaIni = document.getElementById("histFechaInicio")?.value || "";
+  const fechaFin = document.getElementById("histFechaFin")?.value || "";
+  const prod = document.getElementById("histFiltroProducto")?.value || "TODOS";
+  const marca = document.getElementById("histFiltroMarca")?.value || "TODAS";
+  const base = document.getElementById("histFiltroBase")?.value || "TODAS";
+  const tam = document.getElementById("histFiltroTamano")?.value || "TODOS";
+  const clienteFiltro = document.getElementById("histClienteFiltro")?.value || "TODOS";
+
+  histDatosFiltrados = (window.HISTORIAL_PREP || []).filter(h => {
+    let matchTexto = true;
+    if (q) {
+      matchTexto = (h.contador || "").toUpperCase().includes(q) ||
+        (h.codigo || "").toUpperCase().includes(q) ||
+        (h.nombre || "").toUpperCase().includes(q) ||
+        (h.cliente || "").toUpperCase().includes(q) ||
+        (h.codigoSnap || "").toUpperCase().includes(q) ||
+        (h.nombreSnap || "").toUpperCase().includes(q) ||
+        (h.producto || "").toUpperCase().includes(q) ||
+        (h.usuario || "").toUpperCase().includes(q);
+    }
+
+    let matchTipo = (tipo === "TODOS") ||
+      (h.tipo && h.tipo.toUpperCase() === tipo.toUpperCase()) ||
+      (tipo === "PREPARACION" && !h.tipo);
+
+    let matchCliente = (clienteFiltro === "TODOS") || (h.cliente === clienteFiltro);
+
+    let matchFecha = true;
+    if (h.timestamp) {
+      const d = new Date(h.timestamp);
+      d.setHours(0, 0, 0, 0);
+      if (fechaIni) {
+        const fIni = new Date(fechaIni + 'T00:00:00');
+        if (d < fIni) matchFecha = false;
+      }
+      if (fechaFin) {
+        const fFin = new Date(fechaFin + 'T23:59:59');
+        if (d > fFin) matchFecha = false;
+      }
+    }
+
+    let matchProd = (prod === "TODOS") || (h.producto === prod);
+    let matchMarca = (marca === "TODAS") || (h.marca === marca) || (!h.marca && marca === "SHERWIN WILLIAMS");
+
+    let matchBase = true;
+    if (base !== "TODAS") {
+      const b = base.toUpperCase();
+      const hBase = (h.base || "").toUpperCase();
+      const hLinea = (h.linea || h.tipo_pintura || "").toUpperCase();
+      matchBase = hLinea.includes(b) || hBase.includes(b);
+    }
+
+    let matchTam = (tam === "TODOS") || (h.tamano && h.tamano.includes(tam));
+    return matchTexto && matchTipo && matchFecha && matchProd && matchMarca && matchBase && matchTam && matchCliente;
+  });
+
+  histPaginaActual = 1;
+  renderHistorialPaginado();
+}
+
+function limpiarFiltrosHistorial() {
+  const ids = ["histBuscar", "histFechaInicio", "histFechaFin"];
+  ids.forEach(id => { const el = document.getElementById(id); if (el) el.value = ""; });
+  const selCli = document.getElementById("histClienteFiltro");
+  if (selCli) selCli.value = "TODOS";
+  const selIds = ["histFiltroTipo", "histFiltroProducto", "histFiltroMarca", "histFiltroBase", "histFiltroTamano"];
+  selIds.forEach(id => { const el = document.getElementById(id); if (el) el.value = "TODOS"; });
+  aplicarFiltrosHistorial();
+}
+
+function cambiarPaginaHistorial(dir) {
+  const porPagina = parseInt(document.getElementById("histRowsPorPagina")?.value || "20", 10);
+  const totalPaginas = Math.ceil(histDatosFiltrados.length / porPagina) || 1;
+  const nuevaPag = histPaginaActual + dir;
+  if (nuevaPag >= 1 && nuevaPag <= totalPaginas) {
+    histPaginaActual = nuevaPag;
+    renderHistorialPaginado();
+  }
+}
+
+function renderHistorialPaginado() {
+  const tbody = document.getElementById("tbodyHistorial");
+  if (!tbody) return;
+
+  const porPagina = parseInt(document.getElementById("histRowsPorPagina")?.value || "20", 10);
+  const totalPaginas = Math.ceil(histDatosFiltrados.length / porPagina) || 1;
+
+  if (histPaginaActual > totalPaginas) histPaginaActual = totalPaginas;
+  const inicio = (histPaginaActual - 1) * porPagina;
+  const fin = inicio + porPagina;
+  const datosPagina = histDatosFiltrados.slice(inicio, fin);
+
+  const lblPag = document.getElementById("lblPaginaHistorial");
+  if (lblPag) lblPag.textContent = `Página ${histPaginaActual} de ${totalPaginas} (${histDatosFiltrados.length} total)`;
+  const btnPrev = document.getElementById("btnPrevHist");
+  if (btnPrev) btnPrev.disabled = (histPaginaActual === 1);
+  const btnNext = document.getElementById("btnNextHist");
+  if (btnNext) btnNext.disabled = (histPaginaActual === totalPaginas);
+
+  if (datosPagina.length === 0) {
+    tbody.innerHTML = `<tr><td colspan="10" style="text-align:center; padding: 20px;">No hay registros que coincidan con los filtros.</td></tr>`;
+    return;
+  }
+
+  tbody.innerHTML = datosPagina.map(h => {
+    const esConv = h.tipo === "conversion";
+    const esAjuste = h.tipo === "ajuste";
+    const badgeTipo = esConv ? '<span class="badge-tipo-conv">CONV</span>' : (esAjuste ? '<span class="badge-base">AJUSTE</span>' : '<span class="badge-tipo-prep">PREP</span>');
+    const cantMostrar = esConv || esAjuste ? "" : ` (x${h.cantidad || 1})`;
+
+    const strContador = h.contador || "S/N";
+    const strCodigo = h.codigo || "S/C";
+    const strNombre = h.nombre || "";
+    const strMarca = h.marca || "SHERWIN WILLIAMS";
+    const strProducto = h.producto || "S/P";
+    const strTamano = h.tamano || "-";
+    const strFormula = h.formula || "";
+    const esEmerald = h.esEmerald === true;
+    const badgeEmerald = esEmerald ? '<span style="background:#8b5cf6; color:white; padding:2px 6px; border-radius:4px; font-size:0.65rem; font-weight:bold; margin-left:6px;">🌿 EMERALD</span>' : '';
+
+    const tieneAjuste = (window.HISTORIAL_PREP || []).some(ajuste => ajuste.tipo === "ajuste" && ajuste.comentarios && ajuste.comentarios.includes(strContador));
+    const badgeModificado = tieneAjuste ? '<span class="badge-modificado">⚠️ MODIFICADO</span>' : '';
+    const idFila = `detalle-${Math.random().toString(36).substr(2, 9)}`;
+    const idxOriginal = window.HISTORIAL_PREP.indexOf(h);
+
+    return `
+      <tr style="cursor: pointer;" onclick="toggleDetalleHistorial('${idFila}')">
+        <td style="text-align: center; color: var(--primario); font-weight: bold;" id="icono-${idFila}">➕</td>
+        <td><b>${safe(strContador)}</b>${badgeModificado}</td>
+        <td style="font-weight: bold; color: var(--exito);">${safe(h.usuario || "N/A")}</td>
+        <td style="color: var(--primario); font-weight: 500;">${safe(h.cliente || "—")}</td>
+        <td style="font-size:0.8rem; color:var(--txt-suave);">${safe(strMarca)}</td>
+        <td style="text-align:center;">${badgeTipo}</td>
+        <td>${safe(h.fecha || "-")}</td>
+        <td>${safe(strCodigo)} - ${safe(strNombre)}${badgeEmerald}${esEmerald ? `<br><small style="color:var(--txt-suave);">→ ${safe(h.codigoSnap || "")} ${safe(h.nombreSnap || "")}</small>` : ''}</td>
+        <td>${safe(strProducto)}${cantMostrar}</td>
+        <td>${safe(strTamano)}</td>
+      </tr>
+      <tr id="${idFila}" style="display: none; background: rgba(0,0,0,0.15);">
+        <td colspan="10" style="padding: 15px; border-left: 4px solid var(--primario);">
+          <div style="display: flex; gap: 20px; flex-wrap: wrap;">
+            <div style="flex: 1; min-width: 250px;">
+              ${esAjuste && h.formula_original ? `
+                <p style="margin: 0 0 5px 0; font-size: 0.85rem; color: var(--txt-suave);">Fórmula Original del Galón:</p>
+                <div style="font-family: monospace; font-size: 0.9rem; background: #111; padding: 10px; border-radius: 5px; color: #94a3b8; margin-bottom: 10px; border: 1px solid #333;">
+                  ${safe(h.formula_original).split(" | ").join("<br>")}
+                </div>
+              ` : ''}
+              <p style="margin: 0 0 5px 0; font-size: 0.85rem; color: ${esAjuste ? 'var(--exito)' : 'var(--txt-suave)'};">${esAjuste ? 'Ajuste a aplicar:' : 'Fórmula:'}</p>
+              <div style="font-family: monospace; font-size: 0.9rem; background: #000; padding: 10px; border-radius: 5px; color: #4ade80; font-weight: ${esAjuste ? 'bold' : 'normal'};">
+                ${strFormula ? safe(strFormula).split(" | ").join("<br>") : "No se incluyó fórmula."}
+              </div>
+            </div>
+            <div style="flex: 1; min-width: 200px;">
+              ${h.cliente ? `<p style="font-size: 0.9rem; margin: 0 0 5px 0; color: var(--primario);"><b>👥 Cliente:</b> ${safe(h.cliente)}</p>` : ''}
+              <p style="font-size: 0.9rem; margin: 0 0 5px 0;"><b>Base Color:</b> ${safe(h.base || "-")}</p>
+              ${h.esEmerald ? `<p style="font-size: 0.9rem; margin: 0 0 5px 0; color:#8b5cf6;"><b>🌿 Emerald:</b> ${safe(h.codigo)} (${safe(h.nombre)}) → ${safe(h.codigoSnap || "")} ${safe(h.nombreSnap || "")}</p>` : ''}
+              <p style="font-size: 0.9rem; margin: 0;"><b>Comentarios:</b> ${safe(h.comentarios || "Ninguno")}</p>
+              <div style="margin-top: 10px; display: flex; gap: 5px; flex-wrap: wrap;">
+                <button class="btn secundario" style="padding: 5px 10px; font-size: 0.8rem;" onclick="event.stopPropagation(); reimprimirDesdeHistorial(${idxOriginal})">🖨️ Reimprimir</button>
+                <button class="btn peligro" style="padding: 5px 10px; font-size: 0.8rem;" onclick="event.stopPropagation(); eliminarRegistroHistorial(${idxOriginal})">🗑️ Eliminar</button>
+                ${!esAjuste ? `<button class="btn exito" style="padding: 5px 10px; font-size: 0.8rem;" onclick="event.stopPropagation(); abrirModalAjuste(${idxOriginal})">➕ Ajuste de Tinte</button>` : ''}
+              </div>
+            </div>
+          </div>
+        </td>
+      </tr>
+    `;
+  }).join('');
+}
+
+function toggleDetalleHistorial(idFila) {
+  const fila = document.getElementById(idFila);
+  const icono = document.getElementById("icono-" + idFila);
+  if (!fila) return;
+  if (fila.style.display === "none") {
+    fila.style.display = "table-row";
+    if (icono) icono.textContent = "➖";
+  } else {
+    fila.style.display = "none";
+    if (icono) icono.textContent = "➕";
+  }
+}
+
+function eliminarRegistroHistorial(i) {
+  const h = window.HISTORIAL_PREP[i];
+  if (!h) return;
+  if (!confirm(`¿Eliminar el ticket ${h.contador || 'sin número'} del historial?`)) return;
+
+  window.HISTORIAL_PREP.splice(i, 1);
+  guardarEnStorage("fc_hist_prep", window.HISTORIAL_PREP);
+  inicializarFiltrosHistorial();
+  aplicarFiltrosHistorial();
+  actualizarDashboard();
+  mostrarToast('Registro eliminado del historial');
+}
+
+/* ==================== RESUMEN Y DASHBOARD ==================== */
+
+function actualizarResumenDB() {
+  const cont = document.getElementById("resumenDB");
+  if (!cont) return;
+
+  if (!window.DATABASE_SW || window.DATABASE_SW.length === 0) {
+    cont.innerHTML = `
+      <div style="text-align:center; padding: 30px; background: rgba(128,128,128,0.05); border-radius: 10px; border: 1px dashed var(--borde);">
+        <h3 style="color: var(--txt-suave); margin-bottom: 5px;">No hay fórmulas cargadas</h3>
+        <p style="font-size: 0.9rem; color: var(--txt-suave);">Importa un archivo JSON o extrae un PDF para comenzar.</p>
+      </div>`;
+    return;
+  }
+
+  const conteo = {};
+  window.DATABASE_SW.forEach(f => {
+    const marca = f.marca || "SHERWIN WILLIAMS";
+    const linea = f.tipo_pintura || "SIN LINEA";
+    const key = `${marca} - ${linea.replace('BASE ', '')}`;
+    conteo[key] = (conteo[key] || 0) + 1;
+  });
+
+  let html = `
+    <div class="db-total-banner">
+      <div>Total Global de Fórmulas</div>
+      <span>${window.DATABASE_SW.length.toLocaleString()}</span>
+    </div>
+    <div class="db-grid-cards">
+  `;
+
+  for (let key in conteo) {
+    let colorBorde = "var(--primario)";
+    if (key.includes("COMEX")) colorBorde = "#ef4444";
+    if (key.includes("BEREL")) colorBorde = "#f59e0b";
+    if (key.includes("SOLVENTE")) colorBorde = "#8b5cf6";
+
+    html += `
+      <div class="db-card" style="border-left-color: ${colorBorde};">
+        <div class="db-card-title" style="color: ${colorBorde};">${safe(key)}</div>
+        <div class="db-card-count">${conteo[key].toLocaleString()} <small>colores</small></div>
+      </div>
+    `;
+  }
+
+  html += `</div>`;
+  cont.innerHTML = html;
+}
+
+function actualizarDashboard() {
+  const total = window.DATABASE_SW?.length || 0;
+  const hist = window.HISTORIAL_PREP || [];
+  const today = new Date();
+  today.setHours(0, 0, 0, 0);
+
+  const hToday = hist.filter(h => h.timestamp && new Date(h.timestamp) >= today && h.tipo !== 'conversion').length;
+  const marcas = new Set((window.DATABASE_SW || []).map(f => f.marca || 'SHERWIN WILLIAMS'));
+
+  const elTot = document.getElementById('dashTotalFormulas');
+  const elHist = document.getElementById('dashTotalHistorial');
+  const elHoy = document.getElementById('dashHoy');
+  const elMarcas = document.getElementById('dashMarcas');
+
+  if (elTot) elTot.textContent = total.toLocaleString();
+  if (elHist) elHist.textContent = hist.length.toLocaleString();
+  if (elHoy) elHoy.textContent = hToday.toLocaleString();
+  if (elMarcas) elMarcas.textContent = marcas.size.toLocaleString();
+
+  const ds = document.getElementById('dashboardEstado');
+  if (ds) {
+    ds.innerHTML = `
+      <div class="system-row"><span>Catálogo local</span><b class="${total ? 'system-ok' : 'system-warn'}">${total ? 'Cargado (' + total.toLocaleString() + ')' : 'Sin cargar'}</b></div>
+      <div class="system-row"><span>Historial de tickets</span><b class="system-ok">${hist.length.toLocaleString()} registros</b></div>
+      <div class="system-row"><span>Dispositivo actual</span><b>${esMovil() ? 'Móvil · Consulta y vista previa' : 'PC · Impresión DYMO activa'}</b></div>
+      <div class="system-row"><span>Conexión de red</span><b class="${navigator.onLine ? 'system-ok' : 'system-warn'}">${navigator.onLine ? 'En línea' : 'Sin conexión (Modo Offline PWA)'}</b></div>
+    `;
+  }
+}
+
+function estado(msg, tipo = 'ok') {
+  const el = document.getElementById('estadoConexion');
+  if (el) {
+    el.textContent = '● ' + msg;
+    el.className = 'status-chip ' + (tipo === 'warn' ? 'system-warn' : '');
+  }
+}
+
+function mostrarToast(mensaje) {
+  const toast = document.getElementById('toastExito');
+  if (toast) {
+    toast.textContent = mensaje;
+    toast.style.display = 'block';
+    setTimeout(() => { toast.style.display = 'none'; }, 3500);
+  }
+}
+
+/* ==================== PWA: INSTALACIÓN Y OFFLINE ==================== */
+
+let deferredInstallPrompt = null;
+window.addEventListener('beforeinstallprompt', e => {
+  e.preventDefault();
+  deferredInstallPrompt = e;
+  const b = document.getElementById('btnInstalarApp');
+  if (b) b.hidden = false;
+});
+
+window.addEventListener('appinstalled', () => {
+  deferredInstallPrompt = null;
+  const b = document.getElementById('btnInstalarApp');
+  if (b) b.hidden = true;
+  estado('Aplicación instalada');
+});
+
+window.instalarAplicacion = async function() {
+  if (deferredInstallPrompt) {
+    deferredInstallPrompt.prompt();
+    await deferredInstallPrompt.userChoice;
+    deferredInstallPrompt = null;
+    const b = document.getElementById('btnInstalarApp');
+    if (b) b.hidden = true;
+    return;
+  }
+  mostrarAyudaInstalacion();
+};
+
+function mostrarAyudaInstalacion() {
+  let box = document.getElementById('ayudaInstalacion');
+  if (!box) {
+    box = document.createElement('div');
+    box.id = 'ayudaInstalacion';
+    box.className = 'modal-editor';
+    box.innerHTML = `
+      <div class="modal-editor-card" style="max-width:520px;">
+        <h3>📲 Instalar FC Formularios</h3>
+        <p style="margin:10px 0;"><b>Android:</b> Abre esta página en Chrome y selecciona ⋮ → Instalar aplicación o Añadir a pantalla principal.</p>
+        <p style="margin:10px 0;"><b>iPhone / iPad:</b> Abre la página en Safari → botón Compartir → Añadir a pantalla de inicio.</p>
+        <p style="margin:10px 0;"><b>Windows / PC:</b> Abre la página en Chrome o Edge y usa el icono de instalación en la barra de direcciones.</p>
+        <p class="small-note">La aplicación debe estar publicada en una dirección HTTPS (ej. GitHub Pages).</p>
+        <div class="modal-editor-actions">
+          <button class="btn" onclick="document.getElementById('ayudaInstalacion').classList.remove('visible')">Entendido</button>
+        </div>
+      </div>`;
+    document.body.appendChild(box);
+  }
+  box.classList.add('visible');
+}
+
+if ('serviceWorker' in navigator && /^https?:$/.test(location.protocol)) {
+  navigator.serviceWorker.register('./sw.js')
+    .then(() => estado('Lista para instalar'))
+    .catch(e => { console.warn(e); estado('Modo web', 'warn'); });
+}
+
+window.addEventListener('online', () => { estado('En línea'); actualizarDashboard(); });
+window.addEventListener('offline', () => { estado('Sin conexión', 'warn'); actualizarDashboard(); });
+
+/* ==================== ATAJOS DE TECLADO ==================== */
+
+window.addEventListener('keydown', e => {
+  if (e.key === 'Escape') {
+    cerrarModalEtiqueta();
+    cerrarEditorFormula();
+    cerrarModalPropia();
+    cerrarModalAjuste();
+    document.getElementById('ayudaInstalacion')?.classList.remove('visible');
+  } else if (e.key === 'F2') {
+    e.preventDefault();
+    const activeTab = document.querySelector('.tab-content.activo');
+    if (activeTab?.id === 'tab-prep') {
+      document.getElementById('prepBuscar')?.focus();
+    } else {
+      irATab('tab-prep');
+      setTimeout(() => document.getElementById('prepBuscar')?.focus(), 150);
+    }
+  }
+});
+
+/* ==================== INICIALIZACIÓN GLOBAL ==================== */
+
+document.addEventListener("DOMContentLoaded", () => {
+  actualizarVistaMovil();
+  cargarOrdenPestañas();
+
+  // Configurar listeners de tabs con Drag & Drop
+  let draggedTab = null;
+  document.querySelectorAll('.tab-btn').forEach(tab => {
+    tab.addEventListener('dragstart', e => {
+      draggedTab = tab;
+      e.dataTransfer.effectAllowed = 'move';
+      setTimeout(() => { tab.style.opacity = '0.5'; }, 0);
+    });
+    tab.addEventListener('dragend', () => {
+      tab.style.opacity = '1';
+      guardarOrdenPestañas();
+    });
+    tab.addEventListener('dragover', e => {
+      e.preventDefault();
+      e.dataTransfer.dropEffect = 'move';
+    });
+    tab.addEventListener('drop', e => {
+      e.preventDefault();
+      if (draggedTab !== tab) {
+        const parent = tab.parentNode;
+        const tabs = Array.from(parent.children);
+        const draggedIndex = tabs.indexOf(draggedTab);
+        const targetIndex = tabs.indexOf(tab);
+        if (draggedIndex < targetIndex) parent.insertBefore(draggedTab, tab.nextSibling);
+        else parent.insertBefore(draggedTab, tab);
+      }
+    });
+  });
+
+  // Llenar datalists globales (Productos, Operadores, Bases, Tintas)
+  try {
+    const dlProd = document.getElementById("listaProductosDatalist");
+    if (dlProd && typeof LISTA_PRODUCTOS !== "undefined") {
+      dlProd.innerHTML = LISTA_PRODUCTOS.map(p => `<option value="${safe(p)}">`).join("");
+    }
+    // La lista de operadores ahora se llena con los usuarios aprobados (auth-service.js)
+    const dlBases = document.getElementById("listaBasesDatalist");
+    if (dlBases) {
+      const BASES_STD = ["EXTRA WHITE", "DEEP", "ULTRADEEP", "REAL RED", "VIVID YELLOW", "CLEAR", "NEUTRAL", "BLANCO CUBETA"];
+      dlBases.innerHTML = BASES_STD.map(b => `<option value="${safe(b)}">`).join("");
+    }
+  } catch (e) { console.warn("Datalists:", e); }
+
+  // Cargar valores de configuración iniciales
+  if (localStorage.getItem("fc_size_contador") && document.getElementById("sizeContador")) {
+    document.getElementById("sizeContador").value = localStorage.getItem("fc_size_contador");
+  }
+  if (localStorage.getItem("fc_size_producto") && document.getElementById("sizeProducto")) {
+    document.getElementById("sizeProducto").value = localStorage.getItem("fc_size_producto");
+  }
+  if (localStorage.getItem("fc_size_color") && document.getElementById("sizeColor")) {
+    document.getElementById("sizeColor").value = localStorage.getItem("fc_size_color");
+  }
+
+  // Intentar sincronizar datos locales desde IndexedDB si faltan
+  recuperarRespaldoLocal();
+
+  // Render inicial de vistas con protección de errores aislada
+  try { actualizarDashboard(); } catch (e) { console.warn("Dashboard:", e); }
+  try { actualizarResumenDB(); } catch (e) { console.warn("ResumenDB:", e); }
+  try { llenarDatalistComparar(); } catch (e) { console.warn("Comparar:", e); }
+  try { inicializarFiltrosHistorial(); aplicarFiltrosHistorial(); } catch (e) { console.warn("Historial:", e); }
+
+  // Inicializar módulos de Clientes e Igualador
+  try {
+    if (typeof inicializarClientes === "function") inicializarClientes();
+  } catch (e) { console.error("Error inicializarClientes:", e); }
+  try {
+    if (typeof inicializarMezclador === "function") inicializarMezclador();
+  } catch (e) { console.error("Error inicializarMezclador:", e); }
+
+  // Llenar datalist global de tintas para captura rápida
+  try {
+    const dlTintas = document.getElementById("listaTintasDatalist");
+    if (dlTintas && typeof TINTAS_VALIDAS !== "undefined") {
+      dlTintas.innerHTML = TINTAS_VALIDAS.map(t => `<option value="${safe(t)}">`).join("");
+    }
+  } catch (e) {}
+  if (typeof obtenerHandleDrive === "function") {
+    obtenerHandleDrive().then(handle => {
+      if (handle) {
+        directorioDriveHandle = handle;
+        const infoEl = document.getElementById("infoCarpetaDrive");
+        if (infoEl) infoEl.textContent = `📁 Carpeta Drive: ${handle.name}`;
+      }
+    }).catch(() => {});
+  }
+
+  // Escuchar inputs con debounce para fluidez en teclados móviles
+  document.getElementById('prepBuscar')?.addEventListener('input', buscarParaPrepararDebounced);
+  document.getElementById('inputBuscarSW')?.addEventListener('input', buscarSWDebounced);
+});

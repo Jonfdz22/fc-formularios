@@ -1,0 +1,1012 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>FC Formularios | RELMA</title>
+<meta name="theme-color" content="#0b1220">
+<meta name="description" content="FC Formularios: consulta, compara y prepara fórmulas de color.">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="FC Formularios">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" type="image/png" sizes="192x192" href="icons/icon-192.png">
+<link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
+<link rel="stylesheet" href="app.css?v=3">
+</head>
+<body>
+<!-- PANTALLA DE ENTRADA (usuarios). La controla js/auth-service.js -->
+<div id="pantallaAcceso" class="acceso-overlay"><div class="acceso-caja"><div class="acceso-cargando"><div class="acceso-spinner"></div><p>Cargando…</p></div></div></div>
+
+<div class="contenedor">
+  <div class="header-app">
+    <div class="header-brand"><h2>🧪 FC Formularios</h2><span class="version-chip">RELMA · V4</span></div>
+    <div class="header-actions">
+      <span id="estadoConexion" class="status-chip">● Listo</span>
+      <button id="chipOperador" class="chip-operador" style="display:none;" onclick="clicChipOperador()" title="Operador actual en la PC TIENDA"></button>
+      <button id="chipUsuario" class="chip-usuario" style="display:none;" onclick="abrirMiCuenta()" title="Mi cuenta / Salir"></button>
+      <!-- Botón de Ayuda removido de aquí y movido a Configuración según pedido -->
+      <button class="btn secundario" onclick="toggleTema()">🌓 Tema</button>
+    </div>
+  </div>
+
+  <div class="tabs" id="tabsContainer">
+    <button class="tab-btn activo" draggable="false" data-target="tab-inicio" onclick="cambiarTab('tab-inicio', this)">🏠 Inicio</button>
+    <button class="tab-btn" draggable="true" data-target="tab-prep" onclick="cambiarTab('tab-prep', this)">🎨 Preparar</button>
+    <button class="tab-btn" draggable="true" data-target="tab-clientes" onclick="cambiarTab('tab-clientes', this)">👥 Clientes</button>
+    <button class="tab-btn" draggable="true" data-target="tab-igualar" onclick="cambiarTab('tab-igualar', this)">🧴 Igualar Color</button>
+    <button class="tab-btn" draggable="true" data-target="tab-emerald" onclick="cambiarTab('tab-emerald', this)">🌿 Emerald</button>
+    <button class="tab-btn" draggable="true" data-target="tab-conv" onclick="cambiarTab('tab-conv', this)">🧪 Convertidor</button>
+    <button class="tab-btn" draggable="true" data-target="tab-comp" onclick="cambiarTab('tab-comp', this)">⚖️ Comparar</button>
+    <button class="tab-btn" draggable="true" data-target="tab-rgb" onclick="cambiarTab('tab-rgb', this)">🎯 Buscar RGB</button>
+    <button class="tab-btn" draggable="true" data-target="tab-hist" onclick="cambiarTab('tab-hist', this)">📋 Historial</button>
+    <button class="tab-btn" draggable="true" data-target="tab-config" onclick="cambiarTab('tab-config', this)">⚙️ Configuración y Catálogo</button>
+  </div>
+
+  <datalist id="listaClientesDatalist"></datalist>
+  <datalist id="listaTintasDatalist"></datalist>
+  <datalist id="listaProductosDatalist"></datalist>
+  <datalist id="listaOperadoresDatalist"></datalist>
+  <datalist id="listaBasesDatalist"></datalist>
+
+  <!-- PANEL PRINCIPAL -->
+  <div id="tab-inicio" class="tab-content activo">
+    <div class="welcome-panel">
+      <div><span class="eyebrow">CENTRO DE OPERACIONES</span><h2>Bienvenido a FC Formularios</h2><p>Consulta fórmulas, prepara colores y controla tu historial desde un solo lugar.</p></div>
+      <div class="welcome-actions">
+        <button class="btn" onclick="irATab('tab-prep')">🎨 Preparar color</button>
+        <button class="btn exito" onclick="abrirNuevaFormulaPropia()">➕ Capturar Fórmula Propia</button>
+        <button class="btn secundario" onclick="irATab('tab-igualar')">🧴 Igualar Muestra</button>
+      </div>
+    </div>
+    <div class="stats-grid">
+      <div class="stat-card"><span>Fórmulas en catálogo</span><strong id="dashTotalFormulas">0</strong><small>Base cargada en este dispositivo</small></div>
+      <div class="stat-card"><span>Registros en historial</span><strong id="dashTotalHistorial">0</strong><small>Preparaciones, conversiones y ajustes</small></div>
+      <div class="stat-card"><span>Preparaciones de hoy</span><strong id="dashHoy">0</strong><small>Según fecha local</small></div>
+      <div class="stat-card"><span>Marcas disponibles</span><strong id="dashMarcas">0</strong><small>Marcas con fórmulas cargadas</small></div>
+    </div>
+    <div class="dashboard-columns">
+      <div class="panel"><h3>⚡ Accesos rápidos</h3><div class="quick-grid">
+        <button class="quick-action" onclick="irATab('tab-prep')"><span>🎨</span><b>Preparar</b><small>Ver fórmula y etiqueta</small></button>
+        <button class="quick-action" onclick="abrirNuevaFormulaPropia()"><span>➕</span><b>Capturar Fórmula</b><small>Agregar color propio</small></button>
+        <button class="quick-action" onclick="irATab('tab-clientes')"><span>👥</span><b>Clientes</b><small>Directorio y fórmulas</small></button>
+        <button class="quick-action" onclick="irATab('tab-igualar')"><span>🧴</span><b>Igualar Color</b><small>Mezcla en taller</small></button>
+        <button class="quick-action" onclick="irATab('tab-conv')"><span>🔄</span><b>Convertidor</b><small>Escalar cantidades</small></button>
+        <button class="quick-action" onclick="irATab('tab-comp')"><span>⚖️</span><b>Comparar</b><small>Detectar diferencias</small></button>
+        <button class="quick-action" onclick="irATab('tab-rgb')"><span>🎯</span><b>Buscar RGB</b><small>Encontrar tonos cercanos</small></button>
+        <button class="quick-action" onclick="irATab('tab-hist')"><span>📋</span><b>Historial</b><small>Consultar tickets</small></button>
+        <button class="quick-action" onclick="irATab('tab-config')"><span>⚙️</span><b>Configuración y Catálogo</b><small>Marcas, Drive y respaldo</small></button>
+      </div></div>
+      <div class="panel"><h3>🧭 Estado del sistema</h3><div id="dashboardEstado" class="system-list"></div><p class="small-note">Los datos de esta versión se guardan localmente en cada dispositivo. Para usar el mismo catálogo en otro equipo, importa el mismo archivo JSON o la carpeta de catálogo.</p></div>
+    </div>
+  </div>
+
+  <!-- PESTAÑA CONVERTIDOR -->
+  <div id="tab-conv" class="tab-content">
+    <div class="panel">
+      <h3>🔍 Buscar Fórmula</h3>
+      <div class="fila">
+        <label style="flex: 2;">Buscar color:
+          <input type="text" id="inputBuscarSW" placeholder="Ej. SW6868 o REAL RED" style="text-transform: uppercase;">
+        </label>
+        <label style="flex: 1;">Marca:
+          <select id="filtroMarcaBusqueda">
+            <option value="TODAS">Todas</option>
+            <option value="SHERWIN WILLIAMS">Sherwin Williams</option>
+            <option value="COMEX">Comex</option>
+            <option value="BEREL">Berel</option>
+          </select>
+        </label>
+        <label style="flex: 1;">Línea:
+          <select id="filtroLineaBusqueda">
+            <option value="TODAS">Todas</option>
+            <option value="BASE AGUA">Base Agua</option>
+            <option value="BASE SOLVENTE">Base Solvente</option>
+          </select>
+        </label>
+        <label style="justify-content: flex-end; flex: 1;">
+          <button class="btn" onclick="buscarSW()" style="width: 100%;">Buscar</button>
+        </label>
+      </div>
+      <div id="msgBusqueda" style="color: var(--alerta); font-size: 0.9rem; margin-top: 5px;"></div>
+      <div id="resultadoBusqueda" style="display: none; margin-top: 10px; border-top: 1px solid var(--borde); padding-top: 10px;"></div>
+    </div>
+    <div class="panel">
+      <div class="fila">
+        <label>Origen <select id="capOrigen"><option value="1">1 LT</option><option value="4">4 LT (Galón)</option><option value="19">19 LT (Cubeta)</option><option value="custom">Otros...</option></select></label>
+        <label>Destino <select id="capDestino"><option value="1">1 LT</option><option value="4">4 LT (Galón)</option><option value="19">19 LT (Cubeta)</option><option value="custom">Otros...</option></select></label>
+        <label>Máquina <select id="maquinaConv"><option value="64">Arquitectónica (64)</option><option value="32">Industrial (32)</option></select></label>
+      </div>
+      <div class="fila oculto" id="customCapFila">
+        <label>Origen Custom <input type="number" id="capOrigenCustom" step="0.1" min="0.1"></label>
+        <label>Destino Custom <input type="number" id="capDestinoCustom" step="0.1" min="0.1"></label>
+      </div>
+      <label style="flex-direction: row; align-items: center; gap: 10px; margin-bottom: 10px; cursor: pointer;">
+        <input type="checkbox" id="convExacto"> Fracciones exactas (1/256, 1/512)
+      </label>
+      <label style="flex-direction: row; align-items: center; gap: 10px; margin-bottom: 10px; cursor: pointer;">
+        <input type="checkbox" id="convMostrarML"> Mostrar Mililitros (ML)
+      </label>
+
+      <label>Fórmula a convertir:
+        <textarea id="entradaConv" placeholder="Ejemplo:&#10;NEGRO=1/64&#10;AZUL=2 HOZ + 12/32"></textarea>
+      </label>
+
+      <div class="fila" style="margin-top: 15px;">
+        <button class="btn" onclick="ejecutarConversion()">🔄 Convertir</button>
+        <button class="btn exito" onclick="guardarEnHistorialConv()">💾 Guardar Conversión</button>
+      </div>
+      <div id="salidaConv" class="resultado-caja">(Escribe las tintas arriba)</div>
+    </div>
+
+  <div id="panelDatosEtiquetaConv" class="panel" style="display: none; margin-top: 15px; border: 2px solid var(--primario);">
+  <h4 style="margin-top: 0; color: var(--primario);">🏷️ Datos para la Etiqueta</h4>
+  <p style="font-size: 0.85rem; color: var(--txt-suave); margin: 0 0 12px 0;">
+    Completa los datos y envía la fórmula convertida a <b>Preparar</b> para imprimir.
+  </p>
+
+  <div class="fila">
+    <label style="flex: 1;">Código SW (opcional):
+      <input type="text" id="convCodigo" placeholder="Ej. SW7010" style="text-transform: uppercase;">
+    </label>
+    <label style="flex: 2;">Nombre del Color:
+      <input type="text" id="convNombre" placeholder="Ej. WHITE DUCK" style="text-transform: uppercase;">
+    </label>
+    <label>Marca:
+      <select id="convMarca">
+        <option value="SHERWIN WILLIAMS">Sherwin Williams</option>
+        <option value="COMEX">Comex</option>
+        <option value="BEREL">Berel</option>
+        <option value="OTRA">Otra</option>
+      </select>
+    </label>
+    <label>Base:
+      <select id="convBase">
+        <option value="BASE AGUA">Base Agua</option>
+        <option value="BASE SOLVENTE">Base Solvente</option>
+      </select>
+    </label>
+  </div>
+
+  <div class="fila">
+    <label style="flex: 2;">Producto:
+      <input type="text" id="convProducto" list="listaProductosDatalist" placeholder="Selecciona o escribe producto..." style="text-transform: uppercase;">
+    </label>
+    <label>Tamaño:
+      <select id="convTamano">
+        <option value="1">1 LT</option>
+        <option value="4">4 LT (Galón)</option>
+        <option value="19">19 LT (Cubeta)</option>
+      </select>
+    </label>
+  </div>
+
+  <div class="fila">
+    <label style="flex: 1;">Comentarios:
+      <input type="text" id="convComentarios" placeholder="Opcional">
+    </label>
+    <label style="flex: 1;">👤 Operador:
+      <input type="text" id="convOperador" class="campo-operador" readonly tabindex="-1" title="Se registra con tu usuario" style="font-weight: bold; text-transform: uppercase;">
+    </label>
+  </div>
+
+  <button class="btn exito" onclick="generarEtiquetaDirectoDesdeConversor()">🖨️ Generar Etiqueta</button>
+</div> <!-- Cierra el panel -->
+</div> <!-- Cierra tab-conv -->
+
+  <!-- PESTAÑA CLIENTES -->
+  <div id="tab-clientes" class="tab-content">
+    <div class="panel">
+      <div style="display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 10px; margin-bottom: 15px;">
+        <h3 style="margin: 0;">👥 Directorio de Clientes</h3>
+        <button class="btn" onclick="abrirModalNuevoCliente()">+ Nuevo Cliente</button>
+      </div>
+
+      <div class="fila" style="align-items: center; margin-bottom: 20px;">
+        <label style="flex: 2;">Buscar cliente (Nombre, Teléfono o Notas):
+          <input type="text" id="buscarClienteInput" placeholder="🔍 Escribe para filtrar..." oninput="renderizarListaClientes()">
+        </label>
+        <label style="flex-direction: row; align-items: center; gap: 8px; cursor: pointer;">
+          <input type="checkbox" id="chkSoloClientesActivos" checked onchange="renderizarListaClientes()"> Mostrar solo activos
+        </label>
+        <div style="font-size: 0.9rem; color: var(--txt-suave);">
+          Total registrados: <b id="totalClientesRegistrados" style="color: var(--primario);">0</b>
+        </div>
+      </div>
+
+      <div id="gridClientes" class="clientes-grid"></div>
+    </div>
+  </div>
+
+  <!-- PESTAÑA IGUALAR COLOR (TALLER) -->
+  <div id="tab-igualar" class="tab-content">
+    <div class="panel">
+      <div style="display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 10px; margin-bottom: 15px;">
+        <div>
+          <h3 style="margin: 0;">🧴 Igualar Color (Mezclador de Taller)</h3>
+          <p style="margin: 5px 0 0 0; font-size: 0.85rem; color: var(--txt-suave);">
+            Ajusta y acumula tintas en tiempo real para igualar piezas físicas. Al terminar, guárdala como fórmula o imprime tu ticket.
+          </p>
+        </div>
+        <div style="display: flex; gap: 8px; flex-wrap: wrap;">
+          <button class="btn secundario" onclick="reiniciarSesionMezclador()">🔄 Reiniciar</button>
+          <button class="btn" onclick="guardarIgualacionComoFormula()">💾 Guardar Fórmula</button>
+          <button class="btn exito" onclick="imprimirTicketIgualacion()">🖨️ Imprimir Ticket DYMO</button>
+        </div>
+      </div>
+
+      <!-- Configuración de la pieza -->
+      <div class="card-config-igualar" style="background: var(--fondo-suave); border: 1px solid var(--borde); border-radius: 10px; padding: 15px; margin-bottom: 20px;">
+        <div class="fila">
+          <label style="flex: 1.2;">Cliente (Opcional):
+            <select id="mezcladorCliente"></select>
+          </label>
+          <label style="flex: 1.2;">Producto:
+            <input type="text" id="mezcladorProducto" list="listaProductosDatalist" placeholder="Selecciona o escribe producto..." style="text-transform: uppercase;">
+          </label>
+          <label style="flex: 1;">Base:
+            <input type="text" id="mezcladorBase" list="listaBasesDatalist" value="EXTRA WHITE" placeholder="Selecciona o escribe base..." style="text-transform: uppercase;">
+          </label>
+          <label style="flex: 1;">Tamaño a preparar:
+            <select id="mezcladorTamano" onchange="toggleCustomMezclador('Tamano')">
+              <option value="1/4 LITRO">1/4 Litro</option>
+              <option value="LITRO" selected>Litro (1 L)</option>
+              <option value="GALON">Galón (4 L)</option>
+              <option value="CUBETA">Cubeta (19 L)</option>
+              <option value="__CUSTOM__">[ + Escribir otro tamaño... ]</option>
+            </select>
+            <input type="text" id="mezcladorTamanoCustom" placeholder="Ej. 10 LT, 2.5 LT..." style="display:none; margin-top:5px;">
+          </label>
+        </div>
+        <div class="fila" style="margin-top: 10px;">
+          <label style="flex: 1;">Observaciones / Notas de igualación:
+            <input type="text" id="mezcladorNotas" placeholder="Ej. Ajuste sobre pieza original desgastada, 2 manos necesarias...">
+          </label>
+        </div>
+        <div class="fila" style="margin-top: 10px;">
+          <label style="flex: 1.5;">Nombre del color / Referencia:
+            <input type="text" id="mezcladorNombreColor" placeholder="Ej. Puerta Don Pedro, Muestra Fachada...">
+          </label>
+          <label style="flex: 1;">Código sugerido:
+            <input type="text" id="mezcladorCodigoColor" placeholder="Ej. IG-001 o deja vacío para automático">
+          </label>
+        </div>
+      </div>
+
+      <!-- Panel de adición de tintas -->
+      <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(320px, 1fr)); gap: 20px;">
+        <div class="panel-adicion" style="background: var(--fondo-suave); border: 1px solid var(--borde); border-radius: 10px; padding: 18px;">
+          <h4 style="margin: 0 0 12px 0; color: var(--primario);">➕ Agregar Tinte a la Mezcla</h4>
+          <div class="fila" style="flex-direction: column; gap: 12px;">
+            <label>Selecciona Tinta:
+              <input type="text" id="mezcladorTinta" list="listaTintasDatalist" placeholder="Selecciona o escribe tinta..." style="font-size: 1.05rem; padding: 10px; text-transform: uppercase;">
+            </label>
+            <label>Cantidad a agregar:
+              <input type="text" id="mezcladorCantidad" placeholder="Ej: 1/64, 1/128, 2/64 o 1 HOZ" style="font-size: 1.05rem; padding: 10px;" onkeypress="if(event.key === 'Enter') agregarAjusteMezclador()">
+            </label>
+            <div style="display: flex; gap: 6px; flex-wrap: wrap; margin-bottom: 5px;">
+              <span style="font-size: 0.8rem; color: var(--txt-suave); width: 100%;">Fracciones de taller:</span>
+              <button class="btn-chip" type="button" onclick="document.getElementById('mezcladorCantidad').value='1/128'">+1/128</button>
+              <button class="btn-chip" type="button" onclick="document.getElementById('mezcladorCantidad').value='1/64'">+1/64</button>
+              <button class="btn-chip" type="button" onclick="document.getElementById('mezcladorCantidad').value='2/64'">+2/64 (1/32)</button>
+              <button class="btn-chip" type="button" onclick="document.getElementById('mezcladorCantidad').value='4/64'">+4/64 (1/16)</button>
+              <button class="btn-chip" type="button" onclick="document.getElementById('mezcladorCantidad').value='1 HOZ'">+1 HOZ</button>
+            </div>
+            <div style="display: flex; gap: 6px; flex-wrap: wrap;">
+              <span style="font-size: 0.8rem; color: var(--txt-suave); width: 100%;">Medidas en mL / Litros:</span>
+              <button class="btn-chip" type="button" onclick="document.getElementById('mezcladorCantidad').value='50 ML'">+50 ML</button>
+              <button class="btn-chip" type="button" onclick="document.getElementById('mezcladorCantidad').value='100 ML'">+100 ML</button>
+              <button class="btn-chip" type="button" onclick="document.getElementById('mezcladorCantidad').value='250 ML'">+250 ML</button>
+              <button class="btn-chip" type="button" onclick="document.getElementById('mezcladorCantidad').value='500 ML'">+500 ML</button>
+              <button class="btn-chip" type="button" onclick="document.getElementById('mezcladorCantidad').value='1 LT'">+1 LT</button>
+            </div>
+            <div style="display: flex; gap: 10px; margin-top: 10px;">
+              <button class="btn exito" type="button" onclick="agregarAjusteMezclador()" style="flex: 1; padding: 12px; font-size: 1rem;">
+                ➕ Agregar Tinta
+              </button>
+              <button class="btn secundario" type="button" onclick="deshacerUltimoAjusteMezclador()" title="Deshacer último agregado">
+                ↩️ Deshacer
+              </button>
+            </div>
+          </div>
+        </div>
+
+        <div class="panel-acumulado" style="background: var(--fondo-suave); border: 1px solid var(--borde); border-radius: 10px; padding: 18px;">
+          <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 12px;">
+            <h4 style="margin: 0; color: var(--primario);">🧪 Fórmula Acumulada</h4>
+            <span id="mezcladorBadgeTotal" class="badge" style="background: var(--primario); color: white;">0 tintas</span>
+          </div>
+          <div id="mezcladorTablaTintas" style="min-height: 120px; margin-bottom: 15px;"></div>
+
+          <details style="border-top: 1px solid var(--borde); padding-top: 10px; font-size: 0.85rem;">
+            <summary style="cursor: pointer; color: var(--txt-suave); font-weight: bold;">📜 Registro de pasos de igualación</summary>
+            <ul id="mezcladorListaPasos" style="margin: 8px 0 0 0; padding-left: 20px; max-height: 150px; overflow-y: auto;"></ul>
+          </details>
+        </div>
+      </div>
+    </div>
+  </div>
+
+
+  <!-- PESTAÑA COMPARAR -->
+  <div id="tab-comp" class="tab-content">
+    <div class="panel">
+      <h3>⚖️ Comparar Fórmulas</h3>
+
+      <datalist id="listaFormulas"></datalist>
+
+      <div class="fila">
+        <label>Marca:
+          <select id="compFiltroMarca">
+            <option value="TODAS">Todas</option>
+            <option value="SHERWIN WILLIAMS">Sherwin Williams</option>
+            <option value="COMEX">Comex</option>
+            <option value="BEREL">Berel</option>
+          </select>
+        </label>
+        <label>Filtro Base:
+          <select id="compFiltroBase">
+            <option value="TODAS">Todas</option>
+            <option value="BASE AGUA">Base Agua</option>
+            <option value="BASE SOLVENTE">Base Solvente</option>
+          </select>
+        </label>
+        <label>Tamaño a comparar:
+          <select id="compTamano">
+            <option value="1">1 LT</option>
+            <option value="4" selected>4 LT (Galón)</option>
+            <option value="19">19 LT (Cubeta)</option>
+          </select>
+        </label>
+        <label style="justify-content: flex-end;">
+          <button class="btn secundario" onclick="agregarCampoComparacion()">➕ Agregar otra Fórmula</button>
+        </label>
+      </div>
+
+      <div id="inputsComparacion">
+        <div class="fila input-comp" id="comp-row-1">
+          <label style="flex: 1;">Fórmula 1 (Referencia)
+            <input type="text" class="comp-codigo" list="listaFormulas" placeholder="Código o Nombre">
+          </label>
+          <label style="flex: 1;">Fórmula 2
+            <input type="text" class="comp-codigo" list="listaFormulas" placeholder="Código o Nombre">
+          </label>
+        </div>
+      </div>
+
+      <button class="btn exito" onclick="hacerComparacion()" style="margin-top: 10px;">⚖️ Comparar Fórmulas</button>
+
+      <div id="comparativaResultado" class="comparativa-grid"></div>
+      <div id="diferenciasResultado" style="margin-top: 20px;"></div>
+    </div>
+  </div>
+
+  <!-- PESTAÑA PREPARAR -->
+  <div id="tab-prep" class="tab-content">
+    <div id="panelFormulaConversor" style="display: none;"></div>
+    <div class="panel">
+      <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:10px; margin-bottom:12px;">
+        <h3 style="margin:0;">🎨 Preparar Color y Generar Etiqueta</h3>
+        <button class="btn exito btn-sm" onclick="abrirNuevaFormulaPropia()">➕ Capturar Fórmula Propia</button>
+      </div>
+      <div class="fila">
+        <label style="flex: 2;">Buscar código o nombre:
+          <input type="text" id="prepBuscar" placeholder="Ej. SW-7010 o WHITE DUCK" style="text-transform: uppercase;">
+        </label>
+        <label>Origen:
+          <select id="prepFiltroOrigen" onchange="buscarParaPreparar()">
+            <option value="TODOS">Todas las fórmulas</option>
+            <option value="PROPIAS">⭐ Solo Fórmulas Propias (Clientes)</option>
+            <option value="CATALOGO">🏷️ Catálogo de Fábrica</option>
+          </select>
+        </label>
+        <label>Marca:
+          <select id="prepFiltroMarca" onchange="buscarParaPreparar()">
+            <option value="TODAS">Todas</option>
+            <option value="SHERWIN WILLIAMS">Sherwin Williams</option>
+            <option value="COMEX">Comex</option>
+            <option value="BEREL">Berel</option>
+          </select>
+        </label>
+        <label>Base:
+          <select id="prepFiltroBase" onchange="buscarParaPreparar()">
+            <option value="TODAS">Ambas</option>
+            <option value="BASE AGUA">Base Agua</option>
+            <option value="BASE SOLVENTE">Base Solvente</option>
+          </select>
+        </label>
+        <label style="justify-content: flex-end;">
+          <button class="btn" onclick="buscarParaPreparar()" style="width: 100%;">Buscar</button>
+        </label>
+      </div>
+      <div id="prepResultados" style="margin-top: 15px;"></div>
+    </div>
+  </div>
+
+    <!-- PESTAÑA EXCLUSIVA EMERALD -->
+  <div id="tab-emerald" class="tab-content">
+    <div class="panel">
+      <h3>🌿 Buscador de Equivalencias Emerald</h3>
+      <p style="font-size: 0.85rem; color: var(--txt-suave); margin-bottom: 15px;">
+        Escribe el código Emerald (ej. SW9697) para encontrar su fórmula equivalente en ColorSnap.
+      </p>
+      <div class="fila">
+        <label style="flex: 2;">Buscar Código Emerald:
+          <input type="text" id="emeraldBuscar" placeholder="Ej. SW9697 o 9697" style="text-transform: uppercase;">
+        </label>
+        <label style="justify-content: flex-end;">
+          <button class="btn" onclick="buscarEmerald()" style="width: 100%;">Buscar Equivalencia</button>
+        </label>
+      </div>
+      <div id="emeraldResultados" style="margin-top: 15px;"></div>
+    </div>
+  </div>
+
+  <!-- PESTAÑA BUSCAR RGB -->
+  <div id="tab-rgb" class="tab-content">
+    <div class="panel">
+      <h3>🎯 Buscar Color por Código RGB</h3>
+      <p style="font-size: 0.9rem; color: var(--txt-suave);">Introduce un color y te mostraremos los más parecidos en la base de datos.</p>
+
+      <div class="fila" style="align-items: flex-end;">
+        <label style="flex: 1;">Color a buscar:
+          <input type="color" id="inputRGBColor" value="#ff0000" style="width: 100%; height: 50px; cursor: pointer; padding: 2px;">
+        </label>
+        <label style="flex: 1;">Marca:
+          <select id="rgbFiltroMarca">
+            <option value="TODAS">Todas</option>
+            <option value="SHERWIN WILLIAMS">Sherwin Williams</option>
+            <option value="COMEX">Comex</option>
+            <option value="BEREL">Berel</option>
+          </select>
+        </label>
+        <label style="flex: 2;">
+          <button class="btn" onclick="buscarPorRGB()" style="width: 100%; height: 50px; font-size: 1.1rem;">🔍 Buscar Similares</button>
+        </label>
+      </div>
+      <div id="resultadosRGB" style="margin-top: 20px;"></div>
+    </div>
+  </div>
+
+  <!-- PESTAÑA HISTORIAL -->
+  <div id="tab-hist" class="tab-content">
+    <div class="panel">
+      <h3>📋 Historial de Registros</h3>
+
+      <div class="fila">
+        <label style="flex: 2;">Buscar (Ticket, Producto, Color):
+          <input type="text" id="histBuscar" placeholder="Ej. 0054, METALEX..." onkeypress="if(event.key === 'Enter') aplicarFiltrosHistorial()">
+        </label>
+        <label style="justify-content: flex-end; flex: 0.5;">
+          <button class="btn" onclick="aplicarFiltrosHistorial()" style="width: 100%;">🔍 Buscar</button>
+        </label>
+        <label>Cliente:
+          <select id="histClienteFiltro" onchange="aplicarFiltrosHistorial()"><option value="TODOS">Todos</option></select>
+        </label>
+        <label>Tipo:
+          <select id="histFiltroTipo" onchange="aplicarFiltrosHistorial()">
+            <option value="TODOS">Todos</option>
+            <option value="PREPARACION">Solo Preparaciones</option>
+            <option value="CONVERSION">Solo Conversiones</option>
+          </select>
+        </label>
+      </div>
+
+      <div class="fila">
+        <label>Desde: <input type="date" id="histFechaInicio" onchange="aplicarFiltrosHistorial()"></label>
+        <label>Hasta: <input type="date" id="histFechaFin" onchange="aplicarFiltrosHistorial()"></label>
+        <label>Producto:
+          <select id="histFiltroProducto" onchange="aplicarFiltrosHistorial()"><option value="TODOS">Todos</option></select>
+        </label>
+        <label>Marca:
+          <select id="histFiltroMarca" onchange="aplicarFiltrosHistorial()">
+            <option value="TODAS">Todas</option>
+            <option value="SHERWIN WILLIAMS">Sherwin Williams</option>
+            <option value="COMEX">Comex</option>
+            <option value="BEREL">Berel</option>
+            <option value="OTRA">Otra</option>
+          </select>
+        </label>
+        <label>Base:
+          <select id="histFiltroBase" onchange="aplicarFiltrosHistorial()">
+            <option value="TODAS">Todas</option>
+            <option value="BASE AGUA">Base Agua</option>
+            <option value="BASE SOLVENTE">Base Solvente</option>
+          </select>
+        </label>
+        <label>Tamaño:
+          <select id="histFiltroTamano" onchange="aplicarFiltrosHistorial()">
+            <option value="TODOS">Todos</option>
+            <option value="1 LT">1 LT</option>
+            <option value="4 LT">Galón (4 LT)</option>
+            <option value="19 LT">Cubeta (19 LT)</option>
+          </select>
+        </label>
+      </div>
+
+      <div class="fila" style="margin-bottom: 0;">
+        <button class="btn secundario" onclick="limpiarFiltrosHistorial()">🔄 Limpiar Filtros</button>
+        <button class="btn exito" onclick="exportarExcel()">⬇️ Exportar a Excel (CSV)</button>
+        <button class="btn peligro" onclick="borrarHistorialPrep()">🗑 Borrar Historial</button>
+      </div>
+
+      <div style="overflow-x: auto; margin-top: 15px;">
+        <table class="historial-tabla">
+          <thead>
+            <tr>
+              <th width="30"></th>
+              <th>Ticket</th>
+              <th>Operador</th>
+              <th>Marca</th>
+              <th>Tipo</th>
+              <th>Fecha</th>
+              <th>Código / Color</th>
+              <th>Producto</th>
+              <th>Tamaño</th>
+            </tr>
+          </thead>
+          <tbody id="tbodyHistorial"></tbody>
+        </table>
+      </div>
+
+      <div class="fila" style="justify-content: space-between; align-items: center; margin-top: 15px; border-top: 1px solid var(--borde); padding-top: 15px;">
+        <div>
+          <label style="flex-direction: row; align-items: center; gap: 5px;">
+            Mostrar
+            <select id="histRowsPorPagina" onchange="aplicarFiltrosHistorial()" style="padding: 5px; width: auto;">
+              <option value="10">10</option>
+              <option value="25" selected>25</option>
+              <option value="50">50</option>
+              <option value="100">100</option>
+            </select>
+            registros
+          </label>
+        </div>
+        <div style="display: flex; gap: 10px; align-items: center;">
+          <button class="btn secundario" onclick="cambiarPaginaHistorial(-1)" id="btnPrevHist">⬅️ Anterior</button>
+          <span id="lblPaginaHistorial" style="font-weight: bold; font-size: 0.9rem;">Página 1</span>
+          <button class="btn secundario" onclick="cambiarPaginaHistorial(1)" id="btnNextHist">Siguiente ➡️</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- PESTAÑA CONFIGURACIÓN Y CATÁLOGO UNIFICADA -->
+  <div id="tab-config" class="tab-content">
+    <div class="panel">
+      <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:10px; margin-bottom:15px;">
+        <h3 style="margin:0;">⚙️ Configuración y Catálogo</h3>
+        <div style="display:flex; gap:8px; flex-wrap:wrap;">
+          <button class="btn exito btn-sm" onclick="abrirNuevaFormulaPropia()">➕ Capturar Fórmula Propia</button>
+          <button class="btn secundario btn-sm" id="btnInstalarApp" onclick="instalarAplicacion()">📲 Instalar / Ayuda</button>
+        </div>
+      </div>
+
+      <!-- 0. USUARIOS Y PERMISOS (solo admin) -->
+      <details class="config-group solo-admin" open>
+        <summary>👥 Usuarios y Permisos</summary>
+        <div id="panelUsuarios" class="panel-usuarios"></div>
+      </details>
+
+      <!-- 1. CATÁLOGO CONTRAÍBLE POR MARCA Y FÓRMULAS PROPIAS -->
+      <details class="config-group" open>
+        <summary>📚 Catálogo de Fórmulas (Contraíble por Marca y Propias)</summary>
+        <div class="config-content">
+          <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:10px; margin-bottom:12px;">
+            <span class="small-note">Haz clic en cualquier marca para expandir o contraer sus fórmulas.</span>
+            <button class="btn exito btn-sm" onclick="abrirNuevaFormulaPropia()">＋ Nueva Fórmula Propia</button>
+          </div>
+          <div class="fila" style="margin-bottom:12px;">
+            <label style="flex:1;">Filtrar catálogo (código, nombre, cliente, marca o base):
+              <input id="gestorBuscarFormula" type="text" placeholder="Ej. SW6001, Blanco, Juan..." oninput="renderGestorCatalogo()">
+            </label>
+          </div>
+          <div id="gestorCatalogoResultados" class="manage-results"></div>
+
+          <details style="margin-top:15px; border-top:1px solid var(--borde); padding-top:10px;">
+            <summary style="cursor:pointer; font-weight:bold; color:var(--txt-suave);">📊 Ver Resumen de Fórmulas en Memoria</summary>
+            <div id="resumenDB" style="margin-top:10px;"></div>
+          </details>
+        </div>
+      </details>
+
+      <!-- 2. DESCARGA SELECTIVA POR MARCA / LÍNEA (solo admin) -->
+      <details class="config-group solo-admin">
+        <summary>⬇️ Descargar Fórmulas por Marca o Línea (JSON / Excel)</summary>
+        <div class="config-content">
+          <p class="small-note" style="margin-top:0;">Selecciona qué marcas quieres incluir en la descarga:</p>
+          <div style="display:flex; gap:14px; flex-wrap:wrap; margin-bottom:12px; font-size:0.9rem;">
+            <label style="display:flex; align-items:center; gap:6px; cursor:pointer;"><input type="checkbox" id="dlMarcaPropias" checked> ⭐ Fórmulas Propias</label>
+            <label style="display:flex; align-items:center; gap:6px; cursor:pointer;"><input type="checkbox" id="dlMarcaSW" checked> Sherwin-Williams</label>
+            <label style="display:flex; align-items:center; gap:6px; cursor:pointer;"><input type="checkbox" id="dlMarcaBerel" checked> Berel</label>
+            <label style="display:flex; align-items:center; gap:6px; cursor:pointer;"><input type="checkbox" id="dlMarcaComex" checked> Comex</label>
+            <label style="display:flex; align-items:center; gap:6px; cursor:pointer;"><input type="checkbox" id="dlMarcaOtras" checked> Otras Marcas</label>
+          </div>
+          <div class="fila" style="margin-bottom:12px;">
+            <label style="max-width:260px;">Filtrar por línea:
+              <select id="dlLineaFiltro">
+                <option value="TODAS">Todas las líneas</option>
+                <option value="BASE AGUA">Base Agua</option>
+                <option value="BASE SOLVENTE">Base Solvente</option>
+              </select>
+            </label>
+          </div>
+          <div class="fila">
+            <button class="btn exito" onclick="exportarDBaExcel(true)">⬇️ Exportar Selección a Excel (.csv)</button>
+            <button class="btn secundario" onclick="descargarDB_JSON(true)">⬇️ Descargar Selección (JSON)</button>
+          </div>
+        </div>
+      </details>
+
+      <!-- 3. CARGAR CATÁLOGO (JSON / CARPETA / PDF) (solo admin) -->
+      <details class="config-group solo-admin">
+        <summary>📁 Cargar Catálogo desde Archivo, Carpeta o PDF</summary>
+        <div class="config-content">
+          <p class="small-note" style="margin-top:0;">Importa catálogos JSON de marcas, archivos extraídos de SanTint, equivalencias Emerald o PDFs.</p>
+          <div class="db-source-actions" style="margin-bottom:10px;">
+            <button class="btn" onclick="seleccionarCarpetaCatalogo()">📂 Seleccionar carpeta</button>
+            <button class="btn secundario" onclick="actualizarDesdeCarpeta()" id="btnActualizarCarpeta" disabled>🔄 Actualizar desde carpeta</button>
+            <label class="btn secundario file-button">📄 Elegir JSON<input type="file" id="archivoCatalogoJSON" accept=".json,application/json" onchange="importarCatalogoDesdeArchivo(event)"></label>
+            <label class="btn secundario file-button">🗂 Elegir carpeta (compatible)<input type="file" id="carpetaCatalogoFallback" accept=".json,application/json" webkitdirectory directory multiple onchange="importarCatalogoDesdeCarpetaFallback(event)"></label>
+          </div>
+          <div id="estadoCatalogoCarpeta" class="import-status">No hay carpeta seleccionada.</div>
+          <div id="resultadoImportacionCatalogo" class="import-result" hidden></div>
+
+          <div class="fila" style="margin-top:14px; border-top:1px solid var(--borde); padding-top:12px;">
+            <label class="btn" style="cursor:pointer; background:var(--primario); color:white; padding:10px 16px; border-radius:8px; font-weight:bold; display:inline-flex; align-items:center;">
+              ⬆️ Importar Fórmulas (JSON)
+              <input type="file" id="inputJSONConfig" accept=".json" style="display:none;" onchange="importarJSONLocal(event)">
+            </label>
+            <label class="btn" style="cursor:pointer; background:#8b5cf6; color:white; padding:10px 16px; border-radius:8px; font-weight:bold; display:inline-flex; align-items:center;">
+              🔄 Importar Equivalencias Emerald (JSON)
+              <input type="file" id="inputEquivalenciasConfig" accept=".json" style="display:none;" onchange="importarEquivalenciasJSON(event)">
+            </label>
+            <button class="btn peligro" onclick="borrarDB()">🗑 Borrar Catálogo en Memoria</button>
+          </div>
+
+          <details style="margin-top:12px; border-top:1px solid var(--borde); padding-top:10px;">
+            <summary style="cursor:pointer; font-weight:bold; color:var(--txt-suave);">📄 Extraer Fórmulas desde PDF (Opcional)</summary>
+            <div class="db-upload-box" style="margin-top:10px;">
+              <label for="pdfFile" class="db-upload-label"><span>📄</span> Haz clic aquí para buscar un PDF</label>
+              <input type="file" id="pdfFile" accept=".pdf" class="db-upload-input">
+              <div style="margin-top:12px;"><button class="btn" onclick="procesarPDF()">Extraer Fórmulas del PDF</button></div>
+              <div id="statusPDF" style="color:var(--exito); font-size:0.9rem; margin-top:10px;"></div>
+            </div>
+          </details>
+        </div>
+      </details>
+
+      <!-- 4. RESPALDO TOTAL Y GOOGLE DRIVE (UNIDAD G:) (solo admin) -->
+      <details class="config-group solo-admin" open>
+        <summary>☁️ Respaldo en Google Drive (Unidad G:) y Restauración</summary>
+        <div class="config-content">
+          <div style="background: rgba(56, 189, 248, 0.08); border: 1px solid rgba(56, 189, 248, 0.3); border-radius: 10px; padding: 14px; margin-bottom: 14px;">
+            <h4 style="margin: 0 0 6px 0; color: var(--primario);">☁️ Carpeta de Google Drive en tu PC (Ej. G:\Mi unidad\Respaldos)</h4>
+            <p style="font-size: 0.85rem; color: var(--txt-suave); margin: 0 0 12px 0;">
+              Vincula una carpeta de tu unidad <b>G:</b> una sola vez; el navegador la recordará para guardar copias de tus clientes, fórmulas propias e historial en un clic.
+            </p>
+            <div id="infoCarpetaDrive" style="font-size: 0.88rem; font-weight: bold; margin-bottom: 10px; color: var(--txt);">
+              📁 Sin carpeta de Drive vinculada aún
+            </div>
+            <div style="display: flex; gap: 10px; flex-wrap: wrap;">
+              <button class="btn" type="button" onclick="seleccionarCarpetaGoogleDrive()">📁 Vincular Carpeta en G:</button>
+              <button class="btn exito" type="button" onclick="respaldarEnGoogleDrive()">☁️ Guardar Respaldo en Drive Ahora</button>
+            </div>
+          </div>
+
+          <div class="fila">
+            <button class="btn secundario" onclick="descargarRespaldo()">⬇️ Descargar Respaldo Total (Archivo JSON)</button>
+            <label class="btn" style="cursor: pointer; background: var(--primario); color: white; padding: 10px 16px; border-radius: 8px; font-weight: bold; display: inline-flex; align-items: center;">
+              ⬆️ Restaurar Respaldo (FC o RELMA)
+              <input type="file" id="inputRespaldo" accept=".json" style="display: none;" onchange="restaurarRespaldo(event)">
+            </label>
+          </div>
+        </div>
+      </details>
+
+      <!-- 5. DISEÑO DE ETIQUETA DYMO Y LOGO -->
+      <details class="config-group">
+        <summary>🎨 Diseño de Etiqueta DYMO y Logo</summary>
+        <div class="config-content">
+          <div class="fila">
+            <label style="flex: 2;">Logo de la Empresa (Imagen PNG/JPG):
+              <input type="file" id="inputLogo" accept="image/*" onchange="guardarLogo(event)">
+            </label>
+            <label style="justify-content: flex-end;">
+              <button class="btn secundario" onclick="borrarLogo()">🗑 Quitar Logo</button>
+            </label>
+          </div>
+
+          <div class="fila">
+            <label>Tamaño Fuente Contador:
+              <input type="number" id="sizeContador" value="14" min="8" max="30" onchange="guardarTamanos()">
+            </label>
+            <label>Tamaño Fuente Producto:
+              <input type="number" id="sizeProducto" value="18" min="8" max="30" onchange="guardarTamanos()">
+            </label>
+            <label>Tamaño Fuente Color:
+              <input type="number" id="sizeColor" value="14" min="8" max="30" onchange="guardarTamanos()">
+            </label>
+          </div>
+
+          <details style="margin-top:12px; border-top:1px solid var(--borde); padding-top:10px;">
+            <summary style="cursor:pointer; font-size:0.85rem; color:var(--txt-suave);">📄 Plantilla Avanzada (.dymo / .xml)</summary>
+            <div class="fila" style="margin-top:10px;">
+              <label style="flex: 2;">Subir Plantilla:
+                <input type="file" id="inputTemplate" accept=".dymo,.xml" onchange="guardarTemplate(event)">
+              </label>
+              <label style="justify-content: flex-end;">
+                <button class="btn peligro" onclick="borrarTemplate()">🗑 Restaurar Plantilla Original</button>
+              </label>
+            </div>
+          </details>
+        </div>
+      </details>
+
+      <!-- 6. MANTENIMIENTO CELULARES -->
+      <details class="config-group" style="border: 1px solid var(--alerta);">
+        <summary style="color: var(--alerta);">🚨 Mantenimiento (Celulares)</summary>
+        <div class="config-content">
+          <p style="font-size: 0.85rem; color: var(--txt-suave); margin-top: 0;">
+            Si actualizaste la app y un celular no muestra los cambios recientes, presiona este botón en ese celular.
+          </p>
+          <button class="btn peligro" onclick="forzarActualizacion()">🔄 Forzar Actualización de la App</button>
+        </div>
+      </details>
+    </div>
+  </div>
+
+  <!-- MODAL PARA NUEVA FÓRMULA PROPIA (CUSTOM) -->
+  <div id="modalNuevaFormula" class="modal-ajuste">
+    <div class="modal-ajuste-content" style="max-width: 600px;">
+      <h3 style="margin-top: 0; color: var(--primario);">➕ Agregar Fórmula Propia</h3>
+      <p style="font-size: 0.85rem; color: var(--txt-suave); margin-bottom: 15px;">
+        Escribe los datos básicos y luego agrega las tintas una por una.
+      </p>
+
+      <div class="fila">
+        <label>Código:
+          <input type="text" id="fpCodigo" style="text-transform: uppercase;" placeholder="Ej. SW1234">
+        </label>
+        <label>Nombre:
+          <input type="text" id="fpNombre" style="text-transform: uppercase;" placeholder="Ej. AZUL CIELO">
+        </label>
+      </div>
+      <div class="fila">
+        <label>Marca:
+          <input type="text" id="fpMarca" value="SHERWIN WILLIAMS" style="text-transform: uppercase;">
+        </label>
+        <label>Línea:
+          <select id="fpLinea">
+            <option value="BASE AGUA">BASE AGUA</option>
+            <option value="BASE SOLVENTE">BASE SOLVENTE</option>
+            <option value="INDUSTRIAL">INDUSTRIAL</option>
+          </select>
+        </label>
+      </div>
+      <div class="fila">
+        <label>Base de color:
+          <input type="text" id="fpBase" list="listaBasesDatalist" style="text-transform: uppercase;" placeholder="Ej. EXTRA WHITE">
+        </label>
+        <label>Tamaño que estás capturando:
+          <select id="fpTamano" style="font-weight: bold; color: var(--exito);" onchange="document.getElementById('fpTamanoCustom').style.display = this.value === '__CUSTOM__' ? 'block' : 'none'">
+            <option value="1">1 Litro (1 LT)</option>
+            <option value="4" selected>Galón (4 LT)</option>
+            <option value="19">Cubeta (19 LT)</option>
+            <option value="__CUSTOM__">[ + Otro tamaño... ]</option>
+          </select>
+          <input type="text" id="fpTamanoCustom" placeholder="Ej. 2.5 LT" style="display:none; margin-top:5px;">
+        </label>
+      </div>
+      <div class="fila">
+        <label style="flex: 1;">Cliente:
+          <input type="text" id="fpCliente" list="listaClientesDatalist" placeholder="Buscar o escribir cliente...">
+        </label>
+        <label style="flex: 1;">Producto:
+          <input type="text" id="fpProducto" list="listaProductosDatalist" placeholder="Ej. SUPER KEM-TONE MATE" style="text-transform: uppercase;">
+        </label>
+      </div>
+      <div class="fila">
+        <label>Máquina:
+          <select id="fpMaquina">
+            <option value="64" selected>Arquitectónica (64)</option>
+            <option value="32">Industrial (32)</option>
+          </select>
+        </label>
+        <label>RGB (opcional, sin #):
+          <input type="text" id="fpRGB" maxlength="6" placeholder="Vacío = cálculo automático" style="text-transform: uppercase;">
+        </label>
+      </div>
+      <div class="fila">
+        <label style="flex: 1;">Notas:
+          <input type="text" id="fpNotas" placeholder="Ej. Igualado sobre muestra de puerta, 2 manos">
+        </label>
+      </div>
+
+      <h4 style="color: var(--txt-suave); margin-top: 15px; margin-bottom: 10px; border-bottom: 1px solid var(--borde); padding-bottom: 5px;">Tintes de la Fórmula</h4>
+
+      <details style="margin-bottom: 10px;">
+        <summary style="cursor: pointer; color: var(--txt-suave); font-size: 0.85rem;">📋 Pegar varias tintas de una vez</summary>
+        <textarea id="fpPegadoRapido" rows="4" spellcheck="false" placeholder="NEGRO = 10/32 + 1 HOZ&#10;AMARILLO = 50 ML" style="width: 100%; margin-top: 8px; font-family: monospace;"></textarea>
+        <button class="btn secundario btn-sm" type="button" onclick="cargarTintesDesdePegadoRapido()" style="margin-top: 6px;">📥 Cargar tintas</button>
+      </details>
+
+      <div id="fpTintesList"></div>
+
+      <button class="btn secundario" onclick="agregarFilaTintePropia()" style="margin-bottom: 20px;">➕ Agregar otra Tinta</button>
+
+      <div class="fila" style="justify-content: flex-end; border-top: 1px solid var(--borde); padding-top: 15px; margin-top: 15px;">
+        <button class="btn secundario" onclick="cerrarModalPropia()">Cancelar</button>
+        <button class="btn exito" onclick="guardarFormulaPropia()">💾 Guardar Fórmula</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- MODAL PARA AJUSTE DE TINTE -->
+
+  <!-- MODAL NUEVO / EDITAR CLIENTE -->
+  <div id="modalCliente" class="modal" style="display: none; position: fixed; inset: 0; background: rgba(0,0,0,0.7); z-index: 1000; align-items: center; justify-content: center; padding: 20px;">
+    <div class="modal-content" style="background: var(--fondo-suave); border: 1px solid var(--borde); border-radius: 14px; max-width: 480px; width: 100%; padding: 25px; box-shadow: 0 10px 30px rgba(0,0,0,0.5);">
+      <h3 id="modalClienteTitulo" style="margin-top: 0; color: var(--primario);">➕ Nuevo Cliente</h3>
+      <input type="hidden" id="clienteId">
+
+      <div class="fila" style="margin-bottom: 12px;">
+        <label style="width: 100%;">Nombre del Cliente / Empresa *:
+          <input type="text" id="clienteNombre" placeholder="Ej. Juan Pérez o Taller Mecánico..." required>
+        </label>
+      </div>
+
+      <div class="fila" style="margin-bottom: 12px;">
+        <label style="flex: 1;">Teléfono / WhatsApp:
+          <input type="tel" id="clienteTelefono" placeholder="Ej. 7915961197">
+        </label>
+        <label style="flex: 1;">Persona de Contacto:
+          <input type="text" id="clienteContacto" placeholder="Ej. Lic. Rodríguez">
+        </label>
+      </div>
+
+      <div class="fila" style="margin-bottom: 12px;">
+        <label style="flex: 1;">Correo electrónico:
+          <input type="email" id="clienteEmail" placeholder="Correo electrónico">
+        </label>
+        <label style="flex: 1;">Dirección:
+          <input type="text" id="clienteDireccion" placeholder="Dirección">
+        </label>
+      </div>
+
+      <div class="fila" style="margin-bottom: 12px;">
+        <label style="width: 100%;">Notas / Dirección:
+          <textarea id="clienteNotas" rows="2" placeholder="Ej. Prefiere acabado mate, entregar por la tarde..."></textarea>
+        </label>
+      </div>
+
+      <div class="fila" style="margin-bottom: 20px;">
+        <label style="flex-direction: row; align-items: center; gap: 8px; cursor: pointer;">
+          <input type="checkbox" id="clienteActivo" checked> Cliente Activo
+        </label>
+      </div>
+
+      <div style="display: flex; justify-content: flex-end; gap: 10px;">
+        <button class="btn secundario" type="button" onclick="cerrarModalCliente()">Cancelar</button>
+        <button class="btn" type="button" onclick="guardarModalCliente()">Guardar Cliente</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- MODAL FÓRMULAS DEL CLIENTE -->
+  <div id="modalFormulasCliente" class="modal" style="display: none; position: fixed; inset: 0; background: rgba(0,0,0,0.75); z-index: 1000; align-items: center; justify-content: center; padding: 20px;">
+    <div class="modal-content" style="background: var(--bg-card, #1e293b); border: 1px solid var(--borde, #334155); border-radius: 14px; max-width: 650px; width: 100%; max-height: 85vh; overflow-y: auto; display: flex; flex-direction: column; padding: 22px; box-shadow: 0 10px 30px rgba(0,0,0,0.5);">
+      <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 15px; border-bottom: 1px solid var(--borde, #334155); padding-bottom: 12px;">
+        <h3 id="modalFormulasClienteTitulo" style="margin: 0; color: var(--primario, #38bdf8);">🎨 Fórmulas del Cliente</h3>
+        <button class="btn secundario btn-sm" onclick="cerrarModalFormulasCliente()">✕ Cerrar</button>
+      </div>
+      <div id="modalFormulasClienteLista" style="overflow-y: auto; flex: 1; display: flex; flex-direction: column; gap: 12px; padding-right: 5px;"></div>
+      <div style="margin-top: 15px; display: flex; justify-content: space-between; align-items: center; border-top: 1px solid var(--borde, #334155); padding-top: 12px;">
+        <span id="modalFormulasClienteConteo" style="font-size: 0.85rem; color: var(--txt-suave, #94a3b8);">0 fórmulas registradas</span>
+        <div style="display: flex; gap: 8px;">
+          <button class="btn secundario btn-sm" id="btnVerHistorialDeCliente">📖 Ver en Historial</button>
+          <button class="btn btn-sm" onclick="cerrarModalFormulasCliente()">Listo</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <div id="modalAjuste" class="modal-ajuste">
+  <div class="modal-ajuste-content">
+    <h3 style="margin-top: 0; color: var(--primario);">➕ Ajuste de Tinte</h3>
+    <p style="font-size: 0.85rem; color: var(--txt-suave); margin-bottom: 15px;">
+      Escribe los tintes y cantidades que se agregarán al ticket original (uno por línea).
+    </p>
+
+    <div class="fila">
+      <label>Tintes a agregar:
+        <textarea id="ajusteTintes" placeholder="Ejemplo:&#10;Rojo Oxido (R2) = 1/64&#10;Amarillo (Y1) = 1/128" style="min-height: 80px; font-family: monospace;"></textarea>
+      </label>
+    </div>
+
+    <div class="fila">
+      <label>Motivo / Comentario (Opcional):
+        <input type="text" id="ajusteComentario" placeholder="Ej. Cliente pidió más rojo">
+      </label>
+    </div>
+
+    <div class="fila" style="margin-top: 20px; justify-content: flex-end;">
+      <button class="btn secundario" onclick="cerrarModalAjuste()">Cancelar</button>
+      <button class="btn exito" onclick="confirmarAjuste()">Generar Etiqueta de Ajuste</button>
+    </div>
+  </div>
+</div>
+
+  <!-- MODAL DE ETIQUETA DYMO -->
+  <div id="modalEtiqueta" class="modal" style="display:none; position:fixed; inset:0; background:rgba(0,0,0,0.8); z-index:1000; align-items:center; justify-content:center; flex-direction:column; padding:20px;">
+    <h2 style="color:white; margin-bottom:10px;">Vista Previa de Etiqueta</h2>
+
+    <div id="preview-etiqueta" style="display:flex;">
+      <div class="et-header">
+        <div class="et-logo">
+          <svg viewBox="0 0 200 60" width="80" height="35">
+            <path d="M10,50 L10,30 L25,15 L40,30 L40,50 Z" fill="none" stroke="#0033a0" stroke-width="4"/>
+            <text x="45" y="45" font-family="Arial" font-weight="bold" font-size="24" fill="#0033a0">R</text>
+            <rect x="65" y="25" width="20" height="20" fill="#cc0000" transform="rotate(15 75 35)"/>
+            <text x="68" y="43" font-family="Arial" font-weight="bold" font-size="20" fill="#fff">L</text>
+            <text x="88" y="45" font-family="Arial" font-weight="bold" font-size="24" fill="#0033a0">MA</text>
+          </svg>
+        </div>
+        <div class="et-producto" id="lblProducto">PRODUCTO</div>
+  <div style="font-family: 'Arial Black', Arial, sans-serif; font-weight: 900; font-style: italic; font-size: 10px; text-align: right; letter-spacing: -0.7px; line-height: 1;">
+      SHERWIN-WILLIAMS<br>SAHAGUN
+  </div>
+      </div>
+      <div class="et-fecha" id="lblFecha">Fecha y hora</div>
+      <div class="et-color" id="lblCodigoColor">SW-0000 COLOR</div>
+      <div class="et-formula" id="lblFormula">FORMULA...</div>
+      <div class="et-footer">
+        <div>
+          <div style="font-weight: bold; font-size:8px;">SERVICIO A DOMICILIO</div>
+          <div class="et-contador" id="lblContador">No. 0000</div>
+        </div>
+        <div class="et-contacto">
+          <div>📞 7915961197 &nbsp; 7713923110</div>
+          <div>CORREO: pinturas.relma@gmail.com</div>
+          <div id="lblComentarios" style="font-size:8px; font-style:italic;"></div>
+        </div>
+      </div>
+    </div>
+    <p id="avisoSoloConsulta" class="mobile-view-note" hidden>📱 Modo consulta: aquí puedes revisar la etiqueta y la fórmula. La impresión DYMO está disponible únicamente desde una computadora compatible.</p>
+
+    <div class="label-actions solo-pc-print" style="margin-top:20px; display:flex; gap:15px; align-items:center; justify-content:center;">
+      <label style="color:white; font-weight:bold; display:flex; align-items:center; gap:10px;">
+        Cantidad de etiquetas:
+        <input type="number" id="cantEtiquetas" value="1" min="1" max="10" style="width:60px; padding:8px; border-radius:5px; border:none; text-align:center; font-size:1.1rem;">
+      </label>
+      <button class="btn secundario" onclick="cerrarModalEtiqueta()">Cancelar</button>
+      <button class="btn exito" onclick="dispararDYMO()" id="btnImprimirDYMO">🖨️ Imprimir en DYMO (PC)</button>
+    </div>
+  </div>
+
+  <div id="toastExito" class="toast-exito">✅ Etiqueta enviada</div>
+
+  <!-- Bibliotecas Externas -->
+  <script src="dymo.connect.framework.js"></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/2.16.105/pdf.min.js"></script>
+  <!-- Firebase (usuarios y nube) -->
+  <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-app-compat.js"></script>
+  <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-auth-compat.js"></script>
+  <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore-compat.js"></script>
+
+    <!-- Módulos de la Aplicación -->
+  <script src="js/firebase-config.js?v=5"></script>
+  <script src="js/constants.js?v=5"></script>
+  <script src="js/colores-rgb-data.js?v=5"></script>
+  <script src="js/color-math.js?v=5"></script>
+  <script src="js/storage-service.js?v=5"></script>
+  <script src="js/clients-service.js?v=5"></script>
+  <script src="js/mixer-service.js?v=5"></script>
+  <script src="js/dymo-service.js?v=5"></script>
+  <script src="js/pdf-service.js?v=5"></script>
+  <script src="js/catalog-service.js?v=5"></script>
+  <script src="js/app.js?v=5"></script>
+  <script src="js/auth-service.js?v=5"></script>
+</body>
+</html>
