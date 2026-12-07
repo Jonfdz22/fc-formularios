@@ -1,0 +1,471 @@
+/* ==========================================================================
+   FC FORMULARIOS V4 — SINCRONIZACIÓN EN LA NUBE (Firebase / Firestore)
+   - Clientes, fórmulas propias e historial: se sincronizan entre aparatos.
+   - Catálogo de fábrica: el admin lo sube; los demás lo descargan una vez.
+   - Folio de tickets compartido (con folio provisional sin internet).
+   Se carga DESPUÉS de auth-service.js. Requiere fcDb (firebase-config.js).
+   ========================================================================== */
+
+const SYNC_VENTANA_HISTORIAL_DIAS = 30;   // el historial de la nube cubre los últimos 30 días
+const SYNC_MAX_BATCH = 400;
+const SYNC_MAX_CHUNK_BYTES = 600000;      // máx. por documento de catálogo (límite de Firestore: 1 MB)
+
+const SYNC_COLS = {
+  clientes: {
+    clave: "fc_clientes", col: "clientes", prefijo: "cli_",
+    get: () => window.CLIENTES, set: a => { window.CLIENTES = a; },
+    ts: () => Date.now(), ventana: false
+  },
+  propias: {
+    clave: "fc_formulas_propias", col: "formulasPropias", prefijo: "fp_",
+    get: () => window.FORMULAS_PROPIAS, set: a => { window.FORMULAS_PROPIAS = a; },
+    ts: () => Date.now(), ventana: false
+  },
+  historial: {
+    clave: "fc_hist_prep", col: "historial", prefijo: "h_",
+    get: () => window.HISTORIAL_PREP, set: a => { window.HISTORIAL_PREP = a; },
+    ts: it => _msSync(it.timestamp) || _msSync(it.fechaCreacion) || Date.now(), ventana: true
+  }
+};
+const SYNC_CLAVE_A_COL = {};
+Object.keys(SYNC_COLS).forEach(k => { SYNC_CLAVE_A_COL[SYNC_COLS[k].clave] = k; });
+
+const SYNC = {
+  activo: false,
+  unsubs: [],
+  known: {},          // { colKey: { id: hash } }
+  aplicando: false,   // true mientras se guarda algo que vino de la nube
+  timers: {},
+  primeraCarga: {},
+  bajandoCatalogo: false
+};
+
+const _guardarOriginal = window.guardarEnStorage;
+
+/* ==================== UTILIDADES ==================== */
+
+function _msSync(v) {
+  if (typeof v === "number") return v;
+  const n = Date.parse(v);
+  return isNaN(n) ? 0 : n;
+}
+function _hashSync(str) {
+  let h = 5381;
+  for (let i = 0; i < str.length; i++) h = ((h << 5) + h + str.charCodeAt(i)) | 0;
+  return (h >>> 0).toString(36) + "_" + str.length.toString(36);
+}
+function _hashItem(it) { return _hashSync(JSON.stringify(it)); }
+
+function _leerKnown(k) {
+  try { return JSON.parse(localStorage.getItem("fc_sync_known_" + k) || "null"); } catch (e) { return null; }
+}
+function _guardarKnown(k) {
+  try { localStorage.setItem("fc_sync_known_" + k, JSON.stringify(SYNC.known[k] || {})); } catch (e) {}
+}
+function _quienSync() {
+  return (typeof FC_AUTH !== "undefined" && FC_AUTH.perfil && FC_AUTH.perfil.nombre) || "";
+}
+function _estadoNube(txt) {
+  const el = document.getElementById("estadoNube");
+  if (el) el.textContent = txt;
+}
+
+/* ==================== IDENTIFICADORES ==================== */
+
+// Asigna id a los registros que no lo tienen (determinista para registros viejos)
+function asignarIds(k, arr) {
+  const c = SYNC_COLS[k];
+  if (!Array.isArray(arr)) return false;
+  const usados = new Set(arr.filter(x => x && x.id).map(x => String(x.id)));
+  let cambio = false;
+  arr.forEach(it => {
+    if (!it || typeof it !== "object" || it.id) return;
+    let id = c.prefijo + _hashItem(it);
+    let n = 2;
+    while (usados.has(id)) id = c.prefijo + _hashItem(it) + "_" + (n++);
+    usados.add(id);
+    it.id = id;
+    cambio = true;
+  });
+  return cambio;
+}
+
+/* ==================== INTERCEPTAR GUARDADO LOCAL ==================== */
+
+window.guardarEnStorage = function (clave, valor) {
+  const k = SYNC_CLAVE_A_COL[clave];
+  if (k && Array.isArray(valor)) asignarIds(k, valor);
+  _guardarOriginal(clave, valor);
+  if (k && SYNC.activo && !SYNC.aplicando) programarEnvio(k);
+};
+
+function programarEnvio(k) {
+  clearTimeout(SYNC.timers[k]);
+  SYNC.timers[k] = setTimeout(() => empujar(k).catch(e => console.warn("Sync envío:", k, e)), 700);
+}
+
+/* ==================== ENVIAR CAMBIOS A LA NUBE ==================== */
+
+async function empujar(k, todo = false) {
+  if (!fcDb || !SYNC.activo) return { escritos: 0, borrados: 0 };
+  const c = SYNC_COLS[k];
+  const arr = c.get() || [];
+  const known = SYNC.known[k] = SYNC.known[k] || {};
+  const por = _quienSync();
+  const desde = Date.now() - SYNC_VENTANA_HISTORIAL_DIAS * 86400000;
+
+  const escribir = [];
+  const presentes = new Set();
+  arr.forEach(it => {
+    if (!it || typeof it !== "object" || !it.id) return;
+    presentes.add(String(it.id));
+    const h = _hashItem(it);
+    if (known[it.id] === h) return;
+    if (todo && c.ventana && c.ts(it) < desde) return;   // en la migración solo se sube lo reciente
+    escribir.push({ id: String(it.id), item: it, hash: h });
+  });
+
+  const borrar = Object.keys(known).filter(id => !presentes.has(id));
+  if (borrar.length > 20 && borrar.length > Object.keys(known).length * 0.5) {
+    const ok = confirm(`⚠️ Este cambio borraría ${borrar.length} registros de la nube para TODOS los aparatos.\n\n¿Es lo que quieres?`);
+    if (!ok) { borrar.forEach(id => delete known[id]); _guardarKnown(k); borrar.length = 0; }
+  }
+
+  if (!escribir.length && !borrar.length) return { escritos: 0, borrados: 0 };
+
+  const ops = [];
+  escribir.forEach(e => ops.push({
+    id: e.id, hash: e.hash,
+    data: { d: JSON.stringify(e.item), t: c.ts(e.item), por, act: firebase.firestore.FieldValue.serverTimestamp() }
+  }));
+  borrar.forEach(id => ops.push({
+    id, borrar: true,
+    data: { borrado: true, t: Date.now(), por, act: firebase.firestore.FieldValue.serverTimestamp() }
+  }));
+
+  // Se marca como enviado de inmediato; si la nube lo rechaza se reintenta en el siguiente guardado
+  ops.forEach(o => { if (o.borrar) delete known[o.id]; else known[o.id] = o.hash; });
+  _guardarKnown(k);
+
+  for (let i = 0; i < ops.length; i += SYNC_MAX_BATCH) {
+    const lote = ops.slice(i, i + SYNC_MAX_BATCH);
+    const batch = fcDb.batch();
+    lote.forEach(o => batch.set(fcDb.collection(c.col).doc(o.id), o.data));
+    batch.commit().catch(err => {
+      console.warn("La nube rechazó el envío:", k, err && err.code);
+      lote.forEach(o => { if (!o.borrar) delete known[o.id]; });
+      _guardarKnown(k);
+      _estadoNube("⚠️ No se pudo enviar a la nube: " + (err && err.code ? err.code : "error"));
+    });
+  }
+  return { escritos: escribir.length, borrados: borrar.length };
+}
+
+/* ==================== RECIBIR CAMBIOS DE LA NUBE ==================== */
+
+function iniciarEscucha(k) {
+  const c = SYNC_COLS[k];
+  let ref = fcDb.collection(c.col);
+  if (c.ventana) ref = ref.where("t", ">=", Date.now() - SYNC_VENTANA_HISTORIAL_DIAS * 86400000);
+  const unsub = ref.onSnapshot(snap => {
+    aplicarRemoto(k, snap.docChanges());
+    if (!SYNC.primeraCarga[k] && !snap.metadata.fromCache) {
+      SYNC.primeraCarga[k] = true;
+      _estadoNube("☁️ Sincronizado");
+      if (typeof estado === "function") estado("Sincronizado");
+    }
+  }, err => {
+    console.warn("Sync escucha:", k, err && err.code);
+    _estadoNube("⚠️ Sin sincronizar (" + (err && err.code ? err.code : "error") + ")");
+  });
+  SYNC.unsubs.push(unsub);
+}
+
+function aplicarRemoto(k, cambios) {
+  const c = SYNC_COLS[k];
+  let arr = c.get();
+  if (!Array.isArray(arr)) { arr = []; c.set(arr); }
+  const known = SYNC.known[k] = SYNC.known[k] || {};
+  let hubo = false;
+
+  cambios.forEach(ch => {
+    if (ch.type === "removed") return;               // los borrados llegan como "borrado: true"
+    if (ch.doc.metadata.hasPendingWrites) return;    // es un cambio mío que todavía no se confirma
+    const id = ch.doc.id;
+    const data = ch.doc.data();
+    const idx = arr.findIndex(x => x && String(x.id) === id);
+
+    if (data.borrado) {
+      if (idx >= 0) { arr.splice(idx, 1); hubo = true; }
+      delete known[id];
+      return;
+    }
+    if (!data.d) return;
+    let item;
+    try { item = JSON.parse(data.d); } catch (e) { return; }
+    item.id = id;
+    const h = _hashItem(item);
+    if (known[id] === h && idx >= 0) return;
+    known[id] = h;
+    if (idx >= 0) arr[idx] = item; else arr.push(item);
+    hubo = true;
+  });
+
+  if (!hubo) { _guardarKnown(k); return; }
+
+  if (k === "historial") arr.sort((a, b) => (_msSync(b.timestamp) || 0) - (_msSync(a.timestamp) || 0));
+  else if (k === "propias") arr.sort((a, b) => (_msSync(b.fechaCreacion) || 0) - (_msSync(a.fechaCreacion) || 0));
+
+  SYNC.aplicando = true;
+  try { _guardarOriginal(c.clave, arr); } finally { SYNC.aplicando = false; }
+  _guardarKnown(k);
+  if (k === "propias") reconciliarPropias();
+  refrescarVistas(k);
+}
+
+// Mantiene las fórmulas propias dentro de la base de búsqueda (DATABASE_SW) como el mismo objeto
+function reconciliarPropias() {
+  const propias = window.FORMULAS_PROPIAS || [];
+  if (!Array.isArray(window.DATABASE_SW)) window.DATABASE_SW = [];
+  const db = window.DATABASE_SW;
+  let cambio = false;
+
+  const idsPropias = new Set(propias.map(p => String(p.id)));
+  propias.forEach(p => {
+    if (!p.tipo_pintura) p.tipo_pintura = p.linea || "BASE AGUA";
+    if (!p.base_color) p.base_color = p.base || "EXTRA WHITE";
+    let idx = db.findIndex(x => x && x.id && String(x.id) === String(p.id));
+    if (idx < 0) {
+      idx = db.findIndex(x => x && x.esPropia && !x.id && claveFormula(x) === claveFormula(p) && normalizar(x.nombre) === normalizar(p.nombre));
+    }
+    if (idx >= 0) { if (db[idx] !== p) { db[idx] = p; cambio = true; } }
+    else { db.unshift(p); cambio = true; }
+  });
+  // Propias que ya no existen en la nube/lista (borradas en otro aparato)
+  for (let i = db.length - 1; i >= 0; i--) {
+    const x = db[i];
+    if (x && x.esPropia && x.id && String(x.id).startsWith("fp_") && !idsPropias.has(String(x.id))) { db.splice(i, 1); cambio = true; }
+  }
+  if (cambio) _guardarOriginal("fc_conv_db", db);
+  return cambio;
+}
+
+let _timerVistas = null;
+function refrescarVistas(k) {
+  clearTimeout(_timerVistas);
+  _timerVistas = setTimeout(() => {
+    const t = fn => { try { if (typeof window[fn] === "function") window[fn](); } catch (e) { console.warn(fn, e); } };
+    if (k === "clientes") { t("llenarSelectoresClientes"); t("renderizarListaClientes"); }
+    if (k === "propias") { t("renderGestorCatalogo"); t("actualizarResumenDB"); t("llenarDatalistComparar"); }
+    if (k === "historial") { t("inicializarFiltrosHistorial"); t("aplicarFiltrosHistorial"); }
+    t("actualizarDashboard");
+  }, 300);
+}
+
+/* ==================== INICIO / FIN DE LA SINCRONIZACIÓN ==================== */
+
+async function iniciarSync() {
+  if (SYNC.activo || !fcDb) return;
+  SYNC.activo = true;
+
+  // Esperar a que los clientes locales terminen de cargar
+  for (let i = 0; i < 50 && !window.__clientesListo; i++) await new Promise(r => setTimeout(r, 100));
+
+  Object.keys(SYNC_COLS).forEach(k => {
+    const c = SYNC_COLS[k];
+    if (!Array.isArray(c.get())) c.set([]);
+    if (asignarIds(k, c.get())) _guardarOriginal(c.clave, c.get());
+    const guardado = _leerKnown(k);
+    if (guardado) SYNC.known[k] = guardado;
+    else {
+      // Primera vez en este aparato: lo que ya hay aquí se toma como punto de partida
+      // (NO se sube solo; el admin usa "Subir mis datos a la nube").
+      SYNC.known[k] = {};
+      c.get().forEach(it => { if (it && it.id) SYNC.known[k][it.id] = _hashItem(it); });
+      _guardarKnown(k);
+    }
+  });
+  if (reconciliarPropias()) refrescarVistas("propias");
+
+  Object.keys(SYNC_COLS).forEach(k => iniciarEscucha(k));
+  escucharCatalogo();
+  _estadoNube("☁️ Conectando…");
+}
+
+function detenerSync() {
+  SYNC.unsubs.forEach(u => { try { u(); } catch (e) {} });
+  SYNC.unsubs = [];
+  SYNC.activo = false;
+  SYNC.primeraCarga = {};
+}
+
+/* ==================== CATÁLOGO DE FÁBRICA ==================== */
+
+function escucharCatalogo() {
+  const unsub = fcDb.collection("catalogo").doc("meta").onSnapshot(snap => {
+    if (!snap.exists) return;
+    const meta = snap.data();
+    const local = localStorage.getItem("fc_catalogo_version") || "";
+    if (String(meta.version) !== local) bajarCatalogo(meta);
+  }, err => console.warn("Catálogo meta:", err && err.code));
+  SYNC.unsubs.push(unsub);
+}
+
+async function bajarCatalogo(meta) {
+  if (SYNC.bajandoCatalogo) return;
+  SYNC.bajandoCatalogo = true;
+  try {
+    _estadoNube("⬇️ Descargando catálogo…");
+    if (typeof mostrarToast === "function") mostrarToast("⬇️ Descargando catálogo nuevo…");
+    const qs = await fcDb.collection("catalogo").get();
+    const chunks = [];
+    let eq = null;
+    qs.forEach(d => {
+      if (/^c\d+$/.test(d.id)) chunks.push({ id: d.id, d: d.data().d });
+      else if (d.id === "equivalencias") { try { eq = JSON.parse(d.data().d); } catch (e) {} }
+    });
+    chunks.sort((a, b) => a.id.localeCompare(b.id));
+    if (chunks.length !== Number(meta.chunks)) throw new Error("Catálogo incompleto (" + chunks.length + "/" + meta.chunks + ")");
+    let lista = [];
+    chunks.forEach(ch => { lista = lista.concat(JSON.parse(ch.d)); });
+    if (lista.length !== Number(meta.total)) throw new Error("Catálogo incompleto (" + lista.length + "/" + meta.total + ")");
+
+    const propias = (window.DATABASE_SW || []).filter(f => f && f.esPropia);
+    window.DATABASE_SW = propias.concat(lista);
+    _guardarOriginal("fc_conv_db", window.DATABASE_SW);
+    if (eq && typeof eq === "object") {
+      DB_EQUIVALENCIAS = eq;
+      _guardarOriginal("fc_equivalencias", eq);
+    }
+    localStorage.setItem("fc_catalogo_version", String(meta.version));
+    _estadoNube("☁️ Sincronizado · catálogo " + lista.length.toLocaleString() + " fórmulas");
+    if (typeof mostrarToast === "function") mostrarToast("✅ Catálogo actualizado: " + lista.length.toLocaleString() + " fórmulas");
+    ["actualizarResumenDB", "llenarDatalistComparar", "renderGestorCatalogo", "actualizarDashboard"].forEach(fn => {
+      try { if (typeof window[fn] === "function") window[fn](); } catch (e) {}
+    });
+  } catch (e) {
+    console.warn("Catálogo:", e);
+    _estadoNube("⚠️ No se pudo descargar el catálogo: " + (e.message || e));
+  } finally {
+    SYNC.bajandoCatalogo = false;
+  }
+}
+
+// Solo admin: sube el catálogo de fábrica (todo lo que NO es fórmula propia)
+async function subirCatalogoNube() {
+  if (typeof esAdminActual === "function" && !esAdminActual()) return alert("Solo el administrador puede subir el catálogo.");
+  const lista = (window.DATABASE_SW || []).filter(f => f && !f.esPropia);
+  if (!lista.length) return alert("No hay catálogo de fábrica cargado en este aparato. Impórtalo primero (Cargar Catálogo desde Archivo).");
+
+  const porMarca = {};
+  lista.forEach(f => { const m = (f.marca || "SHERWIN WILLIAMS") + " · " + String(f.tipo_pintura || "").replace("BASE ", ""); porMarca[m] = (porMarca[m] || 0) + 1; });
+  const resumen = Object.keys(porMarca).sort().map(m => `• ${m}: ${porMarca[m].toLocaleString()}`).join("\n");
+  if (!confirm(`Vas a subir el catálogo de fábrica a la nube.\nTodos los aparatos lo descargarán y reemplazará el que tengan.\n\n${lista.length.toLocaleString()} fórmulas:\n${resumen}\n\n¿Continuar?`)) return;
+
+  try {
+    _estadoNube("⬆️ Subiendo catálogo…");
+    const enc = new TextEncoder();
+    const trozos = [];
+    let actual = [], bytes = 2;
+    lista.forEach(f => {
+      const s = JSON.stringify(f);
+      const b = enc.encode(s).length + 1;
+      if (bytes + b > SYNC_MAX_CHUNK_BYTES && actual.length) { trozos.push(actual); actual = []; bytes = 2; }
+      actual.push(f); bytes += b;
+    });
+    if (actual.length) trozos.push(actual);
+
+    const metaPrevio = await fcDb.collection("catalogo").doc("meta").get();
+    const chunksPrevios = metaPrevio.exists ? Number(metaPrevio.data().chunks) || 0 : 0;
+
+    for (let i = 0; i < trozos.length; i++) {
+      _estadoNube(`⬆️ Subiendo catálogo… ${i + 1}/${trozos.length}`);
+      await fcDb.collection("catalogo").doc("c" + String(i).padStart(3, "0")).set({ d: JSON.stringify(trozos[i]) });
+    }
+    for (let i = trozos.length; i < chunksPrevios; i++) {
+      await fcDb.collection("catalogo").doc("c" + String(i).padStart(3, "0")).delete().catch(() => {});
+    }
+    if (typeof DB_EQUIVALENCIAS !== "undefined" && DB_EQUIVALENCIAS && Object.keys(DB_EQUIVALENCIAS).length) {
+      await fcDb.collection("catalogo").doc("equivalencias").set({ d: JSON.stringify(DB_EQUIVALENCIAS) });
+    }
+    const version = String(Date.now());
+    await fcDb.collection("catalogo").doc("meta").set({
+      version, total: lista.length, chunks: trozos.length, subidoPor: _quienSync(),
+      fecha: firebase.firestore.FieldValue.serverTimestamp()
+    });
+    localStorage.setItem("fc_catalogo_version", version);
+    _estadoNube(`☁️ Catálogo subido: ${lista.length.toLocaleString()} fórmulas en ${trozos.length} partes`);
+    alert(`✅ Catálogo subido (${lista.length.toLocaleString()} fórmulas).\nLos demás aparatos lo descargarán solos al abrir la app.`);
+  } catch (e) {
+    console.error(e);
+    _estadoNube("⚠️ Error al subir el catálogo");
+    alert("❌ No se pudo subir el catálogo:\n" + (e.message || e));
+  }
+}
+
+/* ==================== MIGRACIÓN: SUBIR MIS DATOS ==================== */
+
+async function subirDatosANube() {
+  if (typeof esAdminActual === "function" && !esAdminActual()) return alert("Solo el administrador puede hacer esto.");
+  const nCli = (window.CLIENTES || []).length;
+  const nFp = (window.FORMULAS_PROPIAS || []).length;
+  const desde = Date.now() - SYNC_VENTANA_HISTORIAL_DIAS * 86400000;
+  const nHist = (window.HISTORIAL_PREP || []).filter(h => SYNC_COLS.historial.ts(h) >= desde).length;
+  const nHistTotal = (window.HISTORIAL_PREP || []).length;
+  if (!confirm(`Vas a copiar los datos de ESTE aparato a la nube:\n\n• ${nCli} clientes\n• ${nFp} fórmulas propias\n• ${nHist} registros de historial de los últimos ${SYNC_VENTANA_HISTORIAL_DIAS} días (de ${nHistTotal} en total; lo anterior se queda en este aparato)\n• El contador de tickets (${window.CONTADOR_SUCURSAL || 0})\n\nNo se borra nada. ¿Continuar?`)) return;
+
+  try {
+    _estadoNube("⬆️ Subiendo tus datos…");
+    Object.keys(SYNC_COLS).forEach(k => { SYNC.known[k] = {}; });
+    const r = {};
+    for (const k of Object.keys(SYNC_COLS)) r[k] = await empujar(k, true);
+
+    // Contador: se queda con el mayor entre este aparato y la nube
+    const ref = fcDb.collection("contadores").doc("folio");
+    await fcDb.runTransaction(async tx => {
+      const s = await tx.get(ref);
+      const nube = s.exists ? Number(s.data().valor) || 0 : 0;
+      tx.set(ref, { valor: Math.max(nube, window.CONTADOR_SUCURSAL || 0) });
+    });
+
+    _estadoNube("☁️ Datos subidos");
+    alert(`✅ Listo. Se enviaron:\n• ${r.clientes.escritos} clientes\n• ${r.propias.escritos} fórmulas propias\n• ${r.historial.escritos} registros de historial\n\nLos demás aparatos los recibirán al abrir la app.`);
+  } catch (e) {
+    console.error(e);
+    _estadoNube("⚠️ Error al subir datos");
+    alert("❌ No se pudieron subir los datos:\n" + (e.message || e));
+  }
+}
+
+/* ==================== FOLIO COMPARTIDO ==================== */
+
+function _codigoAparato() {
+  let c = localStorage.getItem("fc_codigo_aparato");
+  if (!c) { c = String.fromCharCode(65 + Math.floor(Math.random() * 26)); localStorage.setItem("fc_codigo_aparato", c); }
+  return c;
+}
+
+// Devuelve el folio como texto: "No. 0123" (o "No. PK012" si no hubo conexión)
+async function siguienteFolio() {
+  if (typeof fcDb !== "undefined" && fcDb && navigator.onLine && (typeof FC_AUTH === "undefined" || (FC_AUTH.perfil && FC_AUTH.perfil.estado === "activo"))) {
+    try {
+      const ref = fcDb.collection("contadores").doc("folio");
+      const tx = fcDb.runTransaction(async t => {
+        const s = await t.get(ref);
+        const base = s.exists ? Number(s.data().valor) || 0 : (window.CONTADOR_SUCURSAL || 0);
+        const v = base + 1;
+        t.set(ref, { valor: v });
+        return v;
+      });
+      const n = await Promise.race([tx, new Promise((_, rej) => setTimeout(() => rej(new Error("tiempo")), 5000))]);
+      window.CONTADOR_SUCURSAL = n;
+      localStorage.setItem("fc_contador", n);
+      return "No. " + String(n).padStart(4, "0");
+    } catch (e) {
+      console.warn("Folio provisional:", e && (e.code || e.message));
+    }
+  }
+  const p = (parseInt(localStorage.getItem("fc_folio_prov") || "0", 10) + 1) % 1000;
+  localStorage.setItem("fc_folio_prov", p);
+  return "No. P" + _codigoAparato() + String(p).padStart(3, "0");
+}

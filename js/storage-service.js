@@ -686,6 +686,8 @@ function restaurarRespaldo(event) {
           localStorage.setItem(clave, data[clave]);
           idbSet(clave, data[clave]).catch(console.warn);
         });
+        // Los datos restaurados NO se suben solos a la nube: el admin usa "Subir mis datos a la nube"
+        ["clientes", "propias", "historial"].forEach(k => localStorage.removeItem("fc_sync_known_" + k));
         alert("✅ Respaldo restaurado con éxito. La página se recargará.");
         location.reload();
       }

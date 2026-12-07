@@ -479,9 +479,7 @@ async function prepararEImprimir(index, prefix = "") {
   if (!textoFormula && f.formula) textoFormula = f.formula;
   textoFormula = textoFormula.replace(/ \| $/, '');
 
-  window.CONTADOR_SUCURSAL++;
-  localStorage.setItem("fc_contador", window.CONTADOR_SUCURSAL);
-  const contStr = "No. " + String(window.CONTADOR_SUCURSAL).padStart(4, '0');
+  const contStr = await siguienteFolio();
   const ahora = new Date();
   const esEmerald = prefix === "em-" && window.emeraldContexto !== null;
 
@@ -659,9 +657,7 @@ async function generarEtiquetaDirectoDesdeConversor() {
 
   const tamanoTexto = tamano === 1 ? "1 LT" : tamano === 4 ? "GALÓN (4 LT)" : tamano === 19 ? "CUBETA (19 LT)" : tamano + " LT";
 
-  window.CONTADOR_SUCURSAL++;
-  localStorage.setItem("fc_contador", window.CONTADOR_SUCURSAL);
-  const contStr = "No. " + String(window.CONTADOR_SUCURSAL).padStart(4, '0');
+  const contStr = await siguienteFolio();
   const ahora = new Date();
   const formulaLinea = textoFormula.split("\n").filter(l => l.trim()).join(" | ");
 

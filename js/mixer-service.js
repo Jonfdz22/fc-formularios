@@ -322,6 +322,7 @@ function guardarIgualacionComoFormula() {
 
   if (!Array.isArray(window.DATABASE_SW)) window.DATABASE_SW = [];
   window.DATABASE_SW.unshift(nuevaFormula);
+  guardarEnStorage("fc_conv_db", window.DATABASE_SW);
 
   if (typeof renderGestorCatalogo === "function") renderGestorCatalogo();
   if (typeof actualizarDashboard === "function") actualizarDashboard();
@@ -336,7 +337,7 @@ function guardarIgualacionComoFormula() {
 /**
  * Carga la fórmula igualada en el modal de la DYMO para impresión
  */
-function imprimirTicketIgualacion() {
+async function imprimirTicketIgualacion() {
   const tintasActivas = Object.keys(SESION_IGUALAR.tintas).filter(t => SESION_IGUALAR.tintas[t] > 0);
   if (tintasActivas.length === 0) {
     alert("Debes agregar al menos una tinta antes de imprimir el ticket.");
@@ -358,9 +359,7 @@ function imprimirTicketIgualacion() {
   const formulaTexto = tintasActivas.map(t => `${t} = ${formatear128ATexto(SESION_IGUALAR.tintas[t])}`).join("\n");
 
   // Incrementar folio sucursal
-  window.CONTADOR_SUCURSAL = (window.CONTADOR_SUCURSAL || 0) + 1;
-  localStorage.setItem("fc_contador", window.CONTADOR_SUCURSAL);
-  const folio = "No. " + String(window.CONTADOR_SUCURSAL).padStart(4, "0");
+  const folio = await siguienteFolio();
 
   const partesObs = [];
   if (cliente) partesObs.push(`CLIENTE: ${cliente}`);

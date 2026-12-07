@@ -406,6 +406,7 @@ function _detenerEscuchas() {
   ["unsubPerfil", "unsubUsuarios", "unsubConfig"].forEach(k => {
     if (FC_AUTH[k]) { try { FC_AUTH[k](); } catch (e) {} FC_AUTH[k] = null; }
   });
+  if (typeof detenerSync === "function") detenerSync();
 }
 
 function _guardarCachePerfil(p) {
@@ -445,6 +446,7 @@ function _procesarPerfil(perfil) {
   if (perfil.estado !== "activo") { _limpiarOperador(); return vistaInactivo(perfil.estado); }
 
   _ocultarOverlay();
+  if (typeof iniciarSync === "function") iniciarSync();
   _aplicarPermisos();
   _pintarEncabezado();
   if (!FC_AUTH.unsubUsuarios) _escucharUsuarios();

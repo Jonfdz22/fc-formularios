@@ -24,6 +24,7 @@ async function inicializarClientes() {
     console.error("Error al cargar clientes:", e);
     window.CLIENTES = [];
   }
+  window.__clientesListo = true;
   llenarSelectoresClientes();
   if (typeof renderizarListaClientes === "function") {
     renderizarListaClientes();
