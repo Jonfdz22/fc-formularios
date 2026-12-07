@@ -13,7 +13,7 @@
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" type="image/png" sizes="192x192" href="icons/icon-192.png">
 <link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
-<link rel="stylesheet" href="app.css?v=4">
+<link rel="stylesheet" href="app.css?v=5">
 </head>
 <body>
 <!-- PANTALLA DE ENTRADA (usuarios). La controla js/auth-service.js -->
@@ -41,7 +41,7 @@
     <button class="tab-btn" draggable="true" data-target="tab-comp" onclick="cambiarTab('tab-comp', this)">⚖️ Comparar</button>
     <button class="tab-btn" draggable="true" data-target="tab-rgb" onclick="cambiarTab('tab-rgb', this)">🎯 Buscar RGB</button>
     <button class="tab-btn" draggable="true" data-target="tab-hist" onclick="cambiarTab('tab-hist', this)">📋 Historial</button>
-    <button class="tab-btn" draggable="true" data-target="tab-config" onclick="cambiarTab('tab-config', this)">⚙️ Configuración y Catálogo</button>
+    <button class="tab-btn" draggable="true" data-target="tab-config" onclick="cambiarTab('tab-config', this)">⚙️ Configuración</button>
   </div>
 
   <datalist id="listaClientesDatalist"></datalist>
@@ -76,9 +76,9 @@
         <button class="quick-action" onclick="irATab('tab-comp')"><span>⚖️</span><b>Comparar</b><small>Detectar diferencias</small></button>
         <button class="quick-action" onclick="irATab('tab-rgb')"><span>🎯</span><b>Buscar RGB</b><small>Encontrar tonos cercanos</small></button>
         <button class="quick-action" onclick="irATab('tab-hist')"><span>📋</span><b>Historial</b><small>Consultar tickets</small></button>
-        <button class="quick-action" onclick="irATab('tab-config')"><span>⚙️</span><b>Configuración y Catálogo</b><small>Marcas, Drive y respaldo</small></button>
+        <button class="quick-action" onclick="irATab('tab-config')"><span>⚙️</span><b>Configuración</b><small>Catálogo y ajustes</small></button>
       </div></div>
-      <div class="panel"><h3>🧭 Estado del sistema</h3><div id="dashboardEstado" class="system-list"></div><p class="small-note">Los datos de esta versión se guardan localmente en cada dispositivo. Para usar el mismo catálogo en otro equipo, importa el mismo archivo JSON o la carpeta de catálogo.</p></div>
+      <div class="panel"><h3>🧭 Estado del sistema</h3><div id="dashboardEstado" class="system-list"></div><p class="small-note">Clientes, fórmulas propias e historial se sincronizan en la nube entre todos los aparatos. Sin internet la app sigue funcionando y se actualiza sola al volver la conexión.</p></div>
     </div>
   </div>
 
@@ -572,29 +572,29 @@
     </div>
   </div>
 
-  <!-- PESTAÑA CONFIGURACIÓN Y CATÁLOGO UNIFICADA -->
+  <!-- PESTAÑA CONFIGURACIÓN -->
   <div id="tab-config" class="tab-content">
     <div class="panel">
       <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:10px; margin-bottom:15px;">
-        <h3 style="margin:0;">⚙️ Configuración y Catálogo</h3>
+        <h3 style="margin:0;">⚙️ Configuración</h3>
         <div style="display:flex; gap:8px; flex-wrap:wrap;">
           <button class="btn exito btn-sm" onclick="abrirNuevaFormulaPropia()">➕ Capturar Fórmula Propia</button>
           <button class="btn secundario btn-sm" id="btnInstalarApp" onclick="instalarAplicacion()">📲 Instalar / Ayuda</button>
         </div>
       </div>
 
-      <!-- 0. USUARIOS Y PERMISOS (solo admin) -->
+      <!-- 1. USUARIOS Y PERMISOS (solo admin) -->
       <details class="config-group solo-admin" open>
         <summary>👥 Usuarios y Permisos</summary>
         <div id="panelUsuarios" class="panel-usuarios"></div>
       </details>
 
-      <!-- 0b. NUBE: SINCRONIZACIÓN (solo admin) -->
+      <!-- 2. NUBE (solo admin) -->
       <details class="config-group solo-admin" open>
         <summary>☁️ Nube: catálogo y datos compartidos</summary>
         <div class="config-content">
           <p class="small-note" style="margin-top:0;">Estado: <b id="estadoNube">sin conectar</b></p>
-          <p class="small-note">1) Carga aquí el catálogo completo (Cargar Catálogo desde Archivo) y súbelo. 2) Sube los datos de este aparato (clientes, fórmulas propias, historial). Los demás aparatos los reciben solos.</p>
+          <p class="small-note">1) Carga el catálogo completo en el bloque "Importar, exportar y respaldos" y súbelo aquí. 2) Sube los datos de este aparato (clientes, fórmulas propias, historial). Los demás aparatos los reciben solos.</p>
           <div class="fila">
             <button class="btn exito" onclick="subirCatalogoNube()">⬆️ Subir catálogo de fábrica a la nube</button>
             <button class="btn" onclick="subirDatosANube()">⬆️ Subir mis datos a la nube</button>
@@ -602,34 +602,44 @@
         </div>
       </details>
 
-      <!-- 1. CATÁLOGO CONTRAÍBLE POR MARCA Y FÓRMULAS PROPIAS -->
+      <!-- 3. CATÁLOGO Y FÓRMULAS PROPIAS (todos: ver y buscar) -->
       <details class="config-group" open>
-        <summary>📚 Catálogo de Fórmulas (Contraíble por Marca y Propias)</summary>
+        <summary>📚 Catálogo y Fórmulas Propias</summary>
         <div class="config-content">
-          <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:10px; margin-bottom:12px;">
-            <span class="small-note">Haz clic en cualquier marca para expandir o contraer sus fórmulas.</span>
-            <button class="btn exito btn-sm" onclick="abrirNuevaFormulaPropia()">＋ Nueva Fórmula Propia</button>
-          </div>
           <div class="fila" style="margin-bottom:12px;">
-            <label style="flex:1;">Filtrar catálogo (código, nombre, cliente, marca o base):
+            <label style="flex:1;">Buscar en el catálogo (código, nombre, cliente, marca o base):
               <input id="gestorBuscarFormula" type="text" placeholder="Ej. SW6001, Blanco, Juan..." oninput="renderGestorCatalogo()">
             </label>
           </div>
+          <span class="small-note">Toca una marca para abrir o cerrar sus fórmulas.</span>
           <div id="gestorCatalogoResultados" class="manage-results"></div>
 
           <details style="margin-top:15px; border-top:1px solid var(--borde); padding-top:10px;">
-            <summary style="cursor:pointer; font-weight:bold; color:var(--txt-suave);">📊 Ver Resumen de Fórmulas en Memoria</summary>
+            <summary style="cursor:pointer; font-weight:bold; color:var(--txt-suave);">📊 Resumen de fórmulas</summary>
             <div id="resumenDB" style="margin-top:10px;"></div>
           </details>
         </div>
       </details>
 
-      <!-- 2. DESCARGA SELECTIVA POR MARCA / LÍNEA (solo admin) -->
+      <!-- 4. IMPORTAR, EXPORTAR Y RESPALDOS (solo admin) -->
       <details class="config-group solo-admin">
-        <summary>⬇️ Descargar Fórmulas por Marca o Línea (JSON / Excel)</summary>
+        <summary>📦 Importar, exportar y respaldos</summary>
         <div class="config-content">
-          <p class="small-note" style="margin-top:0;">Selecciona qué marcas quieres incluir en la descarga:</p>
-          <div style="display:flex; gap:14px; flex-wrap:wrap; margin-bottom:12px; font-size:0.9rem;">
+
+          <h4 class="config-sub">⬆️ Importar</h4>
+          <p class="small-note" style="margin-top:0;">Carga el catálogo o las equivalencias desde un archivo .json. Después súbelo a la nube desde el bloque "Nube".</p>
+          <div class="fila">
+            <label class="btn file-button">⬆️ Importar fórmulas (JSON)
+              <input type="file" id="inputJSONConfig" accept=".json,application/json" style="display:none;" onchange="importarJSONLocal(event)">
+            </label>
+            <label class="btn secundario file-button">🔄 Importar equivalencias Emerald (JSON)
+              <input type="file" id="inputEquivalenciasConfig" accept=".json,application/json" style="display:none;" onchange="importarEquivalenciasJSON(event)">
+            </label>
+          </div>
+          <div id="resultadoImportacionCatalogo" class="import-result" hidden></div>
+
+          <h4 class="config-sub">⬇️ Exportar fórmulas por marca o línea</h4>
+          <div class="config-marcas">
             <label style="display:flex; align-items:center; gap:6px; cursor:pointer;"><input type="checkbox" id="dlMarcaPropias" checked> ⭐ Fórmulas Propias</label>
             <label style="display:flex; align-items:center; gap:6px; cursor:pointer;"><input type="checkbox" id="dlMarcaSW" checked> Sherwin-Williams</label>
             <label style="display:flex; align-items:center; gap:6px; cursor:pointer;"><input type="checkbox" id="dlMarcaBerel" checked> Berel</label>
@@ -637,7 +647,7 @@
             <label style="display:flex; align-items:center; gap:6px; cursor:pointer;"><input type="checkbox" id="dlMarcaOtras" checked> Otras Marcas</label>
           </div>
           <div class="fila" style="margin-bottom:12px;">
-            <label style="max-width:260px;">Filtrar por línea:
+            <label style="max-width:260px;">Línea:
               <select id="dlLineaFiltro">
                 <option value="TODAS">Todas las líneas</option>
                 <option value="BASE AGUA">Base Agua</option>
@@ -646,125 +656,32 @@
             </label>
           </div>
           <div class="fila">
-            <button class="btn exito" onclick="exportarDBaExcel(true)">⬇️ Exportar Selección a Excel (.csv)</button>
-            <button class="btn secundario" onclick="descargarDB_JSON(true)">⬇️ Descargar Selección (JSON)</button>
-          </div>
-        </div>
-      </details>
-
-      <!-- 3. CARGAR CATÁLOGO (JSON / CARPETA / PDF) (solo admin) -->
-      <details class="config-group solo-admin">
-        <summary>📁 Cargar Catálogo desde Archivo, Carpeta o PDF</summary>
-        <div class="config-content">
-          <p class="small-note" style="margin-top:0;">Importa catálogos JSON de marcas, archivos extraídos de SanTint, equivalencias Emerald o PDFs.</p>
-          <div class="db-source-actions" style="margin-bottom:10px;">
-            <button class="btn" onclick="seleccionarCarpetaCatalogo()">📂 Seleccionar carpeta</button>
-            <button class="btn secundario" onclick="actualizarDesdeCarpeta()" id="btnActualizarCarpeta" disabled>🔄 Actualizar desde carpeta</button>
-            <label class="btn secundario file-button">📄 Elegir JSON<input type="file" id="archivoCatalogoJSON" accept=".json,application/json" onchange="importarCatalogoDesdeArchivo(event)"></label>
-            <label class="btn secundario file-button">🗂 Elegir carpeta (compatible)<input type="file" id="carpetaCatalogoFallback" accept=".json,application/json" webkitdirectory directory multiple onchange="importarCatalogoDesdeCarpetaFallback(event)"></label>
-          </div>
-          <div id="estadoCatalogoCarpeta" class="import-status">No hay carpeta seleccionada.</div>
-          <div id="resultadoImportacionCatalogo" class="import-result" hidden></div>
-
-          <div class="fila" style="margin-top:14px; border-top:1px solid var(--borde); padding-top:12px;">
-            <label class="btn" style="cursor:pointer; background:var(--primario); color:white; padding:10px 16px; border-radius:8px; font-weight:bold; display:inline-flex; align-items:center;">
-              ⬆️ Importar Fórmulas (JSON)
-              <input type="file" id="inputJSONConfig" accept=".json" style="display:none;" onchange="importarJSONLocal(event)">
-            </label>
-            <label class="btn" style="cursor:pointer; background:#8b5cf6; color:white; padding:10px 16px; border-radius:8px; font-weight:bold; display:inline-flex; align-items:center;">
-              🔄 Importar Equivalencias Emerald (JSON)
-              <input type="file" id="inputEquivalenciasConfig" accept=".json" style="display:none;" onchange="importarEquivalenciasJSON(event)">
-            </label>
-            <button class="btn peligro" onclick="borrarDB()">🗑 Borrar Catálogo en Memoria</button>
+            <button class="btn exito" onclick="exportarDBaExcel(true)">⬇️ Exportar a Excel (.csv)</button>
+            <button class="btn secundario" onclick="descargarDB_JSON(true)">⬇️ Descargar (JSON)</button>
           </div>
 
-          <details style="margin-top:12px; border-top:1px solid var(--borde); padding-top:10px;">
-            <summary style="cursor:pointer; font-weight:bold; color:var(--txt-suave);">📄 Extraer Fórmulas desde PDF (Opcional)</summary>
-            <div class="db-upload-box" style="margin-top:10px;">
-              <label for="pdfFile" class="db-upload-label"><span>📄</span> Haz clic aquí para buscar un PDF</label>
-              <input type="file" id="pdfFile" accept=".pdf" class="db-upload-input">
-              <div style="margin-top:12px;"><button class="btn" onclick="procesarPDF()">Extraer Fórmulas del PDF</button></div>
-              <div id="statusPDF" style="color:var(--exito); font-size:0.9rem; margin-top:10px;"></div>
-            </div>
-          </details>
-        </div>
-      </details>
-
-      <!-- 4. RESPALDO TOTAL Y GOOGLE DRIVE (UNIDAD G:) (solo admin) -->
-      <details class="config-group solo-admin" open>
-        <summary>☁️ Respaldo en Google Drive (Unidad G:) y Restauración</summary>
-        <div class="config-content">
-          <div style="background: rgba(56, 189, 248, 0.08); border: 1px solid rgba(56, 189, 248, 0.3); border-radius: 10px; padding: 14px; margin-bottom: 14px;">
-            <h4 style="margin: 0 0 6px 0; color: var(--primario);">☁️ Carpeta de Google Drive en tu PC (Ej. G:\Mi unidad\Respaldos)</h4>
-            <p style="font-size: 0.85rem; color: var(--txt-suave); margin: 0 0 12px 0;">
-              Vincula una carpeta de tu unidad <b>G:</b> una sola vez; el navegador la recordará para guardar copias de tus clientes, fórmulas propias e historial en un clic.
-            </p>
-            <div id="infoCarpetaDrive" style="font-size: 0.88rem; font-weight: bold; margin-bottom: 10px; color: var(--txt);">
-              📁 Sin carpeta de Drive vinculada aún
-            </div>
-            <div style="display: flex; gap: 10px; flex-wrap: wrap;">
-              <button class="btn" type="button" onclick="seleccionarCarpetaGoogleDrive()">📁 Vincular Carpeta en G:</button>
-              <button class="btn exito" type="button" onclick="respaldarEnGoogleDrive()">☁️ Guardar Respaldo en Drive Ahora</button>
-            </div>
+          <h4 class="config-sub">🛟 Respaldos</h4>
+          <p class="small-note" style="margin-top:0;">Vincula una carpeta de la unidad <b>G:</b> (Google Drive) una sola vez y guarda copias de clientes, fórmulas propias e historial en un clic.</p>
+          <div id="infoCarpetaDrive" style="font-size:0.88rem; font-weight:bold; margin-bottom:10px; color:var(--txt);">📁 Sin carpeta de Drive vinculada aún</div>
+          <div class="fila" style="margin-bottom:12px;">
+            <button class="btn" type="button" onclick="seleccionarCarpetaGoogleDrive()">📁 Vincular carpeta en G:</button>
+            <button class="btn exito" type="button" onclick="respaldarEnGoogleDrive()">☁️ Guardar respaldo en Drive ahora</button>
           </div>
-
           <div class="fila">
-            <button class="btn secundario" onclick="descargarRespaldo()">⬇️ Descargar Respaldo Total (Archivo JSON)</button>
-            <label class="btn" style="cursor: pointer; background: var(--primario); color: white; padding: 10px 16px; border-radius: 8px; font-weight: bold; display: inline-flex; align-items: center;">
-              ⬆️ Restaurar Respaldo (FC o RELMA)
-              <input type="file" id="inputRespaldo" accept=".json" style="display: none;" onchange="restaurarRespaldo(event)">
+            <button class="btn secundario" onclick="descargarRespaldo()">⬇️ Descargar respaldo total (JSON)</button>
+            <label class="btn file-button">⬆️ Restaurar respaldo
+              <input type="file" id="inputRespaldo" accept=".json" style="display:none;" onchange="restaurarRespaldo(event)">
             </label>
           </div>
         </div>
       </details>
 
-      <!-- 5. DISEÑO DE ETIQUETA DYMO Y LOGO -->
+      <!-- 5. MANTENIMIENTO (todos) -->
       <details class="config-group">
-        <summary>🎨 Diseño de Etiqueta DYMO y Logo</summary>
+        <summary>🛠 Mantenimiento</summary>
         <div class="config-content">
-          <div class="fila">
-            <label style="flex: 2;">Logo de la Empresa (Imagen PNG/JPG):
-              <input type="file" id="inputLogo" accept="image/*" onchange="guardarLogo(event)">
-            </label>
-            <label style="justify-content: flex-end;">
-              <button class="btn secundario" onclick="borrarLogo()">🗑 Quitar Logo</button>
-            </label>
-          </div>
-
-          <div class="fila">
-            <label>Tamaño Fuente Contador:
-              <input type="number" id="sizeContador" value="14" min="8" max="30" onchange="guardarTamanos()">
-            </label>
-            <label>Tamaño Fuente Producto:
-              <input type="number" id="sizeProducto" value="18" min="8" max="30" onchange="guardarTamanos()">
-            </label>
-            <label>Tamaño Fuente Color:
-              <input type="number" id="sizeColor" value="14" min="8" max="30" onchange="guardarTamanos()">
-            </label>
-          </div>
-
-          <details style="margin-top:12px; border-top:1px solid var(--borde); padding-top:10px;">
-            <summary style="cursor:pointer; font-size:0.85rem; color:var(--txt-suave);">📄 Plantilla Avanzada (.dymo / .xml)</summary>
-            <div class="fila" style="margin-top:10px;">
-              <label style="flex: 2;">Subir Plantilla:
-                <input type="file" id="inputTemplate" accept=".dymo,.xml" onchange="guardarTemplate(event)">
-              </label>
-              <label style="justify-content: flex-end;">
-                <button class="btn peligro" onclick="borrarTemplate()">🗑 Restaurar Plantilla Original</button>
-              </label>
-            </div>
-          </details>
-        </div>
-      </details>
-
-      <!-- 6. MANTENIMIENTO CELULARES -->
-      <details class="config-group" style="border: 1px solid var(--alerta);">
-        <summary style="color: var(--alerta);">🚨 Mantenimiento (Celulares)</summary>
-        <div class="config-content">
-          <p style="font-size: 0.85rem; color: var(--txt-suave); margin-top: 0;">
-            Si actualizaste la app y un celular no muestra los cambios recientes, presiona este botón en ese celular.
-          </p>
-          <button class="btn peligro" onclick="forzarActualizacion()">🔄 Forzar Actualización de la App</button>
+          <p class="small-note" style="margin-top:0;">Si se actualizó la app y este aparato no muestra los cambios, presiona este botón.</p>
+          <button class="btn secundario" onclick="forzarActualizacion()">🔄 Forzar actualización de la app</button>
         </div>
       </details>
     </div>
@@ -1009,18 +926,18 @@
   <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore-compat.js"></script>
 
     <!-- Módulos de la Aplicación -->
-  <script src="js/firebase-config.js?v=6"></script>
-  <script src="js/constants.js?v=6"></script>
-  <script src="js/colores-rgb-data.js?v=6"></script>
-  <script src="js/color-math.js?v=6"></script>
-  <script src="js/storage-service.js?v=6"></script>
-  <script src="js/clients-service.js?v=6"></script>
-  <script src="js/mixer-service.js?v=6"></script>
-  <script src="js/dymo-service.js?v=6"></script>
-  <script src="js/pdf-service.js?v=6"></script>
-  <script src="js/catalog-service.js?v=6"></script>
-  <script src="js/app.js?v=6"></script>
-  <script src="js/auth-service.js?v=6"></script>
-  <script src="js/sync-service.js?v=6"></script>
+  <script src="js/firebase-config.js?v=7"></script>
+  <script src="js/constants.js?v=7"></script>
+  <script src="js/colores-rgb-data.js?v=7"></script>
+  <script src="js/color-math.js?v=7"></script>
+  <script src="js/storage-service.js?v=7"></script>
+  <script src="js/clients-service.js?v=7"></script>
+  <script src="js/mixer-service.js?v=7"></script>
+  <script src="js/dymo-service.js?v=7"></script>
+  <script src="js/pdf-service.js?v=7"></script>
+  <script src="js/catalog-service.js?v=7"></script>
+  <script src="js/app.js?v=7"></script>
+  <script src="js/auth-service.js?v=7"></script>
+  <script src="js/sync-service.js?v=7"></script>
 </body>
 </html>

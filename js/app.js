@@ -1221,7 +1221,7 @@ function actualizarResumenDB() {
     cont.innerHTML = `
       <div style="text-align:center; padding: 30px; background: rgba(128,128,128,0.05); border-radius: 10px; border: 1px dashed var(--borde);">
         <h3 style="color: var(--txt-suave); margin-bottom: 5px;">No hay fórmulas cargadas</h3>
-        <p style="font-size: 0.9rem; color: var(--txt-suave);">Importa un archivo JSON o extrae un PDF para comenzar.</p>
+        <p style="font-size: 0.9rem; color: var(--txt-suave);">Importa un archivo JSON en Configuración → Importar, exportar y respaldos.</p>
       </div>`;
     return;
   }
