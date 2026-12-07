@@ -29,6 +29,9 @@ let fcDb = null;
     fcAuth = firebase.auth();
     fcAuth.languageCode = "es";
     fcDb = firebase.firestore();
+    // Algunas redes/antivirus bloquean la conexión continua de Firestore y la app se queda "cargando":
+    // con esto la app detecta el problema y cambia sola a otro tipo de conexión.
+    try { fcDb.settings({ experimentalAutoDetectLongPolling: true, merge: true }); } catch (e) { console.warn("settings:", e); }
     // Guardar copia local para que la app funcione sin internet
     fcDb.enablePersistence({ synchronizeTabs: true }).catch(err => {
       console.warn("Persistencia sin conexión no disponible:", err && err.code);

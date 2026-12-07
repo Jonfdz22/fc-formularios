@@ -145,6 +145,7 @@ function _ocultarOverlay() {
 function _msgAcceso(texto, tipo = "error") {
   const el = document.getElementById("accMsg");
   if (el) { el.textContent = texto; el.className = "acceso-msg " + tipo; }
+  else if (tipo === "error" && texto) alert(texto);
   document.querySelectorAll(".acceso-caja button[type=submit]").forEach(b => b.disabled = false);
 }
 function _ojito(idInput) {
@@ -279,6 +280,19 @@ function vistaCompletarPerfil(mensaje = "") {
   setTimeout(_refrescarInicial, 30);
 }
 
+function vistaPerfilLento() {
+  const u = FC_AUTH.user || (fcAuth && fcAuth.currentUser) || {};
+  _overlay(`
+    <div class="acceso-estado">
+      <div class="acceso-icono">🐢</div>
+      <h3>Está tardando más de lo normal</h3>
+      <p>No se pudo cargar tu perfil todavía.</p>
+      <p class="acceso-nota">Internet: <b>${navigator.onLine ? "sí" : "no"}</b> · Cuenta: <b>${_esc(u.email || "—")}</b>${FC_AUTH.ultimoError ? " · Detalle: <b>" + _esc(FC_AUTH.ultimoError) + "</b>" : ""}</p>
+      <button class="btn exito acceso-btn" onclick="location.reload()">🔄 Reintentar</button>
+      <button class="btn secundario acceso-btn" style="margin-top:8px;" onclick="cerrarSesion(true)">Salir</button>
+    </div>`);
+}
+
 function vistaError(texto) {
   _overlay(`
     <div class="acceso-estado">
@@ -403,6 +417,7 @@ async function cerrarSesion(sinPreguntar = false) {
 /* ==================== SESIÓN Y PERFIL ==================== */
 
 function _detenerEscuchas() {
+  clearTimeout(FC_AUTH.timerPerfil);
   ["unsubPerfil", "unsubUsuarios", "unsubConfig"].forEach(k => {
     if (FC_AUTH[k]) { try { FC_AUTH[k](); } catch (e) {} FC_AUTH[k] = null; }
   });
@@ -419,7 +434,15 @@ function _leerCachePerfil() {
 function _iniciarSesion(user) {
   _detenerEscuchas();
   vistaCargando("Cargando tu perfil…");
+  FC_AUTH.ultimoError = "";
+  clearTimeout(FC_AUTH.timerPerfil);
+  FC_AUTH.primerPerfil = false;
+  // Si en 10 s no llega el perfil, se ofrecen salidas (reintentar / salir)
+  FC_AUTH.timerPerfil = setTimeout(() => {
+    if (!FC_AUTH.primerPerfil && !FC_AUTH.registrando) vistaPerfilLento();
+  }, 10000);
   FC_AUTH.unsubPerfil = fcDb.collection("usuarios").doc(user.uid).onSnapshot(snap => {
+    if (snap.exists || !snap.metadata.fromCache) { FC_AUTH.primerPerfil = true; clearTimeout(FC_AUTH.timerPerfil); }
     if (!snap.exists) {
       if (FC_AUTH.registrando) return;
       if (snap.metadata.fromCache) {
@@ -434,6 +457,8 @@ function _iniciarSesion(user) {
     _procesarPerfil(perfil);
   }, err => {
     console.error("Perfil:", err);
+    FC_AUTH.ultimoError = (err && err.code) || "error";
+    clearTimeout(FC_AUTH.timerPerfil);
     const c = _leerCachePerfil();
     if (c && c.uid === user.uid) return _procesarPerfil(c);
     vistaError("No se pudo leer tu perfil. Revisa tu conexión a internet.");
