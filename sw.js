@@ -2,7 +2,7 @@
    FC FORMULARIOS V4 — SERVICE WORKER (PWA OFFLINE CACHE)
    ========================================================================== */
 
-const CACHE = 'fc-formularios-v4-shell-7';
+const CACHE = 'fc-formularios-v4-shell-8';
 const CORE = [
   './',
   './index.html',
@@ -11,6 +11,7 @@ const CORE = [
   './dymo.connect.framework.js',
   './js/firebase-config.js',
   './js/auth-service.js',
+  './js/sync-service.js',
   './js/constants.js',
   './js/colores-rgb-data.js',
   './js/color-math.js',

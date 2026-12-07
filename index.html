@@ -13,7 +13,7 @@
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" type="image/png" sizes="192x192" href="icons/icon-192.png">
 <link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
-<link rel="stylesheet" href="app.css?v=3">
+<link rel="stylesheet" href="app.css?v=4">
 </head>
 <body>
 <!-- PANTALLA DE ENTRADA (usuarios). La controla js/auth-service.js -->
@@ -528,7 +528,7 @@
       <div class="fila" style="margin-bottom: 0;">
         <button class="btn secundario" onclick="limpiarFiltrosHistorial()">🔄 Limpiar Filtros</button>
         <button class="btn exito" onclick="exportarExcel()">⬇️ Exportar a Excel (CSV)</button>
-        <button class="btn peligro" onclick="borrarHistorialPrep()">🗑 Borrar Historial</button>
+        <button class="btn peligro solo-admin" onclick="borrarHistorialPrep()">🗑 Borrar Historial</button>
       </div>
 
       <div style="overflow-x: auto; margin-top: 15px;">
@@ -587,6 +587,19 @@
       <details class="config-group solo-admin" open>
         <summary>👥 Usuarios y Permisos</summary>
         <div id="panelUsuarios" class="panel-usuarios"></div>
+      </details>
+
+      <!-- 0b. NUBE: SINCRONIZACIÓN (solo admin) -->
+      <details class="config-group solo-admin" open>
+        <summary>☁️ Nube: catálogo y datos compartidos</summary>
+        <div class="config-content">
+          <p class="small-note" style="margin-top:0;">Estado: <b id="estadoNube">sin conectar</b></p>
+          <p class="small-note">1) Carga aquí el catálogo completo (Cargar Catálogo desde Archivo) y súbelo. 2) Sube los datos de este aparato (clientes, fórmulas propias, historial). Los demás aparatos los reciben solos.</p>
+          <div class="fila">
+            <button class="btn exito" onclick="subirCatalogoNube()">⬆️ Subir catálogo de fábrica a la nube</button>
+            <button class="btn" onclick="subirDatosANube()">⬆️ Subir mis datos a la nube</button>
+          </div>
+        </div>
       </details>
 
       <!-- 1. CATÁLOGO CONTRAÍBLE POR MARCA Y FÓRMULAS PROPIAS -->
@@ -996,17 +1009,18 @@
   <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore-compat.js"></script>
 
     <!-- Módulos de la Aplicación -->
-  <script src="js/firebase-config.js?v=5"></script>
-  <script src="js/constants.js?v=5"></script>
-  <script src="js/colores-rgb-data.js?v=5"></script>
-  <script src="js/color-math.js?v=5"></script>
-  <script src="js/storage-service.js?v=5"></script>
-  <script src="js/clients-service.js?v=5"></script>
-  <script src="js/mixer-service.js?v=5"></script>
-  <script src="js/dymo-service.js?v=5"></script>
-  <script src="js/pdf-service.js?v=5"></script>
-  <script src="js/catalog-service.js?v=5"></script>
-  <script src="js/app.js?v=5"></script>
-  <script src="js/auth-service.js?v=5"></script>
+  <script src="js/firebase-config.js?v=6"></script>
+  <script src="js/constants.js?v=6"></script>
+  <script src="js/colores-rgb-data.js?v=6"></script>
+  <script src="js/color-math.js?v=6"></script>
+  <script src="js/storage-service.js?v=6"></script>
+  <script src="js/clients-service.js?v=6"></script>
+  <script src="js/mixer-service.js?v=6"></script>
+  <script src="js/dymo-service.js?v=6"></script>
+  <script src="js/pdf-service.js?v=6"></script>
+  <script src="js/catalog-service.js?v=6"></script>
+  <script src="js/app.js?v=6"></script>
+  <script src="js/auth-service.js?v=6"></script>
+  <script src="js/sync-service.js?v=6"></script>
 </body>
 </html>
