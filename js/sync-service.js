@@ -293,6 +293,7 @@ async function iniciarSync() {
 }
 
 function detenerSync() {
+  if (typeof detenerColaImpresion === "function") detenerColaImpresion();
   SYNC.unsubs.forEach(u => { try { u(); } catch (e) {} });
   SYNC.unsubs = [];
   SYNC.activo = false;

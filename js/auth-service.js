@@ -506,6 +506,8 @@ function _tabPermitida(id) {
 function _aplicarPermisos() {
   const admin = esAdminActual();
   document.body.classList.toggle("es-admin", admin);
+  document.body.classList.toggle("es-pc-tienda", !!(FC_AUTH.perfil && FC_AUTH.perfil.esPC));
+  if (typeof actualizarColaImpresion === "function") actualizarColaImpresion();
   document.querySelectorAll(".tab-btn").forEach(b => {
     const t = b.dataset.target;
     if (t === "tab-inicio") return;
@@ -994,6 +996,7 @@ async function guardarMinutosPC() {
       FC_AUTH.usuarios = [];
       _detenerEscuchas();
       document.body.classList.remove("es-admin");
+      document.body.classList.remove("es-pc-tienda");
       const chip = document.getElementById("chipUsuario");
       if (chip) chip.style.display = "none";
       _pintarOperador();

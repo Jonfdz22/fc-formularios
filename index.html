@@ -13,7 +13,7 @@
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" type="image/png" sizes="192x192" href="icons/icon-192.png">
 <link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
-<link rel="stylesheet" href="app.css?v=5">
+<link rel="stylesheet" href="app.css?v=6">
 </head>
 <body>
 <!-- PANTALLA DE ENTRADA (usuarios). La controla js/auth-service.js -->
@@ -903,16 +903,19 @@
         </div>
       </div>
     </div>
-    <p id="avisoSoloConsulta" class="mobile-view-note" hidden>📱 Modo consulta: aquí puedes revisar la etiqueta y la fórmula. La impresión DYMO está disponible únicamente desde una computadora compatible.</p>
+    <p id="avisoSoloConsulta" class="mobile-view-note" hidden>📱 Desde el celular puedes revisar la etiqueta y mandarla a imprimir en la PC de la tienda.</p>
 
-    <div class="label-actions solo-pc-print" style="margin-top:20px; display:flex; gap:15px; align-items:center; justify-content:center;">
-      <label style="color:white; font-weight:bold; display:flex; align-items:center; gap:10px;">
+    <div class="label-actions" style="margin-top:20px; display:flex; gap:12px; align-items:center; justify-content:center; flex-wrap:wrap;">
+      <label style="color:white; font-weight:bold; display:flex; flex-direction:row; align-items:center; gap:10px; min-width:0; flex:none;">
         Cantidad de etiquetas:
-        <input type="number" id="cantEtiquetas" value="1" min="1" max="10" style="width:60px; padding:8px; border-radius:5px; border:none; text-align:center; font-size:1.1rem;">
+        <input type="number" id="cantEtiquetas" value="1" min="1" max="10" style="width:60px; padding:8px; border-radius:5px; border:none; text-align:center; font-size:1.1rem; margin-top:0;">
       </label>
       <button class="btn secundario" onclick="cerrarModalEtiqueta()">Cancelar</button>
       <button class="btn exito" onclick="dispararDYMO()" id="btnImprimirDYMO">🖨️ Imprimir en DYMO (PC)</button>
+      <button class="btn" onclick="enviarAImprimirEnPC()" id="btnMandarPC">📡 Mandar a imprimir en la PC</button>
     </div>
+    <p id="estadoEnvioPC" class="mobile-view-note" hidden></p>
+    <button class="btn secundario" id="btnCancelarEnvioPC" onclick="cancelarEnvioPC()" hidden style="margin-top:8px;">✕ Cancelar pedido</button>
   </div>
 
   <div id="toastExito" class="toast-exito">✅ Etiqueta enviada</div>
@@ -926,18 +929,19 @@
   <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore-compat.js"></script>
 
     <!-- Módulos de la Aplicación -->
-  <script src="js/firebase-config.js?v=7"></script>
-  <script src="js/constants.js?v=7"></script>
-  <script src="js/colores-rgb-data.js?v=7"></script>
-  <script src="js/color-math.js?v=7"></script>
-  <script src="js/storage-service.js?v=7"></script>
-  <script src="js/clients-service.js?v=7"></script>
-  <script src="js/mixer-service.js?v=7"></script>
-  <script src="js/dymo-service.js?v=7"></script>
-  <script src="js/pdf-service.js?v=7"></script>
-  <script src="js/catalog-service.js?v=7"></script>
-  <script src="js/app.js?v=7"></script>
-  <script src="js/auth-service.js?v=7"></script>
-  <script src="js/sync-service.js?v=7"></script>
+  <script src="js/firebase-config.js?v=8"></script>
+  <script src="js/constants.js?v=8"></script>
+  <script src="js/colores-rgb-data.js?v=8"></script>
+  <script src="js/color-math.js?v=8"></script>
+  <script src="js/storage-service.js?v=8"></script>
+  <script src="js/clients-service.js?v=8"></script>
+  <script src="js/mixer-service.js?v=8"></script>
+  <script src="js/dymo-service.js?v=8"></script>
+  <script src="js/pdf-service.js?v=8"></script>
+  <script src="js/catalog-service.js?v=8"></script>
+  <script src="js/app.js?v=8"></script>
+  <script src="js/auth-service.js?v=8"></script>
+  <script src="js/sync-service.js?v=8"></script>
+  <script src="js/cola-impresion.js?v=8"></script>
 </body>
 </html>

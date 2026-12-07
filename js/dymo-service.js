@@ -341,6 +341,80 @@ function dispararDYMO() {
 }
 
 /**
+ * Espera a que cargue el framework de DYMO. Devuelve true si está disponible.
+ */
+async function _esperarDymo() {
+  let intentos = 0;
+  while (typeof dymo === 'undefined' && intentos < 50) {
+    await new Promise(r => setTimeout(r, 100));
+    intentos++;
+  }
+  return !(typeof dymo === 'undefined' || !dymo.label || !dymo.label.framework);
+}
+
+/**
+ * Arma la etiqueta y la manda a la DYMO. Lanza un error si no se puede.
+ * No toca pantallas ni historial (lo usan la impresión local y la cola remota).
+ */
+async function _imprimirEnDymo(etq, cantidad) {
+  const labelXml = generarDymoXml(etq);
+  const label = dymo.label.framework.openLabelXml(labelXml);
+
+  const setTextIfExists = (nombreObjeto, texto) => {
+    try {
+      const names = label.getObjectNames();
+      let found = false;
+      for (let i = 0; i < names.length; i++) {
+        if (names[i] === nombreObjeto) { found = true; break; }
+      }
+      if (found) label.setObjectText(nombreObjeto, texto || "");
+    } catch (err) {
+      console.warn(`No se pudo asignar texto a "${nombreObjeto}":`, err);
+    }
+  };
+
+  setTextIfExists("PRODUCTO", etq.producto);
+  setTextIfExists("TAMANO", "TAMAÑO: " + etq.tamano);
+  setTextIfExists("BASE", "BASE: " + etq.base);
+  setTextIfExists("FECHA", etq.fecha);
+  setTextIfExists("FORMULA", etq.imprimirFormula ? etq.formula : "");
+  setTextIfExists("CONTADOR", etq.contador);
+
+  const obsPartes = [];
+  if (etq.imprimirCliente && etq.cliente) {
+    obsPartes.push("CLI: " + etq.cliente);
+  }
+  if (etq.comentarios) {
+    obsPartes.push(etq.comentarios);
+  }
+  const textoObsDymo = obsPartes.join(" | ");
+
+  if (etq.esEmerald) {
+    setTextIfExists("COLOR", etq.codigo + " (EMERALD) → " + etq.codigoSnap + " " + etq.nombreSnap);
+    setTextIfExists("COMENTARIOS", "PEDIDO: " + etq.nombre + (textoObsDymo ? " | " + textoObsDymo : ""));
+  } else {
+    setTextIfExists("COLOR", etq.codigo + " " + etq.nombre);
+    setTextIfExists("COMENTARIOS", textoObsDymo ? 'Obs: ' + textoObsDymo : "");
+  }
+
+  const printers = dymo.label.framework.getPrinters();
+  if (printers.length === 0) throw new Error("No hay impresoras DYMO conectadas en el sistema.");
+
+  let nombreImpresora = printers[0].name;
+  for (let p of printers) {
+    if (p.name.includes("450") || p.name.includes("LabelWriter")) {
+      nombreImpresora = p.name;
+      break;
+    }
+  }
+
+  await new Promise(r => setTimeout(r, 300));
+  const params = dymo.label.framework.createLabelWriterPrintParamsXml({ copies: cantidad });
+
+  label.print(nombreImpresora, params);
+}
+
+/**
  * Rutina nativa de conexión con DYMO Label Framework.
  */
 async function dispararDYMOOriginal() {
@@ -355,13 +429,7 @@ async function dispararDYMOOriginal() {
     botonImprimir.textContent = "⏳ Conectando con DYMO...";
   }
 
-  let intentos = 0;
-  while (typeof dymo === 'undefined' && intentos < 50) {
-    await new Promise(r => setTimeout(r, 100));
-    intentos++;
-  }
-
-  if (typeof dymo === 'undefined' || !dymo.label || !dymo.label.framework) {
+  if (!(await _esperarDymo())) {
     alert("⚠️ No se detectó el software DYMO Connect.\n\nAsegúrate de que el programa esté abierto en tu PC.\n\nSe abrirá la ventana de impresión normal del navegador.");
     usarImpresionNormal();
     if (botonImprimir) {
@@ -372,67 +440,15 @@ async function dispararDYMOOriginal() {
   }
 
   try {
-    const labelXml = generarDymoXml(window.etiquetaTemporal);
-    const label = dymo.label.framework.openLabelXml(labelXml);
+    await _imprimirEnDymo(window.etiquetaTemporal, cantidad);
 
-    const setTextIfExists = (nombreObjeto, texto) => {
-      try {
-        const names = label.getObjectNames();
-        let found = false;
-        for (let i = 0; i < names.length; i++) {
-          if (names[i] === nombreObjeto) { found = true; break; }
-        }
-        if (found) label.setObjectText(nombreObjeto, texto || "");
-      } catch (err) {
-        console.warn(`No se pudo asignar texto a "${nombreObjeto}":`, err);
+    if (!window.etiquetaTemporal.esReimpresion) {
+      if (window.etiquetaTemporal.tipo === "ajuste") {
+        if (typeof guardarAjusteEnHistorial === 'function') guardarAjusteEnHistorial(window.etiquetaTemporal);
+      } else {
+        window.HISTORIAL_PREP.unshift(window.etiquetaTemporal);
+        guardarEnStorage("fc_hist_prep", window.HISTORIAL_PREP);
       }
-    };
-
-    setTextIfExists("PRODUCTO", window.etiquetaTemporal.producto);
-    setTextIfExists("TAMANO", "TAMAÑO: " + window.etiquetaTemporal.tamano);
-    setTextIfExists("BASE", "BASE: " + window.etiquetaTemporal.base);
-    setTextIfExists("FECHA", window.etiquetaTemporal.fecha);
-    setTextIfExists("FORMULA", window.etiquetaTemporal.imprimirFormula ? window.etiquetaTemporal.formula : "");
-    setTextIfExists("CONTADOR", window.etiquetaTemporal.contador);
-
-    const obsPartes = [];
-    if (window.etiquetaTemporal.imprimirCliente && window.etiquetaTemporal.cliente) {
-      obsPartes.push("CLI: " + window.etiquetaTemporal.cliente);
-    }
-    if (window.etiquetaTemporal.comentarios) {
-      obsPartes.push(window.etiquetaTemporal.comentarios);
-    }
-    const textoObsDymo = obsPartes.join(" | ");
-
-    if (window.etiquetaTemporal.esEmerald) {
-      setTextIfExists("COLOR", window.etiquetaTemporal.codigo + " (EMERALD) → " + window.etiquetaTemporal.codigoSnap + " " + window.etiquetaTemporal.nombreSnap);
-      setTextIfExists("COMENTARIOS", "PEDIDO: " + window.etiquetaTemporal.nombre + (textoObsDymo ? " | " + textoObsDymo : ""));
-    } else {
-      setTextIfExists("COLOR", window.etiquetaTemporal.codigo + " " + window.etiquetaTemporal.nombre);
-      setTextIfExists("COMENTARIOS", textoObsDymo ? 'Obs: ' + textoObsDymo : "");
-    }
-
-    const printers = dymo.label.framework.getPrinters();
-    if (printers.length === 0) throw new Error("No hay impresoras DYMO conectadas en el sistema.");
-
-    let nombreImpresora = printers[0].name;
-    for (let p of printers) {
-      if (p.name.includes("450") || p.name.includes("LabelWriter")) {
-        nombreImpresora = p.name;
-        break;
-      }
-    }
-
-    await new Promise(r => setTimeout(r, 300));
-    const params = dymo.label.framework.createLabelWriterPrintParamsXml({ copies: cantidad });
-
-    label.print(nombreImpresora, params);
-
-    if (window.etiquetaTemporal.tipo === "ajuste") {
-      if (typeof guardarAjusteEnHistorial === 'function') guardarAjusteEnHistorial(window.etiquetaTemporal);
-    } else {
-      window.HISTORIAL_PREP.unshift(window.etiquetaTemporal);
-      guardarEnStorage("fc_hist_prep", window.HISTORIAL_PREP);
     }
 
     if (typeof aplicarFiltrosHistorial === 'function') aplicarFiltrosHistorial();
@@ -455,11 +471,13 @@ async function dispararDYMOOriginal() {
  * Fallback a ventana de impresión estándar del navegador.
  */
 function usarImpresionNormal() {
-  if (window.etiquetaTemporal.tipo === "ajuste") {
-    if (typeof guardarAjusteEnHistorial === 'function') guardarAjusteEnHistorial(window.etiquetaTemporal);
-  } else {
-    window.HISTORIAL_PREP.unshift(window.etiquetaTemporal);
-    guardarEnStorage("fc_hist_prep", window.HISTORIAL_PREP);
+  if (!window.etiquetaTemporal.esReimpresion) {
+    if (window.etiquetaTemporal.tipo === "ajuste") {
+      if (typeof guardarAjusteEnHistorial === 'function') guardarAjusteEnHistorial(window.etiquetaTemporal);
+    } else {
+      window.HISTORIAL_PREP.unshift(window.etiquetaTemporal);
+      guardarEnStorage("fc_hist_prep", window.HISTORIAL_PREP);
+    }
   }
   if (typeof aplicarFiltrosHistorial === 'function') aplicarFiltrosHistorial();
   setTimeout(() => {
@@ -471,6 +489,10 @@ function usarImpresionNormal() {
 function cerrarModalEtiqueta() {
   const modal = document.getElementById("modalEtiqueta");
   if (modal) modal.style.display = "none";
+  // La cantidad de etiquetas siempre vuelve a 1 para el siguiente color
+  const cant = document.getElementById("cantEtiquetas");
+  if (cant) cant.value = 1;
+  if (typeof reiniciarEstadoEnvioPC === "function") reiniciarEstadoEnvioPC();
 }
 
 function reimprimirDesdeHistorial(index) {
@@ -490,6 +512,7 @@ function reimprimirDesdeHistorial(index) {
     tipo: h.tipo || "preparacion",
     marca: h.marca || "SHERWIN WILLIAMS",
     cantidad: 1,
+    esReimpresion: true,
     usuario: h.usuario || "",
     cliente: h.cliente || "",
     imprimirCliente: !!h.cliente,
