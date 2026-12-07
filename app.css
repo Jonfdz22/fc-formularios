@@ -1764,11 +1764,14 @@ body:not(.es-admin) .solo-admin { display: none !important; }
 
 .acceso-overlay {
   position: fixed; inset: 0; z-index: 5000;
-  display: flex; align-items: center; justify-content: center;
-  padding: 16px; overflow-y: auto;
+  display: flex; align-items: flex-start; justify-content: center;
+  padding: 16px; overflow-y: auto; -webkit-overflow-scrolling: touch; overscroll-behavior: contain;
   background: radial-gradient(circle at 30% 20%, #16304d 0%, var(--fondo) 70%);
 }
+/* margin:auto centra la caja cuando cabe y la deja pegada arriba (con scroll) cuando no cabe,
+   por ejemplo con el teclado del celular abierto */
 .acceso-caja {
+  margin: auto;
   width: 100%; max-width: 420px;
   background: var(--fondo-suave); border: 1px solid var(--borde);
   border-radius: var(--radio-lg); box-shadow: var(--sombra);
@@ -1831,9 +1834,11 @@ body:not(.es-admin) .solo-admin { display: none !important; }
 /* Ventanas de usuarios */
 .auth-modal {
   position: fixed; inset: 0; z-index: 4000; display: none;
-  align-items: center; justify-content: center; padding: 16px;
+  align-items: flex-start; justify-content: center; padding: 16px;
+  overflow-y: auto; -webkit-overflow-scrolling: touch; overscroll-behavior: contain;
   background: rgba(0, 0, 0, 0.72);
 }
+.auth-modal > .auth-modal-caja { margin: auto; }
 .auth-modal-caja {
   width: 100%; max-width: 380px; background: var(--fondo-suave); color: var(--txt);
   border: 1px solid var(--borde); border-radius: var(--radio-lg); padding: 22px; box-shadow: var(--sombra);
@@ -1899,3 +1904,9 @@ label.btn.file-button { cursor: pointer; display: inline-flex; align-items: cent
 .config-marcas { display:flex; gap:10px 18px; flex-wrap:wrap; margin-bottom:12px; font-size:0.9rem; }
 .config-marcas label { display:flex !important; flex-direction:row !important; align-items:center; gap:6px; cursor:pointer; width:auto; }
 .config-marcas input[type="checkbox"] { width:auto; margin:0; }
+
+@media (max-width: 480px) {
+  .acceso-overlay { padding: 10px; }
+  .acceso-caja { padding: 18px 14px; }
+  .acceso-sub { margin-bottom: 12px; }
+}
