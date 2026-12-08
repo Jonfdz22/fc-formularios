@@ -357,22 +357,39 @@ async function _esperarDymo() {
  * No toca pantallas ni historial (lo usan la impresión local y la cola remota).
  */
 async function _imprimirEnDymo(etq, cantidad) {
-  // Según la versión de DYMO Connect instalada en la PC, la etiqueta debe llevar
-  // <UseFullFontHeight> (versión corta) o <UseFullFontHeightForHeadline>. Si una la rechaza, se prueba la otra
-  // y se recuerda cuál funciona en este aparato.
-  const corta = localStorage.getItem("fc_dymo_xml") === "corta";
-  try {
-    await _imprimirEnDymoXml(etq, cantidad, corta);
-  } catch (e) {
-    if (!/UseFullFontHeight/i.test(String((e && e.message) || e))) throw e;
-    await _imprimirEnDymoXml(etq, cantidad, !corta);
-    try { localStorage.setItem("fc_dymo_xml", corta ? "larga" : "corta"); } catch (err) {}
+  // Cada versión del software DYMO instalada en la PC acepta una forma distinta de la etiqueta
+  // (A = estándar de DYMO, B = corta, C = la original). Se prueban en orden, se recuerda la que
+  // funcionó en este aparato y, si ninguna sirve, se muestran todos los errores juntos.
+  const orden = ["A", "B", "C"];
+  let guardada = "";
+  try { guardada = localStorage.getItem("fc_dymo_xml2") || ""; } catch (err) {}
+  if (orden.includes(guardada)) orden.splice(orden.indexOf(guardada), 1), orden.unshift(guardada);
+
+  const errores = [];
+  for (const variante of orden) {
+    try {
+      await _imprimirEnDymoXml(etq, cantidad, variante);
+      try { localStorage.setItem("fc_dymo_xml2", variante); } catch (err) {}
+      return;
+    } catch (e) {
+      const msg = String((e && e.message) || e);
+      // Errores que no tienen que ver con la forma de la etiqueta: no tiene caso reintentar
+      if (/No hay impresoras/i.test(msg)) throw e;
+      errores.push("[" + variante + "] " + msg);
+    }
   }
+  console.error("DYMO: ninguna variante de etiqueta funcionó", errores);
+  throw new Error(errores.join("\n\n"));
 }
 
-async function _imprimirEnDymoXml(etq, cantidad, usarCorta) {
+async function _imprimirEnDymoXml(etq, cantidad, variante) {
   let labelXml = generarDymoXml(etq);
-  if (usarCorta) labelXml = labelXml.replace(/UseFullFontHeightForHeadline/g, "UseFullFontHeight");
+  const tagOriginal = "<UseFullFontHeightForHeadline>False</UseFullFontHeightForHeadline>";
+  if (variante === "A") {
+    labelXml = labelXml.split(tagOriginal).join("<UseFullFontHeight>True</UseFullFontHeight><Verticalized>False</Verticalized>");
+  } else if (variante === "B") {
+    labelXml = labelXml.split(tagOriginal).join("<UseFullFontHeight>True</UseFullFontHeight>");
+  }
   const label = dymo.label.framework.openLabelXml(labelXml);
 
   const setTextIfExists = (nombreObjeto, texto) => {
