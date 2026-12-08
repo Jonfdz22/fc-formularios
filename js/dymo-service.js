@@ -357,7 +357,22 @@ async function _esperarDymo() {
  * No toca pantallas ni historial (lo usan la impresión local y la cola remota).
  */
 async function _imprimirEnDymo(etq, cantidad) {
-  const labelXml = generarDymoXml(etq);
+  // Según la versión de DYMO Connect instalada en la PC, la etiqueta debe llevar
+  // <UseFullFontHeight> (versión corta) o <UseFullFontHeightForHeadline>. Si una la rechaza, se prueba la otra
+  // y se recuerda cuál funciona en este aparato.
+  const corta = localStorage.getItem("fc_dymo_xml") === "corta";
+  try {
+    await _imprimirEnDymoXml(etq, cantidad, corta);
+  } catch (e) {
+    if (!/UseFullFontHeight/i.test(String((e && e.message) || e))) throw e;
+    await _imprimirEnDymoXml(etq, cantidad, !corta);
+    try { localStorage.setItem("fc_dymo_xml", corta ? "larga" : "corta"); } catch (err) {}
+  }
+}
+
+async function _imprimirEnDymoXml(etq, cantidad, usarCorta) {
+  let labelXml = generarDymoXml(etq);
+  if (usarCorta) labelXml = labelXml.replace(/UseFullFontHeightForHeadline/g, "UseFullFontHeight");
   const label = dymo.label.framework.openLabelXml(labelXml);
 
   const setTextIfExists = (nombreObjeto, texto) => {
