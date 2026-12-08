@@ -208,6 +208,23 @@ function buscarParaPreparar() {
   } else if (!q) {
     if (cont) cont.innerHTML = '<p class="small-note">Escribe un código o nombre para buscar, o selecciona <b>"⭐ Solo Fórmulas Propias"</b> para ver tus creaciones.</p>';
     return;
+  } else if (document.getElementById('prepCodigoExacto')?.checked) {
+    // Código exacto: solo la fórmula cuyo código es idéntico a lo escrito
+    const nq = normalizar(q);
+    hits = fuente.filter(f => {
+      if (normalizar(f.codigo) !== nq) return false;
+      if (origen === 'PROPIAS' && !f.esPropia) return false;
+      if (origen === 'CATALOGO' && f.esPropia) return false;
+      const tipoPintura = f.tipo_pintura || f.linea || 'BASE AGUA';
+      if (base !== 'TODAS' && tipoPintura !== base) return false;
+      const marcaFormula = f.marca || 'SHERWIN WILLIAMS';
+      if (brand !== 'TODAS' && marcaFormula !== brand) return false;
+      return true;
+    }).slice(0, 100);
+    if (!hits.length) {
+      if (cont) cont.innerHTML = '<p>No existe ese código exacto con los filtros actuales. Desmarca "Código exacto" para buscar coincidencias parecidas.</p>';
+      return;
+    }
   } else {
     hits = fuente
       .map(f => ({ f, score: coincidenciaTexto(f, q) }))
@@ -261,7 +278,7 @@ function generarHTMLPreparar(f, i) {
             <span>| Línea: ${safe(f.tipo_pintura)}</span>
             <span>| Marca: <b>${safe(f.marca || 'N/A')}</b></span>
             <span>| RGB: <b>#${tono.hex}</b></span>
-            <span>| Pág: ${safe(f.pagina || 'N/A')}</span>
+            <span>| Pág: <b>${safe(typeof textoPaginaFormula === 'function' ? textoPaginaFormula(f) : (f.pagina || 'N/A'))}</b></span>
           </div>
         </div>
       </div>
@@ -1472,5 +1489,6 @@ document.addEventListener("DOMContentLoaded", () => {
 
   // Escuchar inputs con debounce para fluidez en teclados móviles
   document.getElementById('prepBuscar')?.addEventListener('input', buscarParaPrepararDebounced);
+  try { const chk = document.getElementById('prepCodigoExacto'); if (chk && localStorage.getItem('fc_prep_exacto') === '1') chk.checked = true; } catch (e) {}
   document.getElementById('inputBuscarSW')?.addEventListener('input', buscarSWDebounced);
 });

@@ -391,9 +391,14 @@
         <button class="btn exito btn-sm" onclick="abrirNuevaFormulaPropia()">➕ Capturar Fórmula Propia</button>
       </div>
       <div class="fila">
-        <label style="flex: 2;">Buscar código o nombre:
-          <input type="text" id="prepBuscar" placeholder="Ej. SW-7010 o WHITE DUCK" style="text-transform: uppercase;">
-        </label>
+        <div style="flex: 2; display:flex; flex-direction:column; gap:6px;">
+          <label>Buscar código o nombre:
+            <input type="text" id="prepBuscar" placeholder="Ej. SW-7010 o WHITE DUCK" style="text-transform: uppercase;">
+          </label>
+          <label style="flex-direction: row; align-items: center; gap: 8px; cursor: pointer; font-size: 0.88rem;">
+            <input type="checkbox" id="prepCodigoExacto" onchange="try{localStorage.setItem('fc_prep_exacto', this.checked ? '1' : '')}catch(e){} buscarParaPreparar()"> 🎯 Código exacto (solo el que escribí)
+          </label>
+        </div>
         <label>Origen:
           <select id="prepFiltroOrigen" onchange="buscarParaPreparar()">
             <option value="TODOS">Todas las fórmulas</option>
@@ -939,19 +944,20 @@
   <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore-compat.js"></script>
 
     <!-- Módulos de la Aplicación -->
-  <script src="js/firebase-config.js?v=15"></script>
-  <script src="js/constants.js?v=15"></script>
-  <script src="js/colores-rgb-data.js?v=15"></script>
-  <script src="js/color-math.js?v=15"></script>
-  <script src="js/storage-service.js?v=15"></script>
-  <script src="js/clients-service.js?v=15"></script>
-  <script src="js/mixer-service.js?v=15"></script>
-  <script src="js/dymo-service.js?v=15"></script>
-  <script src="js/pdf-service.js?v=15"></script>
-  <script src="js/catalog-service.js?v=15"></script>
-  <script src="js/app.js?v=15"></script>
-  <script src="js/auth-service.js?v=15"></script>
-  <script src="js/sync-service.js?v=15"></script>
-  <script src="js/cola-impresion.js?v=15"></script>
+  <script src="js/firebase-config.js?v=16"></script>
+  <script src="js/constants.js?v=16"></script>
+  <script src="js/colores-rgb-data.js?v=16"></script>
+  <script src="js/color-math.js?v=16"></script>
+  <script src="js/paginas-sw.js?v=16"></script>
+  <script src="js/storage-service.js?v=16"></script>
+  <script src="js/clients-service.js?v=16"></script>
+  <script src="js/mixer-service.js?v=16"></script>
+  <script src="js/dymo-service.js?v=16"></script>
+  <script src="js/pdf-service.js?v=16"></script>
+  <script src="js/catalog-service.js?v=16"></script>
+  <script src="js/app.js?v=16"></script>
+  <script src="js/auth-service.js?v=16"></script>
+  <script src="js/sync-service.js?v=16"></script>
+  <script src="js/cola-impresion.js?v=16"></script>
 </body>
 </html>
