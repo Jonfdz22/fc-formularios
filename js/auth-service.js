@@ -62,6 +62,7 @@ function _errorES(e) {
     "unavailable": "Sin conexión a internet. Intenta de nuevo.",
     "pin-ocupado": "Ese PIN no está disponible. Elige otros 4 números."
   };
+  if (e && typeof _revisarErrorFirestore === "function") _revisarErrorFirestore(e.message || e);
   return m[code] || ("Ocurrió un error: " + (e && e.message ? e.message : e));
 }
 
