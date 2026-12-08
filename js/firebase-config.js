@@ -1,4 +1,4 @@
-const FC_BUILD = "v14 · 8-dic-2026 · Clientes, fórmulas y Negro";
+const FC_BUILD = "v15 · 8-dic-2026 · Preparar con tamaño automático";
 /* ==========================================================================
    FC FORMULARIOS V4 — CONEXIÓN A FIREBASE
    Proyecto: fc-formularios-relma (cuenta de Google de la tienda)

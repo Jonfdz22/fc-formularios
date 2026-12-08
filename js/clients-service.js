@@ -665,32 +665,55 @@ function cerrarModalFormulasCliente() {
   if (modal) modal.style.display = "none";
 }
 
+/** Deduce el tamaño con el que se guardó una fórmula (para cargarlo solo en Preparar) */
+function tamanoParaPreparar(f) {
+  const t = String((f && (f.tamano || f.capacidad_madre)) || "").toUpperCase().trim();
+  if (!f || !f.esPropia || !t) return { unidad: "GALON", cap: 4 };
+  if (/CUBETA/.test(t)) return { unidad: "CUBETA", cap: 19 };
+  if (/GAL[OÓ]N/.test(t)) return { unidad: "GALON", cap: 4 };
+  if (/^(1 ?LT|1 ?L|LITRO|1 LITRO)$/.test(t)) return { unidad: "LITRO", cap: 1 };
+  const m = t.match(/(\d+(?:[.,]\d+)?)/);
+  const n = m ? parseFloat(m[1].replace(",", ".")) : 0;
+  if (n > 0) {
+    if (n === 1) return { unidad: "LITRO", cap: 1 };
+    if (n === 4) return { unidad: "GALON", cap: 4 };
+    if (n === 19) return { unidad: "CUBETA", cap: 19 };
+    return { unidad: "CUSTOM", cap: n };
+  }
+  return { unidad: "GALON", cap: 4 };
+}
+
 function prepararFormulaDirecta(idxModal) {
   const fSel = (window._formulasClienteActuales || [])[idxModal] || {};
   const codigo = fSel.codigo || "";
   const clienteNombre = fSel.cliente || "";
-  const producto = fSel.producto || "";
   cerrarModalFormulasCliente();
   irATab("tab-prep");
-  const inBuscar = document.getElementById("prepBuscar");
-  if (inBuscar) {
-    inBuscar.value = codigo;
-    if (typeof buscarParaPreparar === "function") {
-      buscarParaPreparar();
-    }
-  }
 
-  // Pre-llenar cliente y producto tras renderizar
-  setTimeout(() => {
-    const primerCli = document.getElementById("cliente-0");
-    if (primerCli && clienteNombre) {
-      primerCli.value = clienteNombre;
-    }
-    const primerProd = document.getElementById("prod-0");
-    if (primerProd && producto) {
-      primerProd.value = producto;
-    }
-  }, 250);
+  // Quitar filtros para que la fórmula siempre aparezca
+  const setVal = (id, v) => { const el = document.getElementById(id); if (el) el.value = v; };
+  setVal("prepFiltroOrigen", "TODOS");
+  setVal("prepFiltroBase", "TODAS");
+  setVal("prepFiltroMarca", "TODAS");
+  setVal("prepBuscar", codigo);
+  if (typeof buscarParaPreparar === "function") buscarParaPreparar();
+
+  const hits = window.busquedaActual || [];
+  let idx = hits.findIndex(x => fSel.id && x.id === fSel.id);
+  if (idx < 0) idx = hits.findIndex(x => x.codigo === fSel.codigo && normalizar(x.nombre) === normalizar(fSel.nombre));
+  if (idx < 0 && hits.length) idx = 0;
+  if (idx < 0) return;
+
+  // Máquina, tamaño, producto y cliente se cargan solos como se guardaron
+  const selMaq = document.getElementById("sel-maquina-" + idx);
+  if (selMaq && fSel.maquina) selMaq.value = String(Number(fSel.maquina) === 32 ? 32 : 64);
+  const t = tamanoParaPreparar(fSel);
+  if (typeof verFormulaPreparar === "function") verFormulaPreparar(idx, t.unidad, t.cap, "");
+  const prod = (fSel.producto || "").trim();
+  if (prod && prod !== "PINTURA PREPARADA") setVal("prod-" + idx, prod);
+  if (clienteNombre) setVal("cliente-" + idx, clienteNombre);
+  const det = document.getElementById("detalle-" + idx);
+  if (det && det.scrollIntoView) setTimeout(() => det.scrollIntoView({ behavior: "smooth", block: "start" }), 50);
 }
 
 /**
