@@ -694,8 +694,8 @@
   <!-- MODAL PARA NUEVA FÓRMULA PROPIA (CUSTOM) -->
   <div id="modalNuevaFormula" class="modal-ajuste">
     <div class="modal-ajuste-content" style="max-width: 600px;">
-      <h3 style="margin-top: 0; color: var(--primario);">➕ Agregar Fórmula Propia</h3>
-      <p style="font-size: 0.85rem; color: var(--txt-suave); margin-bottom: 15px;">
+      <h3 id="fpTitulo" style="margin-top: 0; color: var(--primario);">➕ Agregar Fórmula Propia</h3>
+      <p id="fpSubtitulo" style="font-size: 0.85rem; color: var(--txt-suave); margin-bottom: 15px;">
         Escribe los datos básicos y luego agrega las tintas una por una.
       </p>
 
@@ -770,9 +770,15 @@
 
       <button class="btn secundario" onclick="agregarFilaTintePropia()" style="margin-bottom: 20px;">➕ Agregar otra Tinta</button>
 
+      <div id="fpMotivoWrap" style="display:none; margin-top: 10px;">
+        <label>Motivo del cambio * (obligatorio):
+          <input type="text" id="fpMotivo" placeholder="Ej. Cliente pidió el color más oscuro">
+        </label>
+      </div>
+
       <div class="fila" style="justify-content: flex-end; border-top: 1px solid var(--borde); padding-top: 15px; margin-top: 15px;">
         <button class="btn secundario" onclick="cerrarModalPropia()">Cancelar</button>
-        <button class="btn exito" onclick="guardarFormulaPropia()">💾 Guardar Fórmula</button>
+        <button class="btn exito" id="fpBtnGuardar" onclick="guardarFormulaPropia()">💾 Guardar Fórmula</button>
       </div>
     </div>
   </div>
@@ -933,19 +939,19 @@
   <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore-compat.js"></script>
 
     <!-- Módulos de la Aplicación -->
-  <script src="js/firebase-config.js?v=12"></script>
-  <script src="js/constants.js?v=12"></script>
-  <script src="js/colores-rgb-data.js?v=12"></script>
-  <script src="js/color-math.js?v=12"></script>
-  <script src="js/storage-service.js?v=12"></script>
-  <script src="js/clients-service.js?v=12"></script>
-  <script src="js/mixer-service.js?v=12"></script>
-  <script src="js/dymo-service.js?v=12"></script>
-  <script src="js/pdf-service.js?v=12"></script>
-  <script src="js/catalog-service.js?v=12"></script>
-  <script src="js/app.js?v=12"></script>
-  <script src="js/auth-service.js?v=12"></script>
-  <script src="js/sync-service.js?v=12"></script>
-  <script src="js/cola-impresion.js?v=12"></script>
+  <script src="js/firebase-config.js?v=14"></script>
+  <script src="js/constants.js?v=14"></script>
+  <script src="js/colores-rgb-data.js?v=14"></script>
+  <script src="js/color-math.js?v=14"></script>
+  <script src="js/storage-service.js?v=14"></script>
+  <script src="js/clients-service.js?v=14"></script>
+  <script src="js/mixer-service.js?v=14"></script>
+  <script src="js/dymo-service.js?v=14"></script>
+  <script src="js/pdf-service.js?v=14"></script>
+  <script src="js/catalog-service.js?v=14"></script>
+  <script src="js/app.js?v=14"></script>
+  <script src="js/auth-service.js?v=14"></script>
+  <script src="js/sync-service.js?v=14"></script>
+  <script src="js/cola-impresion.js?v=14"></script>
 </body>
 </html>

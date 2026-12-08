@@ -310,6 +310,7 @@ function guardarIgualacionComoFormula() {
     formula: formulaTexto,
     colorantes: colorantes,
     cliente: cliente,
+    clienteId: (typeof clienteIdPorNombre === "function" ? clienteIdPorNombre(cliente) : ""),
     notas: notas,
     tipo: "igualacion",
     esPropia: true,
@@ -380,6 +381,7 @@ async function imprimirTicketIgualacion() {
     comentarios: obsFinal,
     formula: formulaTexto,
     cliente: cliente,
+    clienteId: (typeof clienteIdPorNombre === "function" ? clienteIdPorNombre(cliente) : ""),
     tipo: "igualacion",
     marca: "SHERWIN WILLIAMS",
     cantidad: 1,
@@ -423,6 +425,7 @@ async function imprimirTicketIgualacion() {
     tamano: tamano,
     formula: formulaTexto,
     cliente: cliente,
+    clienteId: (typeof clienteIdPorNombre === "function" ? clienteIdPorNombre(cliente) : ""),
     usuario: localStorage.getItem("fc_operador_actual") || "OPERADOR"
   };
 

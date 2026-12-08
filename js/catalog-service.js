@@ -142,6 +142,17 @@ function renderGestorCatalogo() {
 }
 
 function editarFormulaCatalogo(i) {
+  if (i !== null) {
+    const fx = window.DATABASE_SW[i];
+    if (fx && fx.esPropia) { abrirEditarFormulaPropia(fx); return; }
+    if (fx && !fx.esPropia) {
+      if (!esAdminParaFabrica()) {
+        alert("🔒 Esta es una fórmula de fábrica y solo el administrador puede modificarla.\n\nSi necesitas una variante, usa el botón \"🧬 Usar como base\": hace una copia tuya y la original no se toca.");
+        return;
+      }
+      if (!confirm("🔒 Vas a modificar una fórmula de FÁBRICA.\n\nEsto cambia la fórmula para todos. Si solo necesitas una variante, mejor cancela y usa \"🧬 Usar como base\".\n\n¿Continuar?")) return;
+    }
+  }
   editIndex = i;
   const f = i === null
     ? { codigo: '', nombre: '', marca: 'SHERWIN WILLIAMS', tipo_pintura: 'BASE AGUA', base_color: 'EXTRA WHITE', rgb: '', pagina: '', cliente: '', colorantes: [] }
@@ -222,12 +233,15 @@ function guardarEditorFormula() {
       }
     }
 
-    const cliente = document.getElementById('edCliente').value.trim();
+    const clienteTxt = document.getElementById('edCliente').value.trim();
+    const cliObj = registrarClienteSiNuevo(clienteTxt, "Registrado al editar fórmula");
+    const cliente = cliObj ? cliObj.nombre : clienteTxt;
     const rgbFinal = rgb || calcularRGBDesdeTintas(colorantes, base);
 
     const prev = editIndex === null ? null : window.DATABASE_SW[editIndex];
     const f = {
       ...(prev || {}),
+      clienteId: cliObj ? cliObj.id : '',
       codigo: code,
       nombre: name,
       marca: brand,
@@ -242,6 +256,16 @@ function guardarEditorFormula() {
 
     const dup = window.DATABASE_SW.findIndex((x, idx) => idx !== editIndex && claveFormula(x) === claveFormula(f));
     if (dup >= 0) throw new Error('Ya existe una fórmula idéntica con esa marca, código, base y línea.');
+
+    if (prev) {
+      const det = _diffFormula(prev, f);
+      if (det.length) {
+        const motivo = (prompt('Motivo del cambio (obligatorio):', '') || '').trim();
+        if (motivo.length < 3) throw new Error('Para guardar el cambio escribe el motivo (obligatorio).');
+        f.cambios = (prev.cambios || []).concat([_nuevaEntradaCambio(motivo, det)]).slice(-30);
+        f.fechaModificacion = new Date().toISOString();
+      }
+    }
 
     if (editIndex === null) window.DATABASE_SW.push(f);
     else window.DATABASE_SW[editIndex] = f;
@@ -273,6 +297,7 @@ function guardarEditorFormula() {
 function eliminarFormulaCatalogo(i) {
   const f = window.DATABASE_SW[i];
   if (!f) return;
+  if (!f.esPropia && !esAdminParaFabrica()) return alert('🔒 Las fórmulas de fábrica solo las puede eliminar el administrador.');
   if (!confirm(`¿Eliminar ${f.codigo} — ${f.nombre} de ${f.marca || 'Sherwin Williams'}? Esta acción no se puede deshacer.`)) return;
 
   window.DATABASE_SW.splice(i, 1);
@@ -287,6 +312,8 @@ function eliminarFormulaCatalogo(i) {
 /* ==================== FÓRMULAS PROPIAS DE TIENDA ==================== */
 
 function abrirNuevaFormulaPropia(clientePreseleccionado = "") {
+  window._fpEdit = null;
+  _prepararModoModalPropia("nuevo", {});
   const elCod = document.getElementById("fpCodigo");
   const elNom = document.getElementById("fpNombre");
   const elMar = document.getElementById("fpMarca");
@@ -331,6 +358,7 @@ function abrirNuevaFormulaPropia(clientePreseleccionado = "") {
 }
 
 function cerrarModalPropia() {
+  window._fpEdit = null;
   const m = document.getElementById("modalNuevaFormula");
   if (m) m.style.display = "none";
 }
@@ -463,20 +491,180 @@ function calcularRGBDesdeTintas(colorantes, baseColor = "EXTRA WHITE") {
 /* ==================== REGISTRO AUTOMÁTICO DE CLIENTES ==================== */
 
 function registrarClienteSiNuevo(nombre, nota = "Registrado al guardar fórmula") {
-  const cliente = String(nombre || "").trim();
-  if (!cliente || !Array.isArray(window.CLIENTES)) return;
-  const existe = window.CLIENTES.some(c => String(c.nombre || "").toLowerCase() === cliente.toLowerCase());
-  if (existe) return;
-  window.CLIENTES.push({
-    id: "cli_" + Date.now(),
+  const cliente = String(nombre || "").trim().replace(/\s+/g, " ");
+  if (!cliente || !Array.isArray(window.CLIENTES)) return null;
+  const idExiste = typeof clienteIdPorNombre === "function" ? clienteIdPorNombre(cliente) : "";
+  if (idExiste) return window.CLIENTES.find(c => c.id === idExiste) || null;
+  const nuevo = {
+    id: typeof nuevoIdCliente === "function" ? nuevoIdCliente() : "cli_" + Date.now(),
     nombre: cliente,
     telefono: "",
     contacto: "",
     notas: nota,
     activo: true,
     fechaCreacion: new Date().toISOString()
-  });
+  };
+  window.CLIENTES.push(nuevo);
   if (typeof persistirClientes === "function") persistirClientes();
+  return nuevo;
+}
+
+/* ==================== EDITAR FÓRMULAS: MOTIVO E HISTORIAL DE CAMBIOS ==================== */
+
+const _CAMPOS_CAMBIO = [
+  ["codigo", "Código"], ["nombre", "Nombre"], ["marca", "Marca"], ["tipo_pintura", "Línea"],
+  ["base_color", "Base"], ["tamano", "Tamaño"], ["producto", "Producto"], ["maquina", "Máquina"],
+  ["cliente", "Cliente"], ["notas", "Notas"], ["formula", "Fórmula"], ["rgb", "RGB"], ["pagina", "Página"]
+];
+
+function _textoCampoCambio(v) {
+  return String(v == null ? "" : v).split("\n").map(x => x.trim()).filter(Boolean).join(" · ");
+}
+
+/** Lista de lo que cambió entre dos versiones de una fórmula */
+function _diffFormula(antes, despues) {
+  const det = [];
+  _CAMPOS_CAMBIO.forEach(([k, etiqueta]) => {
+    const a = _textoCampoCambio(antes[k]);
+    const d = _textoCampoCambio(despues[k]);
+    if (despues[k] === undefined && k !== "cliente" && k !== "notas") return;
+    if (a !== d) det.push({ c: etiqueta, a, d });
+  });
+  return det;
+}
+
+function _quienCambia() {
+  if (typeof _nombreAdmin === "function" && _nombreAdmin()) return _nombreAdmin();
+  return localStorage.getItem("fc_operador_actual") || "";
+}
+
+function _nuevaEntradaCambio(motivo, det) {
+  return { fecha: new Date().toISOString(), por: _quienCambia(), motivo: motivo, det: det };
+}
+
+function esAdminParaFabrica() {
+  return typeof esAdminActual === "function" && esAdminActual();
+}
+
+function verCambiosFormula(i) {
+  const f = (window.DATABASE_SW || [])[i];
+  if (!f) return;
+  let m = document.getElementById("modalCambiosFormula");
+  if (!m) {
+    m = document.createElement("div");
+    m.id = "modalCambiosFormula";
+    m.className = "modal-editor";
+    document.body.appendChild(m);
+  }
+  const cambios = (f.cambios || []).slice().reverse();
+  const items = cambios.length ? cambios.map(c => {
+    const fecha = new Date(c.fecha);
+    const fTxt = isNaN(fecha.getTime()) ? "" : fecha.toLocaleDateString("es-MX") + " " + fecha.toLocaleTimeString("es-MX", { hour: "2-digit", minute: "2-digit" });
+    const det = (c.det || []).map(d => `<li><b>${safe(d.c)}:</b> <span style="color:#f87171; text-decoration:line-through;">${safe(d.a || "(vacío)")}</span> → <span style="color:#4ade80;">${safe(d.d || "(vacío)")}</span></li>`).join("");
+    return `<div style="border:1px solid var(--borde); border-radius:8px; padding:10px; margin-bottom:10px;">
+      <div style="font-size:0.8rem; color:var(--txt-suave);">📅 ${safe(fTxt)} · 👤 ${safe(c.por || "—")}</div>
+      <div style="margin:4px 0;"><b>Motivo:</b> ${safe(c.motivo || "—")}</div>
+      ${det ? `<ul style="margin:4px 0 0 18px; padding:0; font-size:0.85rem;">${det}</ul>` : ""}
+    </div>`;
+  }).join("") : '<p class="small-note">Esta fórmula no se ha modificado.</p>';
+  m.innerHTML = `<div class="modal-editor-card" style="max-width:640px;">
+    <h3>🕘 Cambios de ${safe(f.codigo)} — ${safe(f.nombre)}</h3>
+    <div style="max-height:60vh; overflow-y:auto;">${items}</div>
+    <div class="modal-editor-actions"><button class="btn" onclick="document.getElementById('modalCambiosFormula').classList.remove('visible')">Cerrar</button></div>
+  </div>`;
+  m.classList.add("visible");
+}
+
+/** Llena la ventana de captura con los datos de una fórmula (para editarla o usarla como base) */
+function _llenarModalPropia(f, modo) {
+  abrirNuevaFormulaPropia("");
+  const set = (id, v) => { const el = document.getElementById(id); if (el) el.value = v; };
+  set("fpCodigo", modo === "base" ? "" : (f.codigo || ""));
+  set("fpNombre", f.nombre || "");
+  set("fpMarca", f.marca || "SHERWIN WILLIAMS");
+  set("fpLinea", f.tipo_pintura || f.linea || "BASE AGUA");
+  set("fpBase", f.base_color || f.base || "EXTRA WHITE");
+  set("fpMaquina", String(Number(f.maquina) === 32 ? 32 : 64));
+  set("fpCliente", modo === "base" ? "" : (f.cliente || ""));
+  set("fpProducto", f.producto && f.producto !== "PINTURA PREPARADA" ? f.producto : (f.producto || ""));
+  set("fpNotas", f.notas || "");
+  set("fpRGB", String(f.rgb || "").replace("#", ""));
+
+  // Tamaño
+  let tamBase = 4;
+  const selTam = document.getElementById("fpTamano");
+  const tamTxt = String(f.tamano || f.capacidad_madre || "").toUpperCase();
+  if (!f.esPropia || !tamTxt || /GAL[OÓ]N/.test(tamTxt)) { tamBase = 4; set("fpTamano", "4"); }
+  else if (tamTxt === "1 LT") { tamBase = 1; set("fpTamano", "1"); }
+  else if (/CUBETA/.test(tamTxt)) { tamBase = 19; set("fpTamano", "19"); }
+  else {
+    set("fpTamano", "__CUSTOM__");
+    set("fpTamanoCustom", tamTxt);
+    const cu = document.getElementById("fpTamanoCustom");
+    if (cu) cu.style.display = "block";
+    const mt = tamTxt.match(/(\d+(?:\.\d+)?)/);
+    tamBase = mt ? (parseFloat(mt[1]) || 4) : 4;
+  }
+  if (selTam && !selTam.value) selTam.value = "4";
+
+  // Tintas
+  const cont = document.getElementById("fpTintesList");
+  if (cont) cont.innerHTML = "";
+  let lineas = [];
+  if (f.esPropia && f.formula) {
+    lineas = String(f.formula).split("\n").map(l => l.trim()).filter(Boolean).map(l => {
+      const sep = l.includes("=") ? "=" : ":";
+      const partes = l.split(sep);
+      return [partes[0].trim(), partes.slice(1).join(sep).trim()];
+    });
+  } else {
+    const maq = Number(f.maquina) || 64;
+    lineas = (f.colorantes || []).map(c => {
+      let ozGalon = Number(c.oz_galon) || 0;
+      if (!ozGalon && Number(c.oz_litro) > 0) ozGalon = Number(c.oz_litro) * 4;
+      else if (!ozGalon && Number(c.oz_cubeta) > 0) ozGalon = Number(c.oz_cubeta) / 5;
+      const cantTxt = typeof formatearOZConMaquina === "function" ? formatearOZConMaquina(ozGalon * 128, maq, false) : ozGalon.toFixed(4) + " OZ";
+      return [c.tinta || "", cantTxt];
+    });
+  }
+  if (!lineas.length) agregarFilaTintePropia();
+  lineas.forEach(([t, c]) => agregarFilaTintePropia(t, c));
+}
+
+function _prepararModoModalPropia(modo, f) {
+  window._fpEdit = modo === "editar" ? { id: f.id, modo: "editar" } : (modo === "base" ? { modo: "base", desde: `${f.codigo} — ${f.nombre}` } : null);
+  const tit = document.getElementById("fpTitulo");
+  const sub = document.getElementById("fpSubtitulo");
+  const wrap = document.getElementById("fpMotivoWrap");
+  const btn = document.getElementById("fpBtnGuardar");
+  if (tit) tit.textContent = modo === "editar" ? "✏️ Editar Fórmula Propia" : (modo === "base" ? "🧬 Nueva fórmula a partir de otra" : "➕ Agregar Fórmula Propia");
+  if (sub) sub.textContent = modo === "editar"
+    ? "Cambia lo que necesites. Al guardar se anota quién, cuándo y por qué se cambió."
+    : (modo === "base" ? `Copia de ${f.codigo} — ${f.nombre}. La original no se modifica: cambia el nombre/código y las tintas que necesites.`
+      : "Escribe los datos básicos y luego agrega las tintas una por una.");
+  if (wrap) wrap.style.display = modo === "editar" ? "block" : "none";
+  const mot = document.getElementById("fpMotivo");
+  if (mot) mot.value = "";
+  if (btn) btn.textContent = modo === "editar" ? "💾 Guardar Cambios" : "💾 Guardar Fórmula";
+}
+
+function abrirEditarFormulaPropia(f) {
+  _llenarModalPropia(f, "editar");
+  _prepararModoModalPropia("editar", f);
+}
+
+/** Hace una copia de cualquier fórmula (también las de fábrica) para modificarla sin tocar la original */
+function usarFormulaComoBase(i, clienteId) {
+  const f = (window.DATABASE_SW || [])[i];
+  if (!f) return;
+  _llenarModalPropia(f, "base");
+  _prepararModoModalPropia("base", f);
+  if (clienteId && typeof obtenerClientePorId === "function") {
+    const c = obtenerClientePorId(clienteId);
+    const el = document.getElementById("fpCliente");
+    if (c && el) el.value = c.nombre;
+  }
+  if (typeof cerrarModalFormulasCliente === "function") cerrarModalFormulasCliente();
 }
 
 function guardarFormulaPropia() {
@@ -507,6 +695,15 @@ function guardarFormulaPropia() {
     producto = prompt("Escribe el nombre del producto:", "PINTURA ESPECIAL")?.trim().toUpperCase() || "";
   }
   const notas = document.getElementById("fpNotas")?.value.trim() || "";
+
+  const modoEditar = !!(window._fpEdit && window._fpEdit.modo === "editar");
+  const motivoCambio = (document.getElementById("fpMotivo")?.value || "").trim();
+  const original = modoEditar ? (window.FORMULAS_PROPIAS || []).find(x => x && String(x.id) === String(window._fpEdit.id)) : null;
+  if (modoEditar && !original) return alert("No se encontró la fórmula que estás editando. Cierra la ventana e inténtalo de nuevo.");
+  if (modoEditar && motivoCambio.length < 3) {
+    document.getElementById("fpMotivo")?.focus();
+    return alert("Escribe el motivo del cambio (obligatorio). Ej.: \"Cliente pidió más oscuro\".");
+  }
 
   if (!nombre) return alert("El nombre del color es obligatorio.");
   if (!codigo) codigo = `FP-${Date.now().toString().slice(-4)}`;
@@ -577,7 +774,8 @@ function guardarFormulaPropia() {
   const rgbFinal = rgbManual || calcularRGBDesdeTintas(colorantes, base);
 
   // Auto-registrar cliente si es nuevo
-  registrarClienteSiNuevo(cliente, "Registrado al guardar fórmula propia");
+  const cliObj = registrarClienteSiNuevo(cliente, "Registrado al guardar fórmula propia");
+  const clienteFinal = cliObj ? cliObj.nombre : cliente;
 
   const nuevaFormula = {
     codigo: codigo,
@@ -590,7 +788,8 @@ function guardarFormulaPropia() {
     tamano: tamanoEtiqueta,
     capacidad_madre: tamanoEtiqueta,
     maquina: maquinaFinal,
-    cliente: cliente,
+    cliente: clienteFinal,
+    clienteId: cliObj ? cliObj.id : "",
     notas: notas,
     formula: lineasFormula.join("\n"),
     rgb: rgbFinal,
@@ -600,14 +799,33 @@ function guardarFormulaPropia() {
     fechaCreacion: new Date().toISOString()
   };
 
-  window.FORMULAS_PROPIAS.unshift(nuevaFormula);
-  guardarEnStorage("fc_formulas_propias", window.FORMULAS_PROPIAS);
+  if (original) {
+    const det = _diffFormula(original, nuevaFormula);
+    if (!det.length) {
+      cerrarModalPropia();
+      if (typeof mostrarToast === 'function') mostrarToast("No cambiaste nada, no se guardó");
+      return;
+    }
+    const cambios = (original.cambios || []).concat([_nuevaEntradaCambio(motivoCambio, det)]).slice(-30);
+    delete nuevaFormula.fechaCreacion;
+    Object.assign(original, nuevaFormula, { cambios: cambios, fechaModificacion: new Date().toISOString() });
+    const enDB = (window.DATABASE_SW || []).find(x => x && x.id && String(x.id) === String(original.id));
+    if (enDB && enDB !== original) Object.assign(enDB, original);
+    guardarEnStorage("fc_formulas_propias", window.FORMULAS_PROPIAS);
+    guardarEnStorage("fc_conv_db", window.DATABASE_SW);
+  } else {
+    nuevaFormula.id = "fp_" + Date.now().toString(36) + Math.random().toString(36).slice(2, 6);
+    if (window._fpEdit && window._fpEdit.modo === "base") nuevaFormula.creadaDesde = window._fpEdit.desde;
+    window.FORMULAS_PROPIAS.unshift(nuevaFormula);
+    guardarEnStorage("fc_formulas_propias", window.FORMULAS_PROPIAS);
 
-  window.DATABASE_SW.unshift(nuevaFormula);
-  guardarEnStorage("fc_conv_db", window.DATABASE_SW);
+    window.DATABASE_SW.unshift(nuevaFormula);
+    guardarEnStorage("fc_conv_db", window.DATABASE_SW);
+  }
 
+  window._fpEdit = null;
   cerrarModalPropia();
-  if (typeof mostrarToast === 'function') mostrarToast("✅ Fórmula propia guardada con éxito");
+  if (typeof mostrarToast === 'function') mostrarToast(original ? "✅ Cambios guardados" : "✅ Fórmula propia guardada con éxito");
   if (typeof renderGestorCatalogo === 'function') renderGestorCatalogo();
   if (typeof actualizarResumenDB === 'function') actualizarResumenDB();
   if (typeof llenarDatalistComparar === 'function') llenarDatalistComparar();

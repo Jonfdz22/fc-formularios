@@ -400,9 +400,9 @@ function verFormulaPreparar(index, unidad, cap, prefix = "") {
       const tStyle = obtenerEstiloTinta(c.tinta);
 
       htmlTexto += `
-        <div class="formula-item" style="background: ${tStyle.bg}; color: ${tStyle.text}; border: 1px solid ${tStyle.border}; border-left: 6px solid ${tStyle.dot};">
+        <div class="formula-item" style="background: ${tStyle.bg}; color: ${tStyle.text}; border: 1px solid ${tStyle.border}; border-left: 6px solid ${tStyle.barra || tStyle.dot};">
           <div class="formula-tinta-wrap">
-            <span class="tint-color-dot" style="background: ${tStyle.dot};"></span>
+            <span class="tint-color-dot" style="background: ${tStyle.dot};${tStyle.aro ? ' border-color: ' + tStyle.aro + ';' : ''}"></span>
             <span class="formula-tinta" style="color: ${tStyle.text};">${safe(c.tinta)}</span>
           </div>
           <span class="formula-cantidad" style="color: ${tStyle.text};">${safe(cantidadFormateada)}</span>
@@ -440,28 +440,15 @@ async function prepararEImprimir(index, prefix = "") {
   if (!operador) return;
 
   const comentarios = document.getElementById(`com-${prefix}${index}`)?.value.trim() || "";
-  const cliente = document.getElementById(`cliente-${prefix}${index}`)?.value.trim() || "";
+  let cliente = document.getElementById(`cliente-${prefix}${index}`)?.value.trim() || "";
   const incluirFormula = document.getElementById(`chk-formula-${prefix}${index}`)?.checked ?? true;
   const imprimirCliente = document.getElementById(`chk-cliente-${prefix}${index}`)?.checked ?? true;
   const exacto = document.getElementById(`chk-exacto-${prefix}${index}`)?.checked || false;
   const maquina = parseInt(document.getElementById(`sel-maquina-${prefix}${index}`)?.value || f.maquina || '64', 10);
 
-  // Si el cliente no existe en el directorio, registrarlo automáticamente
-  if (cliente && Array.isArray(window.CLIENTES)) {
-    const existe = window.CLIENTES.some(c => c.nombre.toLowerCase() === cliente.toLowerCase());
-    if (!existe) {
-      window.CLIENTES.push({
-        id: "cli_" + Date.now(),
-        nombre: cliente,
-        telefono: "",
-        contacto: "",
-        notas: "Registrado al preparar fórmula",
-        activo: true,
-        fechaCreacion: new Date().toISOString()
-      });
-      if (typeof persistirClientes === "function") persistirClientes();
-    }
-  }
+  // Si el cliente no existe en el directorio, registrarlo automáticamente (y ligarlo por número único)
+  const cliObj = registrarClienteSiNuevo(cliente, "Registrado al preparar fórmula");
+  if (cliObj) cliente = cliObj.nombre;
 
   let textoFormula = "";
   (f.colorantes || []).forEach(c => {
@@ -492,6 +479,7 @@ async function prepararEImprimir(index, prefix = "") {
     base: f.base_color,
     tamano: window.prepTemporal.cap + " LT",
     cliente: cliente,
+    clienteId: cliObj ? cliObj.id : "",
     imprimirCliente: imprimirCliente,
     comentarios: comentarios,
     formula: textoFormula,

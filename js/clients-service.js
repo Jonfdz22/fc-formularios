@@ -50,6 +50,81 @@ function obtenerClientePorId(id) {
   return (window.CLIENTES || []).find(c => String(c.id) === String(id)) || null;
 }
 
+/* ---------- Identificación de clientes (número único + nombre) ---------- */
+
+function _normCli(s) {
+  const t = String(s || "").trim().replace(/\s+/g, " ");
+  return typeof normalizar === "function" ? normalizar(t) : t.toLowerCase();
+}
+
+function nuevoIdCliente() {
+  return "cli_" + Date.now().toString(36) + Math.random().toString(36).slice(2, 6);
+}
+
+/** Devuelve el id del cliente que se llama así (o "" si no existe) */
+function clienteIdPorNombre(nombre) {
+  const n = _normCli(nombre);
+  if (!n) return "";
+  const c = (window.CLIENTES || []).find(x => _normCli(x.nombre) === n);
+  return c ? c.id : "";
+}
+
+/** ¿Este registro (fórmula, historial…) es de este cliente? Primero por número único, si no tiene, por nombre */
+function registroEsDeCliente(r, c) {
+  if (!r || !c) return false;
+  if (r.clienteId) return String(r.clienteId) === String(c.id);
+  return !!r.cliente && _normCli(r.cliente) === _normCli(c.nombre);
+}
+
+function _distanciaTexto(a, b) {
+  if (a === b) return 0;
+  if (!a.length) return b.length;
+  if (!b.length) return a.length;
+  let prev = Array.from({ length: b.length + 1 }, (_, i) => i);
+  for (let i = 1; i <= a.length; i++) {
+    const cur = [i];
+    for (let j = 1; j <= b.length; j++) {
+      cur[j] = Math.min(prev[j] + 1, cur[j - 1] + 1, prev[j - 1] + (a[i - 1] === b[j - 1] ? 0 : 1));
+    }
+    prev = cur;
+  }
+  return prev[b.length];
+}
+
+/** Clientes que se parecen a este nombre/teléfono (para no duplicar) */
+function buscarClientesParecidos(nombre, telefono, excluirId) {
+  const n = _normCli(nombre);
+  const tel = String(telefono || "").replace(/\D/g, "").slice(-10);
+  const res = [];
+  (window.CLIENTES || []).forEach(c => {
+    if (excluirId && String(c.id) === String(excluirId)) return;
+    const cn = _normCli(c.nombre);
+    let motivo = "";
+    if (n && cn === n) motivo = "mismo nombre";
+    else if (tel.length >= 7 && String(c.telefono || "").replace(/\D/g, "").slice(-10) === tel) motivo = "mismo teléfono";
+    else if (n.length >= 4 && cn.length >= 4 && (cn.includes(n) || n.includes(cn))) motivo = "nombre parecido";
+    else if (n.length >= 5 && _distanciaTexto(n, cn) <= (n.length >= 9 ? 2 : 1)) motivo = "nombre muy parecido";
+    if (motivo) res.push({ c, motivo });
+  });
+  return res;
+}
+
+/** Cuando se cambia el nombre de un cliente, actualiza todas sus fórmulas e historial */
+function propagarNombreCliente(c, nombreAnterior) {
+  const viejo = _normCli(nombreAnterior);
+  const toca = r => r && r.cliente && (r.clienteId ? String(r.clienteId) === String(c.id) : _normCli(r.cliente) === viejo);
+  let nFormulas = 0, nHist = 0;
+  const aplicar = r => { r.cliente = c.nombre; r.clienteId = c.id; };
+  (window.FORMULAS_PROPIAS || []).forEach(r => { if (toca(r)) { aplicar(r); nFormulas++; } });
+  let cambioDB = false;
+  (window.DATABASE_SW || []).forEach(r => { if (toca(r)) { aplicar(r); cambioDB = true; } });
+  (window.HISTORIAL_PREP || []).forEach(r => { if (toca(r)) { aplicar(r); nHist++; } });
+  if (nFormulas) guardarEnStorage("fc_formulas_propias", window.FORMULAS_PROPIAS);
+  if (cambioDB) guardarEnStorage("fc_conv_db", window.DATABASE_SW);
+  if (nHist) guardarEnStorage("fc_hist_prep", window.HISTORIAL_PREP);
+  return { nFormulas, nHist };
+}
+
 /**
  * Busca clientes por nombre, teléfono, notas o fórmulas asociadas
  */
@@ -68,8 +143,8 @@ function buscarClientes(termino, soloActivos = true) {
         const nomNorm = typeof normalizar === "function" ? normalizar(f.nombre) : nom;
         const codNorm = typeof normalizar === "function" ? normalizar(f.codigo) : cod;
         if (nom.includes(q) || cod.includes(q) || (qNorm && (nomNorm.includes(qNorm) || codNorm.includes(qNorm)))) {
-          const cliKey = typeof normalizar === "function" ? normalizar(f.cliente) : String(f.cliente).trim().toLowerCase();
-          if (cliKey) clientesConFormula.add(cliKey);
+          if (f.clienteId) clientesConFormula.add("id:" + f.clienteId);
+          else { const cliKey = _normCli(f.cliente); if (cliKey) clientesConFormula.add("n:" + cliKey); }
         }
       });
     };
@@ -83,8 +158,9 @@ function buscarClientes(termino, soloActivos = true) {
     const matchNom = String(c.nombre || "").toLowerCase().includes(q);
     const matchTel = String(c.telefono || "").replace(/\D/g, "").includes(q);
     const matchNotas = String(c.notas || "").toLowerCase().includes(q);
-    const cliKey = typeof normalizar === "function" ? normalizar(c.nombre) : String(c.nombre || "").trim().toLowerCase();
-    const matchFormula = clientesConFormula ? clientesConFormula.has(cliKey) : false;
+    const matchFormula = clientesConFormula
+      ? (clientesConFormula.has("id:" + c.id) || clientesConFormula.has("n:" + _normCli(c.nombre)))
+      : false;
     return matchNom || matchTel || matchNotas || matchFormula;
   });
 }
@@ -162,19 +238,16 @@ function renderizarListaClientes() {
 
   // Contabilizar fórmulas por cliente
   const formulasPorCliente = {};
-  (window.HISTORIAL_PREP || []).forEach(h => {
-    if (h.cliente) {
-      formulasPorCliente[h.cliente] = (formulasPorCliente[h.cliente] || 0) + 1;
-    }
-  });
-  (window.FORMULAS_PROPIAS || []).forEach(fp => {
-    if (fp.cliente) {
-      formulasPorCliente[fp.cliente] = (formulasPorCliente[fp.cliente] || 0) + 1;
-    }
-  });
+  const contar = r => {
+    if (!r || !r.cliente) return;
+    const k = r.clienteId ? "id:" + r.clienteId : "n:" + _normCli(r.cliente);
+    formulasPorCliente[k] = (formulasPorCliente[k] || 0) + 1;
+  };
+  (window.HISTORIAL_PREP || []).forEach(contar);
+  (window.FORMULAS_PROPIAS || []).forEach(contar);
 
   contenedor.innerHTML = lista.map(c => {
-    const cantFormulas = formulasPorCliente[c.nombre] || 0;
+    const cantFormulas = (formulasPorCliente["id:" + c.id] || 0) + (formulasPorCliente["n:" + _normCli(c.nombre)] || 0);
     const telLimpio = String(c.telefono || "").replace(/\D/g, "");
     const waLink = telLimpio ? `https://wa.me/52${telLimpio}` : null;
 
@@ -203,11 +276,11 @@ function renderizarListaClientes() {
         </div>
 
         <div class="cliente-footer">
-          <div class="cliente-stats" onclick="verFormulasCliente('${safe(c.nombre)}')" style="cursor: pointer;" title="Ver fórmulas del cliente">
+          <div class="cliente-stats" onclick="verFormulasCliente('${safe(c.id)}')" style="cursor: pointer;" title="Ver fórmulas del cliente">
             <b>${cantFormulas}</b> ${cantFormulas === 1 ? 'fórmula / preparación' : 'fórmulas / preparaciones'}
           </div>
           <div class="cliente-acciones">
-            <button class="btn-sm secundario" onclick="verFormulasCliente('${safe(c.nombre)}')" title="Ver fórmulas de este cliente">
+            <button class="btn-sm secundario" onclick="verFormulasCliente('${safe(c.id)}')" title="Ver fórmulas de este cliente">
               🎨 Fórmulas (${cantFormulas})
             </button>
             <button class="btn-sm" onclick="editarCliente('${safe(c.id)}')" title="Editar cliente">
@@ -288,30 +361,39 @@ function guardarModalCliente() {
     return;
   }
 
-  // Validar nombre duplicado (salvo que sea el mismo ID)
-  const existe = (window.CLIENTES || []).find(c => 
-    c.nombre.toLowerCase() === nombre.toLowerCase() && String(c.id) !== String(id)
-  );
-  if (existe) {
-    alert("Ya existe un cliente con este nombre. Utiliza un nombre distinto o añade un distintivo.");
+  // Evitar clientes repetidos (mismo nombre, mismo teléfono o muy parecidos)
+  const parecidos = buscarClientesParecidos(nombre, telefono, id);
+  const identico = parecidos.find(x => x.motivo === "mismo nombre");
+  if (identico) {
+    alert(`Ya existe un cliente con ese nombre: "${identico.c.nombre}"${identico.c.telefono ? " (" + identico.c.telefono + ")" : ""}.\n\nBúscalo en la lista o añade un distintivo al nombre (ej. "Juan Pérez - Taller Norte").`);
     return;
+  }
+  if (parecidos.length) {
+    const lista = parecidos.slice(0, 4).map(x => `• ${x.c.nombre}${x.c.telefono ? " (" + x.c.telefono + ")" : ""} — ${x.motivo}`).join("\n");
+    if (!confirm(`Se parece a un cliente que ya tienes:\n\n${lista}\n\n¿Es otra persona distinta y quieres guardarlo de todos modos?\n\nAceptar = guardar\nCancelar = regresar y revisar`)) return;
   }
 
   if (id) {
     // Editar
     const idx = window.CLIENTES.findIndex(c => String(c.id) === String(id));
     if (idx !== -1) {
+      const nombreAnterior = window.CLIENTES[idx].nombre;
       window.CLIENTES[idx] = {
         ...window.CLIENTES[idx],
         nombre, telefono, contacto, email, direccion, notas, activo,
         fechaActualizacion: new Date().toISOString()
       };
-      mostrarToast("✅ Cliente actualizado");
+      let extra = "";
+      if (_normCli(nombreAnterior) !== _normCli(nombre) || nombreAnterior !== nombre) {
+        const r = propagarNombreCliente(window.CLIENTES[idx], nombreAnterior);
+        if (r.nFormulas || r.nHist) extra = ` (nombre actualizado en ${r.nFormulas} fórmula(s) y ${r.nHist} registro(s) del historial)`;
+      }
+      mostrarToast("✅ Cliente actualizado" + extra);
     }
   } else {
     // Nuevo
     const nuevo = {
-      id: "cli_" + Date.now(),
+      id: nuevoIdCliente(),
       nombre, telefono, contacto, email, direccion, notas, activo,
       fechaCreacion: new Date().toISOString()
     };
@@ -330,7 +412,12 @@ function guardarModalCliente() {
 function eliminarCliente(id) {
   const c = obtenerClientePorId(id);
   if (!c) return;
-  if (!confirm(`¿Estás seguro de eliminar al cliente "${c.nombre}"?`)) return;
+  const nUsos = (window.FORMULAS_PROPIAS || []).filter(r => registroEsDeCliente(r, c)).length
+    + (window.HISTORIAL_PREP || []).filter(r => registroEsDeCliente(r, c)).length;
+  const aviso = nUsos
+    ? `\n\nOJO: tiene ${nUsos} fórmula(s)/preparación(es). Se quedarán guardadas con su nombre, pero ya no tendrán ficha de cliente.\nSi solo ya no compra, mejor márcalo como "Inactivo" (✏️ Editar).`
+    : "";
+  if (!confirm(`¿Estás seguro de eliminar al cliente "${c.nombre}"?${aviso}`)) return;
 
   window.CLIENTES = window.CLIENTES.filter(cli => String(cli.id) !== String(id));
   persistirClientes();
@@ -355,7 +442,10 @@ function verHistorialCliente(nombreCliente) {
 /**
  * Abre el modal con las fórmulas exclusivas de un cliente
  */
-function verFormulasCliente(nombreCliente) {
+function verFormulasCliente(ref) {
+  const cliObj = obtenerClientePorId(ref) || (window.CLIENTES || []).find(x => _normCli(x.nombre) === _normCli(ref)) || null;
+  const nombreCliente = cliObj ? cliObj.nombre : String(ref || "");
+  const esDeCli = r => !!r && !!r.cliente && (cliObj ? registroEsDeCliente(r, cliObj) : normalizar(r.cliente) === normalizar(nombreCliente));
   const modal = document.getElementById("modalFormulasCliente");
   const titulo = document.getElementById("modalFormulasClienteTitulo");
   const listaEl = document.getElementById("modalFormulasClienteLista");
@@ -407,7 +497,7 @@ function verFormulasCliente(nombreCliente) {
   const db = window.DATABASE_SW || [];
 
   (window.FORMULAS_PROPIAS || []).forEach(f => {
-    if (f.cliente && normalizar(f.cliente) === nCli) {
+    if (esDeCli(f)) {
       const dbIndex = db.findIndex(item => item === f || (item.codigo === f.codigo && normalizar(item.nombre) === normalizar(f.nombre)));
       formulasCliente.push({ ...f, origen: 'Fórmula Propia', _dbIndex: dbIndex });
       codigosVistos.add(f.codigo);
@@ -415,7 +505,7 @@ function verFormulasCliente(nombreCliente) {
   });
 
   db.forEach((f, idx) => {
-    if (f.cliente && normalizar(f.cliente) === nCli && !codigosVistos.has(f.codigo)) {
+    if (esDeCli(f) && !codigosVistos.has(f.codigo)) {
       formulasCliente.push({ ...f, origen: 'Fórmula Registrada', _dbIndex: idx });
       codigosVistos.add(f.codigo);
     }
@@ -423,7 +513,7 @@ function verFormulasCliente(nombreCliente) {
 
   // También buscar preparaciones del historial para rescatar colores que no estén en propias
   (window.HISTORIAL_PREP || []).forEach(h => {
-    if (h.cliente && normalizar(h.cliente) === nCli) {
+    if (esDeCli(h)) {
       const key = `${h.codigo}-${h.nombre}`;
       if (!codigosVistos.has(key) && !codigosVistos.has(h.codigo)) {
         codigosVistos.add(key);
@@ -460,7 +550,7 @@ function verFormulasCliente(nombreCliente) {
   if (inputBuscar) inputBuscar.value = "";
 
   // Última igualación/preparación registrada en HISTORIAL_PREP para este cliente
-  const regsClienteHist = (window.HISTORIAL_PREP || []).filter(h => h && h.cliente && normalizar(h.cliente) === nCli && h.fecha);
+  const regsClienteHist = (window.HISTORIAL_PREP || []).filter(h => esDeCli(h) && h.fecha);
   let fechaUltimaIgualacion = "Sin igualaciones";
   if (regsClienteHist.length > 0) {
     const ordenada = [...regsClienteHist].sort((a, b) => new Date(b.fecha) - new Date(a.fecha));
@@ -534,10 +624,14 @@ function verFormulasCliente(nombreCliente) {
             <button class="btn secundario btn-sm" onclick="copiarFormulaParaMezclador(${f._dbIndex}, ${idxModal})" style="padding: 7px 12px;">
               📋 Copiar
             </button>
-            ${f._dbIndex !== -1 ? `<button class="btn secundario btn-sm" onclick="editarFormulaCatalogo(${f._dbIndex})" style="padding: 7px 12px;">
+            ${f._dbIndex !== -1 ? `<button class="btn secundario btn-sm" onclick="usarFormulaComoBase(${f._dbIndex}, ${cliObj ? "'" + safe(cliObj.id) + "'" : "''"})" style="padding: 7px 12px;" title="Hace una copia nueva para modificarla sin tocar la original">
+              🧬 Usar como base
+            </button>
+            <button class="btn secundario btn-sm" onclick="editarFormulaCatalogo(${f._dbIndex})" style="padding: 7px 12px;">
               ✏️ Editar
             </button>` : ''}
-            <button class="btn exito btn-sm" onclick="prepararFormulaDirecta('${safe(f.codigo)}', '${safe(nombreCliente)}', '${safe(f.producto || '')}', '${safe(f.base_color || f.base || 'EXTRA WHITE')}')" style="padding: 7px 14px; font-weight: bold;">
+            ${(f.cambios && f.cambios.length) && f._dbIndex !== -1 ? `<button class="btn secundario btn-sm" onclick="verCambiosFormula(${f._dbIndex})" style="padding: 7px 12px;">🕘 Cambios (${f.cambios.length})</button>` : ''}
+            <button class="btn exito btn-sm" onclick="prepararFormulaDirecta(${idxModal})" style="padding: 7px 14px; font-weight: bold;">
               🧪 Preparar esta Fórmula
             </button>
           </div>
@@ -571,7 +665,11 @@ function cerrarModalFormulasCliente() {
   if (modal) modal.style.display = "none";
 }
 
-function prepararFormulaDirecta(codigo, clienteNombre, producto, base) {
+function prepararFormulaDirecta(idxModal) {
+  const fSel = (window._formulasClienteActuales || [])[idxModal] || {};
+  const codigo = fSel.codigo || "";
+  const clienteNombre = fSel.cliente || "";
+  const producto = fSel.producto || "";
   cerrarModalFormulasCliente();
   irATab("tab-prep");
   const inBuscar = document.getElementById("prepBuscar");

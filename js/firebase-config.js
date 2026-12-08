@@ -1,4 +1,4 @@
-const FC_BUILD = "v12 · 8-dic-2026 · DYMO 3 formas";
+const FC_BUILD = "v14 · 8-dic-2026 · Clientes, fórmulas y Negro";
 /* ==========================================================================
    FC FORMULARIOS V4 — CONEXIÓN A FIREBASE
    Proyecto: fc-formularios-relma (cuenta de Google de la tienda)

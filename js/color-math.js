@@ -319,7 +319,7 @@ function obtenerEstiloTinta(nombreTinta) {
     return { bg: '#ffffff', text: '#0f172a', border: '#cbd5e1', dot: '#94a3b8' };
   }
   if (t.includes('negro')) {
-    return { bg: '#0f172a', text: '#ffffff', border: '#334155', dot: '#000000' };
+    return { bg: '#000000', text: '#ffffff', border: '#cbd5e1', dot: '#000000', barra: '#f1f5f9', aro: '#f1f5f9' };
   }
   if (t.includes('magenta')) {
     return { bg: '#701a75', text: '#ffffff', border: '#86198f', dot: '#d946ef' };
