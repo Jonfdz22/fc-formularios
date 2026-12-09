@@ -1,4 +1,4 @@
-const FC_BUILD = "v19 · 9-dic-2026 · Color RGB calibrado + sugerencias Preparar";
+const FC_BUILD = "v20 · 9-dic-2026 · PIN sin aviso de guardar contraseña";
 /* ==========================================================================
    FC FORMULARIOS V4 — CONEXIÓN A FIREBASE
    Proyecto: fc-formularios-relma (cuenta de Google de la tienda)

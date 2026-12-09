@@ -197,10 +197,10 @@ function vistaRegistro() {
       </div>
       <div class="acceso-fila">
         <label>PIN: tu inicial + 4 números
-          <div class="pin-prefijo"><span id="regInicial">${_inicialVisible()}</span><input type="password" id="regPin" inputmode="numeric" maxlength="4" pattern="[0-9]{4}" required></div>
+          <div class="pin-prefijo"><span id="regInicial">${_inicialVisible()}</span><input type="text" id="regPin" name="pin-no-guardar-1" class="pin-oculto" autocomplete="off" spellcheck="false" data-lpignore="true" data-1p-ignore inputmode="numeric" maxlength="4" pattern="[0-9]{4}" required></div>
         </label>
         <label>Repite PIN
-          <input type="password" id="regPin2" inputmode="numeric" maxlength="4" pattern="[0-9]{4}" required>
+          <input type="text" id="regPin2" name="pin-no-guardar-2" class="pin-oculto" autocomplete="off" spellcheck="false" data-lpignore="true" data-1p-ignore inputmode="numeric" maxlength="4" pattern="[0-9]{4}" required>
         </label>
       </div>
       <p class="acceso-nota">En la PC de la tienda escribirás tu PIN completo (ej. <b>D1234</b>) para registrar quién hizo cada operación. No lo compartas.</p>
@@ -268,10 +268,10 @@ function vistaCompletarPerfil(mensaje = "") {
       </label>
       <div class="acceso-fila">
         <label>PIN: tu inicial + 4 números
-          <div class="pin-prefijo"><span id="regInicial">${_inicialVisible()}</span><input type="password" id="regPin" inputmode="numeric" maxlength="4" pattern="[0-9]{4}" required></div>
+          <div class="pin-prefijo"><span id="regInicial">${_inicialVisible()}</span><input type="text" id="regPin" name="pin-no-guardar-1" class="pin-oculto" autocomplete="off" spellcheck="false" data-lpignore="true" data-1p-ignore inputmode="numeric" maxlength="4" pattern="[0-9]{4}" required></div>
         </label>
         <label>Repite PIN
-          <input type="password" id="regPin2" inputmode="numeric" maxlength="4" pattern="[0-9]{4}" required>
+          <input type="text" id="regPin2" name="pin-no-guardar-2" class="pin-oculto" autocomplete="off" spellcheck="false" data-lpignore="true" data-1p-ignore inputmode="numeric" maxlength="4" pattern="[0-9]{4}" required>
         </label>
       </div>
       <div id="accMsg" class="acceso-msg error">${_esc(mensaje)}</div>
@@ -691,7 +691,7 @@ function _pedirQuienEres() {
       <h3>👤 ¿Quién eres?</h3>
       <form onsubmit="event.preventDefault(); confirmarQuienEres();">
         <label>Escribe tu PIN (tu inicial + 4 números)
-          <input type="password" id="qePin" maxlength="5" autocomplete="off" autocapitalize="characters" class="input-pin" placeholder="Ej. D1234">
+          <input type="text" id="qePin" name="pin-no-guardar" maxlength="5" autocomplete="off" autocorrect="off" spellcheck="false" data-lpignore="true" data-1p-ignore autocapitalize="characters" class="input-pin pin-oculto" placeholder="Ej. D1234">
         </label>
         <div id="qeMsg" class="acceso-msg"></div>
         <p class="acceso-nota">La PC te recordará ${FC_AUTH.config.minutosPC} min después de cada operación.</p>
