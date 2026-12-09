@@ -13,7 +13,7 @@
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" type="image/png" sizes="192x192" href="icons/icon-192.png">
 <link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
-<link rel="stylesheet" href="app.css?v=7">
+<link rel="stylesheet" href="app.css?v=8">
 </head>
 <body>
 <!-- PANTALLA DE ENTRADA (usuarios). La controla js/auth-service.js -->
@@ -626,58 +626,17 @@
         </div>
       </details>
 
-      <!-- 4. IMPORTAR, EXPORTAR Y RESPALDOS (solo admin) -->
+      <!-- 4. DATOS: IMPORTAR, EXPORTAR Y RESPALDO (solo admin) -->
       <details class="config-group solo-admin">
-        <summary>📦 Importar, exportar y respaldos</summary>
+        <summary>📦 Datos: importar, exportar y respaldo</summary>
         <div class="config-content">
-
-          <h4 class="config-sub">⬆️ Importar</h4>
-          <p class="small-note" style="margin-top:0;">Carga el catálogo o las equivalencias desde un archivo .json. Después súbelo a la nube desde el bloque "Nube".</p>
-          <div class="fila">
-            <label class="btn file-button">⬆️ Importar fórmulas (JSON)
-              <input type="file" id="inputJSONConfig" accept=".json,application/json" style="display:none;" onchange="importarJSONLocal(event)">
-            </label>
-            <label class="btn secundario file-button">🔄 Importar equivalencias Emerald (JSON)
-              <input type="file" id="inputEquivalenciasConfig" accept=".json,application/json" style="display:none;" onchange="importarEquivalenciasJSON(event)">
-            </label>
+          <p class="small-note" style="margin-top:0;">Elige qué quieres hacer. Al importar, por defecto se <b>agrega lo nuevo sin borrar nada y sin duplicar</b>; también puedes <b>reemplazar todo</b>.</p>
+          <div class="datos-botones">
+            <button class="btn datos-grande" id="datosBtn-importar" onclick="datosAbrir('importar')">⬆️ Importar</button>
+            <button class="btn datos-grande" id="datosBtn-exportar" onclick="datosAbrir('exportar')">⬇️ Exportar</button>
+            <button class="btn datos-grande" id="datosBtn-respaldo" onclick="datosAbrir('respaldo')">🛟 Respaldo</button>
           </div>
-          <div id="resultadoImportacionCatalogo" class="import-result" hidden></div>
-
-          <h4 class="config-sub">⬇️ Exportar fórmulas por marca o línea</h4>
-          <div class="config-marcas">
-            <label style="display:flex; align-items:center; gap:6px; cursor:pointer;"><input type="checkbox" id="dlMarcaPropias" checked> ⭐ Fórmulas Propias</label>
-            <label style="display:flex; align-items:center; gap:6px; cursor:pointer;"><input type="checkbox" id="dlMarcaSW" checked> Sherwin-Williams</label>
-            <label style="display:flex; align-items:center; gap:6px; cursor:pointer;"><input type="checkbox" id="dlMarcaBerel" checked> Berel</label>
-            <label style="display:flex; align-items:center; gap:6px; cursor:pointer;"><input type="checkbox" id="dlMarcaComex" checked> Comex</label>
-            <label style="display:flex; align-items:center; gap:6px; cursor:pointer;"><input type="checkbox" id="dlMarcaOtras" checked> Otras Marcas</label>
-          </div>
-          <div class="fila" style="margin-bottom:12px;">
-            <label style="max-width:260px;">Línea:
-              <select id="dlLineaFiltro">
-                <option value="TODAS">Todas las líneas</option>
-                <option value="BASE AGUA">Base Agua</option>
-                <option value="BASE SOLVENTE">Base Solvente</option>
-              </select>
-            </label>
-          </div>
-          <div class="fila">
-            <button class="btn exito" onclick="exportarDBaExcel(true)">⬇️ Exportar a Excel (.csv)</button>
-            <button class="btn secundario" onclick="descargarDB_JSON(true)">⬇️ Descargar (JSON)</button>
-          </div>
-
-          <h4 class="config-sub">🛟 Respaldos</h4>
-          <p class="small-note" style="margin-top:0;">Vincula una carpeta de la unidad <b>G:</b> (Google Drive) una sola vez y guarda copias de clientes, fórmulas propias e historial en un clic.</p>
-          <div id="infoCarpetaDrive" style="font-size:0.88rem; font-weight:bold; margin-bottom:10px; color:var(--txt);">📁 Sin carpeta de Drive vinculada aún</div>
-          <div class="fila" style="margin-bottom:12px;">
-            <button class="btn" type="button" onclick="seleccionarCarpetaGoogleDrive()">📁 Vincular carpeta en G:</button>
-            <button class="btn exito" type="button" onclick="respaldarEnGoogleDrive()">☁️ Guardar respaldo en Drive ahora</button>
-          </div>
-          <div class="fila">
-            <button class="btn secundario" onclick="descargarRespaldo()">⬇️ Descargar respaldo total (JSON)</button>
-            <label class="btn file-button">⬆️ Restaurar respaldo
-              <input type="file" id="inputRespaldo" accept=".json" style="display:none;" onchange="restaurarRespaldo(event)">
-            </label>
-          </div>
+          <div id="datosArea" class="datos-area"></div>
         </div>
       </details>
 
@@ -944,20 +903,21 @@
   <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore-compat.js"></script>
 
     <!-- Módulos de la Aplicación -->
-  <script src="js/firebase-config.js?v=16"></script>
-  <script src="js/constants.js?v=16"></script>
-  <script src="js/colores-rgb-data.js?v=16"></script>
-  <script src="js/color-math.js?v=16"></script>
-  <script src="js/paginas-sw.js?v=16"></script>
-  <script src="js/storage-service.js?v=16"></script>
-  <script src="js/clients-service.js?v=16"></script>
-  <script src="js/mixer-service.js?v=16"></script>
-  <script src="js/dymo-service.js?v=16"></script>
-  <script src="js/pdf-service.js?v=16"></script>
-  <script src="js/catalog-service.js?v=16"></script>
-  <script src="js/app.js?v=16"></script>
-  <script src="js/auth-service.js?v=16"></script>
-  <script src="js/sync-service.js?v=16"></script>
-  <script src="js/cola-impresion.js?v=16"></script>
+  <script src="js/firebase-config.js?v=17"></script>
+  <script src="js/constants.js?v=17"></script>
+  <script src="js/colores-rgb-data.js?v=17"></script>
+  <script src="js/color-math.js?v=17"></script>
+  <script src="js/paginas-sw.js?v=17"></script>
+  <script src="js/datos-service.js?v=17"></script>
+  <script src="js/storage-service.js?v=17"></script>
+  <script src="js/clients-service.js?v=17"></script>
+  <script src="js/mixer-service.js?v=17"></script>
+  <script src="js/dymo-service.js?v=17"></script>
+  <script src="js/pdf-service.js?v=17"></script>
+  <script src="js/catalog-service.js?v=17"></script>
+  <script src="js/app.js?v=17"></script>
+  <script src="js/auth-service.js?v=17"></script>
+  <script src="js/sync-service.js?v=17"></script>
+  <script src="js/cola-impresion.js?v=17"></script>
 </body>
 </html>

@@ -1910,3 +1910,18 @@ label.btn.file-button { cursor: pointer; display: inline-flex; align-items: cent
   .acceso-caja { padding: 18px 14px; }
   .acceso-sub { margin-bottom: 12px; }
 }
+
+/* ===== Datos: importar / exportar / respaldo ===== */
+.datos-botones { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; margin-bottom: 14px; }
+.datos-grande { padding: 16px 8px; font-size: 1rem; font-weight: 700; justify-content: center; opacity: .75; }
+.datos-grande.activo { opacity: 1; outline: 2px solid var(--primario); }
+.datos-area { margin-top: 4px; }
+.datos-lista { display: grid; gap: 8px; }
+.datos-item { display: flex; align-items: center; gap: 12px; text-align: left; padding: 12px 14px; border-radius: 10px; border: 1px solid var(--borde); background: var(--bg-card, rgba(255,255,255,.04)); color: var(--txt); cursor: pointer; font: inherit; }
+.datos-item:hover { border-color: var(--primario); }
+.datos-item b { display: block; }
+.datos-item small { display: block; color: var(--txt-suave); margin-top: 2px; }
+.datos-icono { font-size: 1.5rem; }
+.datos-modos { display: grid; gap: 8px; margin: 10px 0 14px; }
+.datos-modos label { display: flex; align-items: flex-start; gap: 8px; cursor: pointer; font-size: .9rem; }
+@media (max-width: 520px) { .datos-botones { grid-template-columns: 1fr; } }
