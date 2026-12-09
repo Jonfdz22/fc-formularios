@@ -33,10 +33,65 @@ function toggleCustomMezclador(tipo) {
 }
 
 /**
+ * Lee el tamaño elegido y lo traduce a litros + texto estándar (ej. 1 LT, GALÓN (4 LT), 13.9 LT)
+ */
+function leerTamanoIgualacion() {
+  const t = document.getElementById("mezcladorTamano")?.value || "LITRO";
+  if (t === "1/4 LITRO") return { litros: 0.25, texto: "0.25 LT" };
+  if (t === "LITRO") return { litros: 1, texto: "1 LT" };
+  if (t === "GALON") return { litros: 4, texto: "GALÓN (4 LT)" };
+  if (t === "CUBETA") return { litros: 19, texto: "CUBETA (19 LT)" };
+  const raw = (document.getElementById("mezcladorTamanoCustom")?.value || "").trim().toUpperCase();
+  const m = raw.match(/(\d+(?:[.,]\d+)?)/);
+  const n = m ? parseFloat(m[1].replace(",", ".")) : 0;
+  if (!(n > 0)) return null;
+  return { litros: n, texto: n + " LT" };
+}
+
+const _CAMPOS_IGUALAR = ["mezcladorCliente", "mezcladorProducto", "mezcladorBase", "mezcladorTamano", "mezcladorTamanoCustom", "mezcladorNotas", "mezcladorNombreColor", "mezcladorCodigoColor"];
+
+/** Guarda la igualación en curso para no perderla si se recarga la página o se cierra la app */
+function guardarSesionIgualar() {
+  try {
+    const campos = {};
+    _CAMPOS_IGUALAR.forEach(id => { const el = document.getElementById(id); if (el) campos[id] = el.value; });
+    localStorage.setItem("fc_igualar_sesion", JSON.stringify({ tintas: SESION_IGUALAR.tintas, pasos: SESION_IGUALAR.pasos, campos }));
+  } catch (e) {}
+}
+
+function restaurarSesionIgualar() {
+  try {
+    const raw = localStorage.getItem("fc_igualar_sesion");
+    if (!raw) return;
+    const d = JSON.parse(raw);
+    if (d.tintas) SESION_IGUALAR.tintas = d.tintas;
+    if (Array.isArray(d.pasos)) SESION_IGUALAR.pasos = d.pasos;
+    if (typeof llenarSelectoresClientes === "function") llenarSelectoresClientes();
+    Object.entries(d.campos || {}).forEach(([id, v]) => { const el = document.getElementById(id); if (el && v !== "") el.value = v; });
+    toggleCustomMezclador("Tamano");
+  } catch (e) { console.warn("No se pudo restaurar la igualación en curso", e); }
+}
+
+/** Abre la ventana de Nuevo Cliente (la misma de la pestaña Clientes) y deja al cliente nuevo ya elegido */
+function nuevoClienteDesdeIgualar() {
+  window._clienteDestinoSelect = "mezcladorCliente";
+  if (typeof abrirModalNuevoCliente === "function") abrirModalNuevoCliente();
+}
+
+/**
  * Inicializa el módulo del mezclador
  */
 function inicializarMezclador() {
+  restaurarSesionIgualar();
   renderizarSesionMezclador();
+  _CAMPOS_IGUALAR.forEach(id => {
+    const el = document.getElementById(id);
+    if (el && !el.dataset.igualarGuardar) {
+      el.dataset.igualarGuardar = "1";
+      el.addEventListener("change", guardarSesionIgualar);
+      el.addEventListener("input", guardarSesionIgualar);
+    }
+  });
 }
 
 /**
@@ -189,6 +244,8 @@ function reiniciarSesionMezclador() {
   SESION_IGUALAR.pasos = [];
   document.getElementById("mezcladorNombreColor").value = "";
   document.getElementById("mezcladorCodigoColor").value = "";
+  const notasEl = document.getElementById("mezcladorNotas");
+  if (notasEl) notasEl.value = "";
   renderizarSesionMezclador();
   mostrarToast("🔄 Sesión reiniciada");
 }
@@ -201,6 +258,7 @@ function renderizarSesionMezclador() {
   const listaPasos = document.getElementById("mezcladorListaPasos");
   const badgeTotal = document.getElementById("mezcladorBadgeTotal");
   if (!tablaTintas) return;
+  guardarSesionIgualar();
 
   const tintasActivas = Object.keys(SESION_IGUALAR.tintas).filter(t => SESION_IGUALAR.tintas[t] > 0);
   
@@ -268,10 +326,13 @@ function guardarIgualacionComoFormula() {
   const producto = document.getElementById("mezcladorProducto")?.value.trim().toUpperCase() || "SUPER KEM-TONE MATE";
   const base = document.getElementById("mezcladorBase")?.value.trim().toUpperCase() || "EXTRA WHITE";
 
-  let tamano = document.getElementById("mezcladorTamano")?.value || "LITRO";
-  if (tamano === "__CUSTOM__") {
-    tamano = document.getElementById("mezcladorTamanoCustom")?.value.trim().toUpperCase() || "1 LT";
+  const tam = leerTamanoIgualacion();
+  if (!tam) {
+    alert("Escribe el tamaño en litros (Ej. 10 LT o 2.5 LT).");
+    document.getElementById("mezcladorTamanoCustom")?.focus();
+    return;
   }
+  const tamano = tam.texto;
 
   const notas = document.getElementById("mezcladorNotas")?.value.trim() || "";
   let nombreColor = document.getElementById("mezcladorNombreColor")?.value.trim() || "";
@@ -289,16 +350,19 @@ function guardarIgualacionComoFormula() {
   const formulaTexto = tintasActivas.map(t => `${t} = ${formatear128ATexto(SESION_IGUALAR.tintas[t])}`).join("\n");
   const colorantes = tintasActivas.map(t => {
     const u128 = SESION_IGUALAR.tintas[t] || 0;
-    const oz = u128 / 128;
+    const oz = u128 / 128;                 // onzas que llevó el tamaño que igualaste
+    const ozLitro = oz / tam.litros;       // se guarda siempre por litro, para escalar a cualquier tamaño
     return {
       tinta: t,
-      oz_litro: oz,
-      oz_galon: oz * 4,
-      oz_cubeta: oz * 20
+      oz_litro: ozLitro,
+      oz_galon: ozLitro * 4,
+      oz_cubeta: ozLitro * 20
     };
   });
 
+  const cliObjIg = (typeof registrarClienteSiNuevo === "function" && cliente) ? registrarClienteSiNuevo(cliente, "Registrado al guardar igualación") : null;
   const nuevaFormula = {
+    id: "fp_" + Date.now().toString(36) + Math.random().toString(36).slice(2, 6),
     codigo: codigoColor,
     nombre: nombreColor,
     marca: "SHERWIN WILLIAMS",
@@ -310,7 +374,7 @@ function guardarIgualacionComoFormula() {
     formula: formulaTexto,
     colorantes: colorantes,
     cliente: cliente,
-    clienteId: (typeof clienteIdPorNombre === "function" ? clienteIdPorNombre(cliente) : ""),
+    clienteId: cliObjIg ? cliObjIg.id : (typeof clienteIdPorNombre === "function" ? clienteIdPorNombre(cliente) : ""),
     notas: notas,
     tipo: "igualacion",
     esPropia: true,
@@ -349,10 +413,17 @@ async function imprimirTicketIgualacion() {
   const producto = document.getElementById("mezcladorProducto")?.value.trim().toUpperCase() || "SUPER KEM-TONE MATE";
   const base = document.getElementById("mezcladorBase")?.value.trim().toUpperCase() || "EXTRA WHITE";
 
-  let tamano = document.getElementById("mezcladorTamano")?.value || "LITRO";
-  if (tamano === "__CUSTOM__") {
-    tamano = document.getElementById("mezcladorTamanoCustom")?.value.trim().toUpperCase() || "1 LT";
+  const tam = leerTamanoIgualacion();
+  if (!tam) {
+    alert("Escribe el tamaño en litros (Ej. 10 LT o 2.5 LT).");
+    document.getElementById("mezcladorTamanoCustom")?.focus();
+    return;
   }
+  const tamano = tam.texto;
+
+  // Igual que en Preparar: se identifica quién imprime (pide PIN)
+  const operador = typeof obtenerOperador === "function" ? await obtenerOperador() : null;
+  if (!operador) return;
 
   const notas = document.getElementById("mezcladorNotas")?.value.trim() || "";
   const nombreColor = document.getElementById("mezcladorNombreColor")?.value.trim() || "COLOR IGUALADO";
@@ -386,7 +457,9 @@ async function imprimirTicketIgualacion() {
     marca: "SHERWIN WILLIAMS",
     cantidad: 1,
     imprimirFormula: true,
-    imprimirCliente: true
+    imprimirCliente: true,
+    timestamp: ahora.getTime(),
+    usuario: operador
   };
 
   const elProd = document.getElementById("lblProducto");
@@ -410,32 +483,8 @@ async function imprimirTicketIgualacion() {
   const modal = document.getElementById("modalEtiqueta");
   if (modal) modal.style.display = "flex";
 
-  // Registrar en historial
-  const registroHist = {
-    ticket: folio,
-    contador: folio,
-    tipo: "igualacion",
-    fecha: new Date().toLocaleDateString("es-MX"),
-    timestamp: new Date().toISOString(),
-    codigo: codigoColor,
-    color: nombreColor,
-    nombre: nombreColor,
-    producto: producto,
-    base: base,
-    tamano: tamano,
-    formula: formulaTexto,
-    cliente: cliente,
-    clienteId: (typeof clienteIdPorNombre === "function" ? clienteIdPorNombre(cliente) : ""),
-    usuario: localStorage.getItem("fc_operador_actual") || "OPERADOR"
-  };
-
-  if (!Array.isArray(window.HISTORIAL_PREP)) window.HISTORIAL_PREP = [];
-  window.HISTORIAL_PREP.unshift(registroHist);
-  guardarEnStorage("fc_hist_prep", window.HISTORIAL_PREP);
-  if (typeof aplicarFiltrosHistorial === "function") aplicarFiltrosHistorial();
-
-  // Abrir modal de etiqueta
-  abrirModalEtiquetaDirecta(etiquetaData);
+  // El historial se registra solo cuando de verdad se imprime (igual que en Preparar)
+  if (typeof actualizarVistaMovil === "function") actualizarVistaMovil();
 }
 
 /**

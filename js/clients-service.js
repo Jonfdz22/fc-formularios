@@ -339,6 +339,7 @@ function editarCliente(id) {
  * Cierra modal de cliente
  */
 function cerrarModalCliente() {
+  window._clienteDestinoSelect = null;
   document.getElementById("modalCliente").style.display = "none";
 }
 
@@ -402,7 +403,13 @@ function guardarModalCliente() {
   }
 
   persistirClientes();
+  // Si el cliente se creó desde otra pestaña (ej. Igualar Color), dejarlo ya elegido allí
+  const destinoSel = window._clienteDestinoSelect;
   cerrarModalCliente();
+  if (destinoSel) {
+    const selDestino = document.getElementById(destinoSel);
+    if (selDestino) { selDestino.value = nombre; selDestino.dispatchEvent(new Event("change")); }
+  }
   renderizarListaClientes();
 }
 

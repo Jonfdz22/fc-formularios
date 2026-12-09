@@ -1,4 +1,4 @@
-const FC_BUILD = "v17 · 8-dic-2026 · Menú Datos";
+const FC_BUILD = "v18 · 8-dic-2026 · Igualar Color";
 /* ==========================================================================
    FC FORMULARIOS V4 — CONEXIÓN A FIREBASE
    Proyecto: fc-formularios-relma (cuenta de Google de la tienda)
