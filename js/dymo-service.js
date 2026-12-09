@@ -641,3 +641,12 @@ function borrarTemplate() {
     alert("Plantilla original restaurada.");
   }
 }
+
+
+/* Botones − / + de la cantidad de etiquetas (1 a 10). delta 0 = solo corrige el valor (campo vacío → 1) */
+function cambiarCantEtiquetas(delta) {
+  const el = document.getElementById("cantEtiquetas");
+  if (!el) return;
+  const actual = parseInt(el.value, 10) || 1;
+  el.value = Math.max(1, Math.min(10, actual + (delta || 0)));
+}

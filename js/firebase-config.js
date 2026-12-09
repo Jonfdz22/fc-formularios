@@ -1,4 +1,4 @@
-const FC_BUILD = "v20 · 9-dic-2026 · PIN sin aviso de guardar contraseña";
+const FC_BUILD = "v21 · 9-dic-2026 · Botones +/- en cantidad de etiquetas";
 /* ==========================================================================
    FC FORMULARIOS V4 — CONEXIÓN A FIREBASE
    Proyecto: fc-formularios-relma (cuenta de Google de la tienda)

@@ -1929,3 +1929,13 @@ label.btn.file-button { cursor: pointer; display: inline-flex; align-items: cent
 /* PIN: se ve como puntos pero no es campo de contraseña, así el navegador no ofrece guardarlo */
 .pin-oculto { -webkit-text-security: disc; text-security: disc; }
 .pin-oculto::placeholder { -webkit-text-security: none; }
+
+/* Cantidad de etiquetas: botones grandes − / + fáciles de tocar en el celular */
+.cant-etq-ctl { display: flex; align-items: center; gap: 6px; }
+.cant-etq-btn { width: 44px; height: 44px; border: none; border-radius: 10px; background: #334155; color: #fff; font-size: 1.6rem; font-weight: 700; line-height: 1; cursor: pointer; padding: 0; touch-action: manipulation; }
+.cant-etq-btn:active { background: #475569; }
+#cantEtiquetas { width: 56px !important; height: 44px; padding: 0 !important; font-size: 1.3rem !important; font-weight: 700; text-align: center; -moz-appearance: textfield; appearance: textfield; }
+#cantEtiquetas::-webkit-outer-spin-button, #cantEtiquetas::-webkit-inner-spin-button { -webkit-appearance: none; margin: 0; }
+
+/* Que el atributo hidden siempre oculte, aunque el botón/párrafo tenga su propio display */
+[hidden] { display: none !important; }
