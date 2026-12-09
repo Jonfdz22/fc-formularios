@@ -244,26 +244,35 @@ function getContrastColor(hex) {
  * Si cuenta con un RGB válido de 6 caracteres lo utiliza directamente;
  * si no, estima el tono a partir de su base de color para que nunca se vea una caja negra vacía.
  */
+const _cacheTonoModelo = new WeakMap();
 function obtenerTonoEstimado(formula) {
   if (!formula) return { hex: '1E293B', esReal: false, etiqueta: 'Sin tono' };
   const rawRgb = String(formula.rgb || '').replace('#', '').trim();
-  if (/^[0-9a-f]{6}$/i.test(rawRgb) && rawRgb.toUpperCase() !== '000000') {
+  const rgbValido = /^[0-9a-f]{6}$/i.test(rawRgb) && rawRgb.toUpperCase() !== '000000';
+  const esPropia = !!formula.id && String(formula.id).startsWith('fp_');
+  const marca = String(formula.marca || '').toUpperCase();
+  // El RGB guardado solo es confiable en Sherwin-Williams (y si el usuario lo escribió a mano en una propia).
+  // En Comex/Berel y en propias calculadas no lo es: se estima con el modelo de tintas + base.
+  const confiable = rgbValido && (formula.rgb_manual === true || (!esPropia && marca.includes('SHERWIN')));
+  if (confiable) {
     return { hex: rawRgb.toUpperCase(), esReal: true, etiqueta: `#${rawRgb.toUpperCase()}` };
   }
-
-  // Buscar en el diccionario oficial de Sherwin-Williams
-  if (typeof window !== 'undefined' && window.DICCIONARIO_RGB_SW) {
+  // Diccionario oficial de Sherwin-Williams (solo para fórmulas SW, para no confundir códigos de otras marcas)
+  if (!esPropia && marca.includes('SHERWIN') && typeof window !== 'undefined' && window.DICCIONARIO_RGB_SW) {
     const rawCod = String(formula.codigo || '').toUpperCase().replace(/[^A-Z0-9]/g, '');
-    if (rawCod && window.DICCIONARIO_RGB_SW[rawCod]) {
-      const match = window.DICCIONARIO_RGB_SW[rawCod];
-      return { hex: match.hex, esReal: true, etiqueta: `SW ${match.hex}` };
-    }
-    const numOnly = rawCod.replace(/^SW/, '');
-    if (numOnly && window.DICCIONARIO_RGB_SW[numOnly]) {
-      const match = window.DICCIONARIO_RGB_SW[numOnly];
-      return { hex: match.hex, esReal: true, etiqueta: `SW ${match.hex}` };
-    }
+    const match = window.DICCIONARIO_RGB_SW[rawCod] || window.DICCIONARIO_RGB_SW[rawCod.replace(/^SW/, '')];
+    if (match && match.hex) return { hex: match.hex, esReal: true, etiqueta: `SW ${match.hex}` };
   }
+  if (typeof estimarRGBModelo === 'function' && Array.isArray(formula.colorantes) && formula.colorantes.length) {
+    let est = _cacheTonoModelo.get(formula);
+    if (est === undefined) {
+      try { est = estimarRGBModelo(formula.colorantes, formula.base_color, formula.tipo_pintura || formula.linea) || ''; }
+      catch (e) { est = ''; }
+      _cacheTonoModelo.set(formula, est);
+    }
+    if (est) return { hex: est, esReal: false, etiqueta: `≈ #${est}` };
+  }
+  if (rgbValido) return { hex: rawRgb.toUpperCase(), esReal: false, etiqueta: `#${rawRgb.toUpperCase()}` };
 
   const base = normalizar(formula.base_color || '');
   if (base.includes('EXTRAWHITE') || base.includes('BLANCO')) {
@@ -328,7 +337,7 @@ function obtenerEstiloTinta(nombreTinta) {
     return { bg: '#1e3a8a', text: '#ffffff', border: '#1d4ed8', dot: '#38bdf8' };
   }
   if (t.includes('rojo óxido') || t.includes('rojo oxido')) {
-    return { bg: '#60221c', text: '#ffffff', border: '#782d25', dot: '#9c3d33' };
+    return { bg: '#b0452a', text: '#ffffff', border: '#8c3320', dot: '#e08a6e' };
   }
   if (t.includes('rojo nuevo')) {
     return { bg: '#dc2626', text: '#ffffff', border: '#ef4444', dot: '#fca5a5' };
@@ -337,16 +346,16 @@ function obtenerEstiloTinta(nombreTinta) {
     return { bg: '#ef4444', text: '#ffffff', border: '#f87171', dot: '#fee2e2' };
   }
   if (t.includes('ocre')) {
-    return { bg: '#854d0e', text: '#ffffff', border: '#a16207', dot: '#facc15' };
+    return { bg: '#c9962b', text: '#1c1400', border: '#a37a1c', dot: '#f0c85a' };
   }
   if (t.includes('amarillo')) {
-    return { bg: '#fef08a', text: '#713f12', border: '#fde047', dot: '#eab308' };
+    return { bg: '#ffe600', text: '#2b2400', border: '#d4bf00', dot: '#ffe600' };
   }
   if (t.includes('verde nuevo') || t.includes('verde')) {
     return { bg: '#14532d', text: '#ffffff', border: '#15803d', dot: '#4ade80' };
   }
   if (t.includes('café') || t.includes('cafe')) {
-    return { bg: '#451a03', text: '#ffffff', border: '#78350f', dot: '#d97706' };
+    return { bg: '#7b4a2b', text: '#ffffff', border: '#5c3820', dot: '#c48a5a' };
   }
   if (t.includes('naranja')) {
     return { bg: '#7c2d12', text: '#ffffff', border: '#c2410c', dot: '#fb923c' };

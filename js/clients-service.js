@@ -711,16 +711,30 @@ function prepararFormulaDirecta(idxModal) {
   if (idx < 0 && hits.length) idx = 0;
   if (idx < 0) return;
 
-  // Máquina, tamaño, producto y cliente se cargan solos como se guardaron
-  const selMaq = document.getElementById("sel-maquina-" + idx);
-  if (selMaq && fSel.maquina) selMaq.value = String(Number(fSel.maquina) === 32 ? 32 : 64);
-  const t = tamanoParaPreparar(fSel);
-  if (typeof verFormulaPreparar === "function") verFormulaPreparar(idx, t.unidad, t.cap, "");
-  const prod = (fSel.producto || "").trim();
-  if (prod && prod !== "PINTURA PREPARADA") setVal("prod-" + idx, prod);
-  if (clienteNombre) setVal("cliente-" + idx, clienteNombre);
+  aplicarSugerenciaPreparar(idx, fSel);
   const det = document.getElementById("detalle-" + idx);
   if (det && det.scrollIntoView) setTimeout(() => det.scrollIntoView({ behavior: "smooth", block: "start" }), 50);
+}
+
+/** Carga sola la fórmula en Preparar con el tamaño, máquina, producto y cliente con los que se guardó
+ *  (todo se puede cambiar después con los botones y campos de siempre) */
+function aplicarSugerenciaPreparar(idx, datos) {
+  const hits = window.busquedaActual || [];
+  const f = hits[idx];
+  if (!f) return;
+  const d = datos || f;
+  const setVal = (id, v) => { const el = document.getElementById(id); if (el) el.value = v; };
+  const maq = Number(d.maquina || f.maquina);
+  const selMaq = document.getElementById("sel-maquina-" + idx);
+  if (selMaq && maq) selMaq.value = String(maq === 32 ? 32 : 64);
+  const t = tamanoParaPreparar(d.esPropia === undefined ? f : d);
+  if (typeof verFormulaPreparar === "function") verFormulaPreparar(idx, t.unidad, t.cap, "");
+  const prod = String(d.producto || f.producto || "").trim();
+  if (prod && prod !== "PINTURA PREPARADA") setVal("prod-" + idx, prod);
+  const cli = String(d.cliente || f.cliente || "").trim();
+  if (cli) setVal("cliente-" + idx, cli);
+  const det = document.getElementById("detalle-" + idx);
+  if (det && det.scrollIntoView && !datos) setTimeout(() => det.scrollIntoView({ behavior: "smooth", block: "nearest" }), 50);
 }
 
 /**

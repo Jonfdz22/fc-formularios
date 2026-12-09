@@ -265,6 +265,18 @@ function generarHTMLPreparar(f, i) {
   const badgePropia = f.esPropia ? '<span style="background:#a855f7; color:white; padding:2px 6px; border-radius:4px; font-size:0.65rem; font-weight:bold; margin-left:6px; text-transform:uppercase;">PROPIA</span>' : '';
   const tono = obtenerTonoEstimado(f);
 
+  // Fórmulas propias: mostrar de qué cliente son y sugerir producto y tamaño con los que se guardaron
+  const sug = (f.esPropia && !isNA && typeof tamanoParaPreparar === 'function') ? tamanoParaPreparar(f) : null;
+  const sugTxt = sug ? ({ LITRO: '1 LT', GALON: 'Galón (4 LT)', CUBETA: 'Cubeta (19 LT)' }[sug.unidad] || (sug.cap + ' LT')) : '';
+  const prodSug = (f.esPropia && f.producto && f.producto !== 'PINTURA PREPARADA') ? f.producto : '';
+  const estiloSug = u => (sug && sug.unidad === u) ? ' style="outline:2px solid var(--primario); outline-offset:1px;" title="Tamaño sugerido"' : '';
+  const infoPropia = f.esPropia ? `
+          <div class="prep-sugerido" style="margin-top:6px; display:flex; flex-wrap:wrap; gap:6px; font-size:0.82rem;">
+            ${f.cliente ? `<span style="background:rgba(168,85,247,.18); border:1px solid rgba(168,85,247,.5); padding:2px 8px; border-radius:6px;">👤 Cliente: <b>${safe(f.cliente)}</b></span>` : '<span style="opacity:.7; padding:2px 8px;">👤 Sin cliente</span>'}
+            ${prodSug ? `<span style="background:rgba(56,189,248,.15); border:1px solid rgba(56,189,248,.45); padding:2px 8px; border-radius:6px;">📦 Producto: <b>${safe(prodSug)}</b></span>` : ''}
+            ${sugTxt ? `<span style="background:rgba(34,197,94,.15); border:1px solid rgba(34,197,94,.45); padding:2px 8px; border-radius:6px;">📏 Tamaño: <b>${safe(sugTxt)}</b></span>` : ''}
+          </div>` : '';
+
   return `
     <div class="prep-item">
       <div class="prep-header-with-swatch">
@@ -277,9 +289,9 @@ function generarHTMLPreparar(f, i) {
             <span class="badge-base">BASE: ${safe(f.base_color)}</span>
             <span>| Línea: ${safe(f.tipo_pintura)}</span>
             <span>| Marca: <b>${safe(f.marca || 'N/A')}</b></span>
-            <span>| RGB: <b>#${tono.hex}</b></span>
+            <span>| RGB: <b>${tono.esReal ? "" : "≈ "}#${tono.hex}</b></span>
             <span>| Pág: <b>${safe(typeof textoPaginaFormula === 'function' ? textoPaginaFormula(f) : (f.pagina || 'N/A'))}</b></span>
-          </div>
+          </div>${infoPropia}
         </div>
       </div>
       
@@ -298,10 +310,11 @@ function generarHTMLPreparar(f, i) {
           </label>
         </div>
         <div class="prep-botones">
-          <button class="btn secundario" onclick="verFormulaPreparar(${i}, 'LITRO', 1, '')">🧪 Litro</button>
-          <button class="btn secundario" onclick="verFormulaPreparar(${i}, 'GALON', 4, '')">🥫 Galón</button>
-          <button class="btn secundario" onclick="verFormulaPreparar(${i}, 'CUBETA', 19, '')">🪣 Cubeta</button>
-          <button class="btn secundario" onclick="verFormulaCustom(${i}, '')">➕ Otro...</button>
+          ${sug ? `<button class="btn exito" onclick="aplicarSugerenciaPreparar(${i})" title="Carga solos el tamaño, producto, cliente y máquina con los que se guardó">⚡ Preparar (${safe(sugTxt)})</button>` : ''}
+          <button class="btn secundario"${estiloSug('LITRO')} onclick="verFormulaPreparar(${i}, 'LITRO', 1, '')">🧪 Litro</button>
+          <button class="btn secundario"${estiloSug('GALON')} onclick="verFormulaPreparar(${i}, 'GALON', 4, '')">🥫 Galón</button>
+          <button class="btn secundario"${estiloSug('CUBETA')} onclick="verFormulaPreparar(${i}, 'CUBETA', 19, '')">🪣 Cubeta</button>
+          <button class="btn secundario"${estiloSug('CUSTOM')} onclick="verFormulaCustom(${i}, '')">➕ Otro...</button>
         </div>
       </div>` : ''}
 
@@ -972,11 +985,14 @@ function buscarPorRGB() {
   const rows = [];
   (window.DATABASE_SW || []).forEach(f => {
     if (brand !== 'TODAS' && (f.marca || 'SHERWIN WILLIAMS') !== brand) return;
-    if (!f.rgb) return;
-    const lab = rgbLab(f.rgb);
+    const tono = obtenerTonoEstimado(f);
+    if (!tono || !tono.hex || tono.etiqueta === 'Sin tono' || !/^[0-9a-f]{6}$/i.test(tono.hex)) return;
+    // Sin tintas ni RGB confiable solo hay un color genérico de base: no sirve para buscar
+    if (!tono.esReal && !/^≈/.test(tono.etiqueta)) return;
+    const lab = rgbLab(tono.hex);
     if (!lab) return;
     const d = Math.sqrt((target.L - lab.L) ** 2 + (target.a - lab.a) ** 2 + (target.b - lab.b) ** 2);
-    rows.push({ f, d });
+    rows.push({ f, d, hex: tono.hex, est: !tono.esReal });
   });
 
   rows.sort((a, b) => a.d - b.d);
@@ -989,13 +1005,13 @@ function buscarPorRGB() {
     <p class="small-note">Resultados ordenados por diferencia perceptual CIELAB (Delta E 1976). Un menor valor indica mayor aproximación visual.</p>
     <div class="rgb-results">
       ${rows.slice(0, 20).map(x => {
-        const hexv = String(x.f.rgb).replace('#', '');
+        const hexv = String(x.hex).replace('#', '');
         return `
           <div class="rgb-card" style="background:#${safe(hexv)}; color:${getContrastColor(hexv)}">
             <b>${safe(x.f.nombre)}</b>
             <strong>${safe(x.f.codigo)}</strong>
             <small>${safe(x.f.marca || '')}</small>
-            <span>ΔE ${x.d.toFixed(1)} · ${x.d < 2 ? 'Muy cercano' : (x.d < 5 ? 'Cercano' : (x.d < 10 ? 'Diferencia visible' : 'Diferente'))}</span>
+            <span>${x.est ? '≈ estimado · ' : ''}ΔE ${x.d.toFixed(1)} · ${x.d < 2 ? 'Muy cercano' : (x.d < 5 ? 'Cercano' : (x.d < 10 ? 'Diferencia visible' : 'Diferente'))}</span>
           </div>`;
       }).join('')}
     </div>

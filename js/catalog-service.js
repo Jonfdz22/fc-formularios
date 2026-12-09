@@ -236,7 +236,7 @@ function guardarEditorFormula() {
     const clienteTxt = document.getElementById('edCliente').value.trim();
     const cliObj = registrarClienteSiNuevo(clienteTxt, "Registrado al editar fórmula");
     const cliente = cliObj ? cliObj.nombre : clienteTxt;
-    const rgbFinal = rgb || calcularRGBDesdeTintas(colorantes, base);
+    const rgbFinal = rgb || calcularRGBDesdeTintas(colorantes, base, line);
 
     const prev = editIndex === null ? null : window.DATABASE_SW[editIndex];
     const f = {
@@ -248,6 +248,7 @@ function guardarEditorFormula() {
       tipo_pintura: line,
       base_color: base,
       rgb: rgbFinal,
+      rgb_manual: !!rgb,
       cliente: cliente,
       pagina: document.getElementById('edPagina').value.trim() || 'N/A',
       formula: lineasLimpias.join('\n'),
@@ -461,31 +462,10 @@ function _hexDeTinta(nombreTinta) {
   return parcial ? paleta[parcial] : "#888888";
 }
 
-function calcularRGBDesdeTintas(colorantes, baseColor = "EXTRA WHITE") {
-  if (!Array.isArray(colorantes) || colorantes.length === 0) return "";
-
-  const logs = [0, 0, 0];
-  let total = 0;
-  const sumar = (lin, peso) => {
-    if (!(peso > 0)) return;
-    lin.forEach((v, i) => { logs[i] += Math.log(Math.max(v, 0.004)) * peso; });
-    total += peso;
-  };
-
-  // Base: 128 oz por galón (todas las tintas vienen normalizadas a galón)
-  sumar([1, 1, 1], 128 * _factorBase(baseColor));
-
-  let hayTintas = false;
-  colorantes.forEach(c => {
-    if (!c || !c.tinta) return;
-    const ozGal = Number(c.oz_galon) || (Number(c.oz_litro) * 4) || (Number(c.oz_cubeta) / 5) || 0;
-    if (ozGal <= 0) return;
-    hayTintas = true;
-    sumar(_hexALineal(_hexDeTinta(c.tinta)), ozGal * FACTOR_FUERZA_TINTA);
-  });
-
-  if (!hayTintas || total <= 0) return "";
-  return _linealAHex(logs.map(l => Math.exp(l / total)));
+function calcularRGBDesdeTintas(colorantes, baseColor = "EXTRA WHITE", tipoPintura = "") {
+  // Usa el modelo calibrado con fórmulas reales de Sherwin-Williams (js/rgb-model.js)
+  if (typeof estimarRGBModelo === "function") return estimarRGBModelo(colorantes, baseColor, tipoPintura);
+  return "";
 }
 
 /* ==================== REGISTRO AUTOMÁTICO DE CLIENTES ==================== */
@@ -771,7 +751,7 @@ function guardarFormulaPropia() {
   if (rgbManual && !/^[0-9A-F]{6}$/.test(rgbManual)) {
     return alert("El RGB debe tener exactamente 6 caracteres (0-9 y A-F), o déjalo vacío para calcularlo automáticamente.");
   }
-  const rgbFinal = rgbManual || calcularRGBDesdeTintas(colorantes, base);
+  const rgbFinal = rgbManual || calcularRGBDesdeTintas(colorantes, base, linea);
 
   // Auto-registrar cliente si es nuevo
   const cliObj = registrarClienteSiNuevo(cliente, "Registrado al guardar fórmula propia");
@@ -793,6 +773,7 @@ function guardarFormulaPropia() {
     notas: notas,
     formula: lineasFormula.join("\n"),
     rgb: rgbFinal,
+    rgb_manual: !!rgbManual,
     pagina: "",
     colorantes: colorantes,
     esPropia: true,
