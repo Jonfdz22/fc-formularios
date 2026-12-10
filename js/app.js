@@ -139,7 +139,7 @@ function buscarSW() {
     return;
   }
 
-  const filtrosOk = f => (brand === 'TODAS' || (f.marca || 'SHERWIN WILLIAMS') === brand) && (line === 'TODAS' || f.tipo_pintura === line);
+  const filtrosOk = f => (brand === 'TODAS' || (f.marca || 'SHERWIN WILLIAMS') === brand) && (line === 'TODAS' || f.tipo_pintura === line) && pasaFiltroProducto(f, document.getElementById('convProducto')?.value || '');
   const exacto = document.getElementById('convCodigoExacto')?.checked;
   let hits;
   if (exacto) {
@@ -208,6 +208,7 @@ function buscarParaPreparar() {
   const origen = document.getElementById('prepFiltroOrigen')?.value || 'TODOS';
   const base = document.getElementById('prepFiltroBase')?.value || 'TODAS';
   const brand = document.getElementById('prepFiltroMarca')?.value || 'TODAS';
+  const productoSel = document.getElementById('prepProducto')?.value.trim() || '';
   const cont = document.getElementById('prepResultados');
 
   const fuente = (window.DATABASE_SW || []);
@@ -232,7 +233,7 @@ function buscarParaPreparar() {
       if (base !== 'TODAS' && tipoPintura !== base) return false;
       const marcaFormula = f.marca || 'SHERWIN WILLIAMS';
       if (brand !== 'TODAS' && marcaFormula !== brand) return false;
-      return true;
+      return pasaFiltroProducto(f, productoSel);
     }).slice(0, 100);
     if (!hits.length) {
       if (cont) cont.innerHTML = '<p>No existe ese código exacto con los filtros actuales. Abre ⚙️ Filtros y desmarca "Código exacto" para buscar coincidencias parecidas.</p>';
@@ -249,7 +250,7 @@ function buscarParaPreparar() {
         if (base !== 'TODAS' && tipoPintura !== base) return false;
         const marcaFormula = x.f.marca || 'SHERWIN WILLIAMS';
         if (brand !== 'TODAS' && marcaFormula !== brand) return false;
-        return true;
+        return pasaFiltroProducto(x.f, productoSel);
       })
       .sort((a, b) => b.score - a.score)
       .slice(0, 100)
@@ -269,52 +270,28 @@ function buscarParaPreparar() {
 }
 
 
-/* ==================== PRODUCTO PRIMERO (Sherwin-Williams) ====================
-   El producto define la línea: Base Agua o Base Solvente. Al elegirlo solo se muestran
-   las fórmulas de Sherwin-Williams de esa línea y el producto se pone solo en la etiqueta. */
+/* ==================== PRODUCTO (campo único con lista, también se puede escribir) ====================
+   Si el producto es de una línea conocida (Base Agua o Base Solvente), SOLO a las fórmulas de
+   Sherwin-Williams se les aplica ese filtro. Comex, Berel y fórmulas propias nunca se filtran por producto. */
 const PRODUCTOS_POR_LINEA = {
   "BASE AGUA": ["SUPER KEM-TONE MATE", "SUPER KEM-TONE SATIN", "KEM-TONE MATE", "KEM-TONE SATIN", "EVOLUCION MATE", "EVOLUCION SATIN", "PROCRAFT", "CENTINELA", "VINIL-ACRILICA"],
-  "BASE SOLVENTE": ["METALEX", "METALEX BASE METALICA", "P.A.B", "A-12", "PROMAX POLIURETANO", "PROMAX EPOXICO"],
-  "AMBAS": ["EVOLUCION ESMALTE", "EZ-COLOR"]
+  "BASE SOLVENTE": ["METALEX", "METALEX BASE METALICA", "P.A.B", "A-12", "PROMAX POLIURETANO", "PROMAX EPOXICO"]
 };
 
 function lineaDeProducto(prod) {
-  for (const linea of ["BASE AGUA", "BASE SOLVENTE"]) if (PRODUCTOS_POR_LINEA[linea].includes(prod)) return linea;
+  const n = normalizar(prod);
+  if (!n) return "TODAS";
+  for (const linea of ["BASE AGUA", "BASE SOLVENTE"]) if (PRODUCTOS_POR_LINEA[linea].some(p => normalizar(p) === n)) return linea;
   return "TODAS";
 }
 
-function llenarSelectsProducto() {
-  const opt = p => `<option value="${safe(p)}">${safe(p)}</option>`;
-  const html = '<option value="">— Cualquier producto —</option>'
-    + `<optgroup label="💧 Base Agua">${PRODUCTOS_POR_LINEA["BASE AGUA"].map(opt).join("")}</optgroup>`
-    + `<optgroup label="🛢️ Base Solvente">${PRODUCTOS_POR_LINEA["BASE SOLVENTE"].map(opt).join("")}</optgroup>`
-    + `<optgroup label="Otros (agua o solvente)">${PRODUCTOS_POR_LINEA["AMBAS"].map(opt).join("")}</optgroup>`;
-  ["prepProducto", "convProductoFiltro"].forEach(id => {
-    const sel = document.getElementById(id);
-    if (!sel) return;
-    sel.innerHTML = html;
-    try { sel.value = localStorage.getItem("fc_producto_" + id) || ""; } catch (e) {}
-  });
-}
-
-function _aplicarProductoAFiltros(selId, idMarca, idLinea) {
-  const prod = document.getElementById(selId)?.value || "";
-  try { localStorage.setItem("fc_producto_" + selId, prod); } catch (e) {}
-  const set = (id, v) => { const e = document.getElementById(id); if (e) e.value = v; };
-  if (prod) { set(idMarca, "SHERWIN WILLIAMS"); set(idLinea, lineaDeProducto(prod)); }
-  else { set(idMarca, "TODAS"); set(idLinea, "TODAS"); }
-  return prod;
-}
-
-function cambiarProductoPrep() {
-  _aplicarProductoAFiltros("prepProducto", "prepFiltroMarca", "prepFiltroBase");
-  actualizarResumenPrepFiltros();
-  buscarParaPreparar();
-}
-
-function cambiarProductoConv() {
-  _aplicarProductoAFiltros("convProductoFiltro", "filtroMarcaBusqueda", "filtroLineaBusqueda");
-  buscarSW();
+/** ¿La fórmula pasa el filtro de producto? Solo restringe a las de Sherwin-Williams de fábrica. */
+function pasaFiltroProducto(f, producto) {
+  const linea = lineaDeProducto(producto);
+  if (linea === "TODAS") return true;
+  if (f.esPropia) return true;
+  if ((f.marca || "SHERWIN WILLIAMS") !== "SHERWIN WILLIAMS") return true;
+  return (f.tipo_pintura || f.linea || "BASE AGUA") === linea;
 }
 
 /* ==================== FILTROS PLEGABLES DE PREPARAR ==================== */
@@ -344,8 +321,7 @@ function actualizarResumenPrepFiltros() {
 
 function limpiarPrepFiltros() {
   const set = (id, v) => { const e = document.getElementById(id); if (e) e.value = v; };
-  set('prepFiltroOrigen', 'TODOS'); set('prepFiltroMarca', 'TODAS'); set('prepFiltroBase', 'TODAS'); set('prepProducto', '');
-  try { localStorage.setItem('fc_producto_prepProducto', ''); } catch (e) {}
+  set('prepFiltroOrigen', 'TODOS'); set('prepFiltroMarca', 'TODAS'); set('prepFiltroBase', 'TODAS');;
   const chk = document.getElementById('prepCodigoExacto');
   if (chk) { chk.checked = false; try { localStorage.setItem('fc_prep_exacto', ''); } catch (e) {} }
   actualizarResumenPrepFiltros();
@@ -423,9 +399,7 @@ function generarHTMLPreparar(f, i) {
         <div class="prep-formula-txt" id="formula-txt-${i}"></div>
         
         <div class="fila">
-          <label style="flex: 1.2;">Producto:
-            <input type="text" id="prod-${i}" list="listaProductosDatalist" value="${safe(document.getElementById('prepProducto')?.value || '')}" placeholder="Selecciona o escribe producto..." style="text-transform: uppercase;">
-          </label>
+          <input type="hidden" id="prod-${i}" value="${safe(document.getElementById('prepProducto')?.value || '')}">
           <label style="flex: 1.2;">👥 Cliente:
             <input type="text" id="cliente-${i}" list="listaClientesDatalist" placeholder="Selecciona o escribe cliente...">
           </label>
@@ -559,8 +533,14 @@ async function prepararEImprimir(index, prefix = "") {
   const f = fuenteDatos[index];
   if (!f) return;
 
-  const producto = document.getElementById(`prod-${prefix}${index}`)?.value.trim().toUpperCase();
-  if (!producto) return alert("Selecciona o escribe un producto.");
+  // En Preparar el producto se elige arriba del buscador; en Emerald sigue en su tarjeta
+  const productoArriba = prefix ? "" : (document.getElementById("prepProducto")?.value.trim().toUpperCase() || "");
+  const producto = productoArriba || document.getElementById(`prod-${prefix}${index}`)?.value.trim().toUpperCase();
+  if (!producto) {
+    const campo = document.getElementById("prepProducto");
+    if (!prefix && campo) { window.scrollTo({ top: 0, behavior: "smooth" }); setTimeout(() => campo.focus(), 400); }
+    return alert("Selecciona o escribe un producto (campo 🎨 Producto, arriba del buscador).");
+  }
 
   // Quién prepara: usuario conectado, o "¿Quién eres?" + PIN en la PC TIENDA
   const operador = typeof obtenerOperador === "function" ? await obtenerOperador() : null;
@@ -744,9 +724,6 @@ function cargarFormulaSW(unidad, index) {
     document.getElementById("convNombre").value = formula.nombre;
     document.getElementById("convMarca").value = formula.marca || "SHERWIN WILLIAMS";
     document.getElementById("convBase").value = formula.tipo_pintura === "BASE SOLVENTE" ? "BASE SOLVENTE" : "BASE AGUA";
-    const prodSel = document.getElementById("convProductoFiltro")?.value;
-    const inProd = document.getElementById("convProducto");
-    if (prodSel && inProd && !inProd.value.trim()) inProd.value = prodSel;
     document.getElementById("convTamano").value = unidad === 'LITRO' ? "1" : (unidad === 'GALON' ? "4" : "19");
   }
   ejecutarConversion();
@@ -1608,9 +1585,6 @@ document.addEventListener("DOMContentLoaded", () => {
   // Escuchar inputs con debounce para fluidez en teclados móviles
   document.getElementById('prepBuscar')?.addEventListener('input', buscarParaPrepararDebounced);
   try { const chk = document.getElementById('prepCodigoExacto'); if (chk && localStorage.getItem('fc_prep_exacto') === '1') chk.checked = true; } catch (e) {}
-  llenarSelectsProducto();
-  if (document.getElementById('prepProducto')?.value) { const _p = document.getElementById('prepProducto').value; const _s = (id, v) => { const e = document.getElementById(id); if (e) e.value = v; }; _s('prepFiltroMarca', 'SHERWIN WILLIAMS'); _s('prepFiltroBase', lineaDeProducto(_p)); }
-  if (document.getElementById('convProductoFiltro')?.value) { const _p = document.getElementById('convProductoFiltro').value; const _s = (id, v) => { const e = document.getElementById(id); if (e) e.value = v; }; _s('filtroMarcaBusqueda', 'SHERWIN WILLIAMS'); _s('filtroLineaBusqueda', lineaDeProducto(_p)); }
   actualizarResumenPrepFiltros();
   const cerrarTecladoAlBuscar = (id, fn) => document.getElementById(id)?.addEventListener('keydown', ev => { if (ev.key === 'Enter') { ev.preventDefault(); ev.target.blur(); fn(); } });
   cerrarTecladoAlBuscar('prepBuscar', buscarParaPreparar);

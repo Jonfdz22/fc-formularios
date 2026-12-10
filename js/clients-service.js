@@ -731,7 +731,7 @@ function aplicarSugerenciaPreparar(idx, datos) {
   const t = tamanoParaPreparar(d.esPropia === undefined ? f : d);
   if (typeof verFormulaPreparar === "function") verFormulaPreparar(idx, t.unidad, t.cap, "");
   const prod = String(d.producto || f.producto || "").trim();
-  if (prod && prod !== "PINTURA PREPARADA") setVal("prod-" + idx, prod);
+  if (prod && prod !== "PINTURA PREPARADA") { setVal("prod-" + idx, prod); setVal("prepProducto", prod); }
   const cli = String(d.cliente || f.cliente || "").trim();
   if (cli) setVal("cliente-" + idx, cli);
   const det = document.getElementById("detalle-" + idx);

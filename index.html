@@ -87,7 +87,8 @@
     <div class="panel">
       <h3>🔍 Buscar Fórmula</h3>
       <label style="margin-bottom: 10px;">🎨 Producto:
-        <select id="convProductoFiltro" onchange="cambiarProductoConv()"><option value="">— Cualquier producto —</option></select>
+        <input type="text" id="convProducto" list="listaProductosDatalist" placeholder="Selecciona o escribe producto..." style="text-transform: uppercase;" autocomplete="off" oninput="buscarSWDebounced()">
+        <span class="small-note" style="margin:0;">Si es de Base Agua o Solvente, solo filtra las fórmulas de Sherwin.</span>
       </label>
       <div class="fila">
         <label style="flex: 2;">Buscar color:
@@ -176,9 +177,6 @@
   </div>
 
   <div class="fila">
-    <label style="flex: 2;">Producto:
-      <input type="text" id="convProducto" list="listaProductosDatalist" placeholder="Selecciona o escribe producto..." style="text-transform: uppercase;">
-    </label>
     <label>Tamaño:
       <select id="convTamano">
         <option value="1">1 LT</option>
@@ -400,7 +398,8 @@
         <button class="btn exito btn-sm" onclick="abrirNuevaFormulaPropia()">➕ Capturar Fórmula Propia</button>
       </div>
       <label class="prep-buscar-label">🎨 Producto:
-        <select id="prepProducto" onchange="cambiarProductoPrep()"><option value="">— Cualquier producto —</option></select>
+        <input type="text" id="prepProducto" list="listaProductosDatalist" placeholder="Selecciona o escribe producto..." style="text-transform: uppercase;" autocomplete="off" oninput="buscarParaPrepararDebounced()">
+        <span class="small-note" style="margin:0;">Si es de Base Agua o Solvente, solo filtra las fórmulas de Sherwin.</span>
       </label>
       <label class="prep-buscar-label" style="margin-top:10px;">Buscar código o nombre:</label>
       <div class="prep-buscar-fila">
@@ -926,24 +925,24 @@
   <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore-compat.js"></script>
 
     <!-- Módulos de la Aplicación -->
-  <script src="js/firebase-config.js?v=27"></script>
-  <script src="js/constants.js?v=27"></script>
-  <script src="js/colores-rgb-data.js?v=27"></script>
-  <script src="js/rgb-model.js?v=27"></script>
-  <script src="js/color-math.js?v=27"></script>
-  <script src="js/paginas-sw.js?v=27"></script>
-  <script src="js/datos-service.js?v=27"></script>
-  <script src="js/storage-service.js?v=27"></script>
-  <script src="js/clients-service.js?v=27"></script>
-  <script src="js/mixer-service.js?v=27"></script>
-  <script src="js/dymo-service.js?v=27"></script>
-  <script src="js/pdf-service.js?v=27"></script>
-  <script src="js/catalog-service.js?v=27"></script>
-  <script src="js/app.js?v=27"></script>
-  <script src="js/auth-service.js?v=27"></script>
-  <script src="js/sync-service.js?v=27"></script>
-  <script src="js/cola-impresion.js?v=27"></script>
-  <script src="js/wakelock-service.js?v=27"></script>
-  <script src="js/actualizar-service.js?v=27"></script>
+  <script src="js/firebase-config.js?v=28"></script>
+  <script src="js/constants.js?v=28"></script>
+  <script src="js/colores-rgb-data.js?v=28"></script>
+  <script src="js/rgb-model.js?v=28"></script>
+  <script src="js/color-math.js?v=28"></script>
+  <script src="js/paginas-sw.js?v=28"></script>
+  <script src="js/datos-service.js?v=28"></script>
+  <script src="js/storage-service.js?v=28"></script>
+  <script src="js/clients-service.js?v=28"></script>
+  <script src="js/mixer-service.js?v=28"></script>
+  <script src="js/dymo-service.js?v=28"></script>
+  <script src="js/pdf-service.js?v=28"></script>
+  <script src="js/catalog-service.js?v=28"></script>
+  <script src="js/app.js?v=28"></script>
+  <script src="js/auth-service.js?v=28"></script>
+  <script src="js/sync-service.js?v=28"></script>
+  <script src="js/cola-impresion.js?v=28"></script>
+  <script src="js/wakelock-service.js?v=28"></script>
+  <script src="js/actualizar-service.js?v=28"></script>
 </body>
 </html>
