@@ -352,8 +352,8 @@ function iniciarListasProductos() {
       lista.hidden = !hay;
       if (id === "prepProducto") buscarParaPrepararDebounced(); else buscarSWDebounced();
     });
-    // pointerdown (y no click) para que el campo no pierda el foco antes de elegir
-    lista.addEventListener("pointerdown", ev => {
+    // "click" (y no pointerdown): así se puede deslizar la lista hacia abajo sin elegir sin querer
+    lista.addEventListener("click", ev => {
       const b = ev.target.closest(".prod-item");
       if (!b) return;
       ev.preventDefault();

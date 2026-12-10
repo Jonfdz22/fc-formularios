@@ -10,6 +10,7 @@
   let ultimaRevision = 0;
 
   function versionLocal() { try { return FC_VERSION; } catch (e) { return "?"; } }
+  function revLocal() { try { return typeof FC_REV === "number" ? FC_REV : 0; } catch (e) { return 0; } }
   function numeros(v) { return String(v).split(".").map(n => parseInt(n, 10) || 0); }
   function esMasNueva(a, b) {            // ¿a es más nueva que b?
     const x = numeros(a), y = numeros(b);
@@ -17,6 +18,13 @@
       if ((x[i] || 0) !== (y[i] || 0)) return (x[i] || 0) > (y[i] || 0);
     }
     return false;
+  }
+
+  // Hay versión nueva si el número publicado es distinto, o es el mismo número pero con arreglos más recientes
+  function hayNueva(pub) {
+    if (!pub) return false;
+    if (pub.v !== versionLocal()) return true;
+    return pub.rev > revLocal();
   }
 
   function pintarChip() {
@@ -35,8 +43,10 @@
   async function versionPublicada() {
     const r = await fetch("js/firebase-config.js?nc=" + Date.now(), { cache: "no-store" });
     if (!r.ok) throw new Error("HTTP " + r.status);
-    const m = (await r.text()).match(/FC_VERSION\s*=\s*["']([\d.]+)["']/);
-    return m ? m[1] : null;
+    const txt = await r.text();
+    const m = txt.match(/FC_VERSION\s*=\s*["']([\d.]+)["']/);
+    const rv = txt.match(/FC_REV\s*=\s*(\d+)/);
+    return m ? { v: m[1], rev: rv ? parseInt(rv[1], 10) : 0 } : null;
   }
 
   async function revisarSilencioso(forzar) {
@@ -45,7 +55,7 @@
     ultimaRevision = Date.now();
     try {
       const v = await versionPublicada();
-      versionNueva = v && esMasNueva(v, versionLocal()) ? v : null;
+      versionNueva = hayNueva(v) ? v.v : null;
       pintarChip();
     } catch (e) { /* sin internet o sin acceso: no pasa nada */ }
   }
@@ -75,7 +85,7 @@
     let v = null;
     try { v = await versionPublicada(); }
     catch (e) { pintarChip(); alert("No pude revisar si hay una versión nueva. Intenta de nuevo en un momento."); return; }
-    versionNueva = v && esMasNueva(v, versionLocal()) ? v : null;
+    versionNueva = hayNueva(v) ? v.v : null;
     pintarChip();
     if (versionNueva) {
       if (confirm("🆕 Hay una versión nueva: v" + versionNueva + "\n(Tú tienes la v" + versionLocal() + ")\n\n¿Actualizar ahora? No se borra ningún dato.")) window.forzarActualizacion();
