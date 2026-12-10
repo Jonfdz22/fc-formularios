@@ -954,6 +954,112 @@ function buscarFormulaPorTexto(query, filtroBase = 'TODAS', filtroMarca = 'TODAS
     .sort((a, b) => b.score - a.score)[0]?.f || null;
 }
 
+
+/* ==================== BUSCAR FÓRMULAS PARECIDAS (Comparar) ==================== */
+window._compMapa = new Map();
+
+/** Si el campo se llenó desde "Parecidas", devuelve esa fórmula exacta (sin adivinar por texto) */
+function _formulaDeCampoComparar(inp) {
+  if (inp.dataset.fk && inp.dataset.fv === inp.value.trim().toUpperCase()) return window._compMapa.get(inp.dataset.fk) || null;
+  return null;
+}
+
+function _textoCampoFormula(f) {
+  const linea = String(f.tipo_pintura || f.linea || 'BASE AGUA').replace('BASE ', '');
+  return `${f.codigo} - ${f.base_color || f.base || 'EXTRA WHITE'} - ${linea}`.toUpperCase();
+}
+
+function _ponerFormulaEnCampo(inp, f, clave) {
+  window._compMapa.set(clave, f);
+  inp.value = _textoCampoFormula(f);
+  inp.dataset.fk = clave;
+  inp.dataset.fv = inp.value.trim().toUpperCase();
+}
+
+// Receta como { tinta: oz por galón }
+function _recetaPorGalon(f) {
+  const r = {};
+  (f.colorantes || []).forEach(c => {
+    const oz = Number(c.oz_galon) || (Number(c.oz_litro) * 4) || (Number(c.oz_cubeta) / 5) || 0;
+    if (!(oz > 0)) return;
+    const k = normalizar(String(c.tinta || '').split('(')[0]);
+    r[k] = (r[k] || 0) + oz;
+  });
+  return r;
+}
+
+// Parecido de recetas (0 a 1): qué parte de las tintas coincide (Bray-Curtis)
+function _parecidoRecetas(a, b) {
+  let minSum = 0, total = 0;
+  new Set([...Object.keys(a), ...Object.keys(b)]).forEach(k => {
+    const x = a[k] || 0, y = b[k] || 0;
+    minSum += Math.min(x, y); total += x + y;
+  });
+  return total > 0 ? (2 * minSum) / total : 0;
+}
+
+function buscarParecidas() {
+  const cont = document.getElementById('parecidasResultado');
+  const inp = document.querySelector('#inputsComparacion .comp-codigo');
+  if (!cont || !inp) return;
+  const q = inp.value.trim().toUpperCase();
+  if (!q) return alert('Escribe o elige arriba la fórmula de referencia (Fórmula 1) para buscar parecidas.');
+  const filtroBase = document.getElementById('compFiltroBase').value;
+  const filtroMarca = document.getElementById('compFiltroMarca').value;
+  const ref = _formulaDeCampoComparar(inp) || buscarFormulaPorTexto(q, filtroBase, filtroMarca);
+  if (!ref) { cont.innerHTML = '<p style="color:var(--alerta);">No encontré esa fórmula. Verifica el código o nombre.</p>'; return; }
+  if (!(ref.colorantes || []).length) { cont.innerHTML = '<p style="color:var(--alerta);">Esa fórmula no tiene tintas, no se puede buscar parecidas.</p>'; return; }
+
+  const labRef = rgbLab(obtenerTonoEstimado(ref).hex);
+  const recRef = _recetaPorGalon(ref);
+  const resultados = [];
+  (window.DATABASE_SW || []).forEach(f => {
+    if (!f || f === ref || !(f.colorantes || []).length) return;
+    const lab = rgbLab(obtenerTonoEstimado(f).hex);
+    if (!lab || !labRef) return;
+    const dE = Math.sqrt((labRef.L - lab.L) ** 2 + (labRef.a - lab.a) ** 2 + (labRef.b - lab.b) ** 2);
+    const pColor = Math.max(0, 1 - dE / 30);
+    const pTintas = _parecidoRecetas(recRef, _recetaPorGalon(f));
+    resultados.push({ f, dE, pColor, pTintas, total: 0.6 * pColor + 0.4 * pTintas });
+  });
+  resultados.sort((a, b) => b.total - a.total);
+  const top = resultados.slice(0, 10);
+  window._parecidas = { ref, top };
+
+  const tonoRef = obtenerTonoEstimado(ref);
+  let html = `<h4 style="color:var(--primario); margin: 18px 0 8px;">🔍 Las 10 más parecidas a <b>${safe(ref.codigo)} — ${safe(ref.nombre || '')}</b></h4>
+    <p class="small-note" style="margin-top:0;">Se buscó en las ${(window.DATABASE_SW || []).length.toLocaleString()} fórmulas (todas las marcas y bases). El % combina el color (60%) y las tintas que lleva (40%).</p>`;
+  html += top.map((r, i) => {
+    const tono = obtenerTonoEstimado(r.f);
+    const pct = Math.round(r.total * 100);
+    const linea = String(r.f.tipo_pintura || '').replace('BASE ', '');
+    return `<div class="parecida-card">
+      <div class="parecida-color" style="background:#${safe(tono.hex)};" title="${safe(tono.etiqueta)}"></div>
+      <div class="parecida-info">
+        <div class="parecida-titulo"><b>${safe(r.f.codigo)}</b> — ${safe(r.f.nombre || '')}</div>
+        <div class="parecida-sub">${safe(r.f.marca || 'SHERWIN WILLIAMS')} · ${safe(linea)} · ${safe(r.f.base_color || '')}</div>
+        <div class="parecida-chips"><span>🎨 Color ${Math.round(r.pColor * 100)}%</span><span>🧪 Tintas ${Math.round(r.pTintas * 100)}%</span></div>
+      </div>
+      <div class="parecida-pct">${pct}%</div>
+      <button type="button" class="btn secundario btn-sm" onclick="compararConParecida(${i})">⚖️ Comparar</button>
+    </div>`;
+  }).join('');
+  cont.innerHTML = html;
+  cont.scrollIntoView({ behavior: 'smooth', block: 'start' });
+}
+
+function compararConParecida(i) {
+  const d = window._parecidas;
+  if (!d || !d.top[i]) return;
+  const inputs = document.querySelectorAll('#inputsComparacion .comp-codigo');
+  if (inputs.length < 2) return;
+  _ponerFormulaEnCampo(inputs[0], d.ref, 'ref');
+  _ponerFormulaEnCampo(inputs[1], d.top[i].f, 'par' + i);
+  hacerComparacion();
+  const res = document.getElementById('comparativaResultado');
+  if (res) res.scrollIntoView({ behavior: 'smooth', block: 'start' });
+}
+
 function agregarCampoComparacion() {
   const actuales = document.querySelectorAll("#inputsComparacion .input-comp").length;
   if (actuales >= 6) return alert("Máximo 6 fórmulas para comparar.");
@@ -986,12 +1092,12 @@ function hacerComparacion() {
   const tamano = parseFloat(document.getElementById("compTamano").value);
   const textoTamano = tamano === 1 ? "1 LT" : tamano === 4 ? "Galón (4 LT)" : "Cubeta (19 LT)";
 
-  const codigos = Array.from(inputs).map(i => i.value.trim().toUpperCase()).filter(Boolean);
-  if (codigos.length < 2) return alert("Escribe al menos 2 fórmulas para comparar.");
+  const llenos = Array.from(inputs).filter(i => i.value.trim());
+  if (llenos.length < 2) return alert("Escribe al menos 2 fórmulas para comparar.");
 
   const formulas = [];
-  codigos.forEach(q => {
-    const f = buscarFormulaPorTexto(q, filtroBase, filtroMarca);
+  llenos.forEach(inp => {
+    const f = _formulaDeCampoComparar(inp) || buscarFormulaPorTexto(inp.value.trim().toUpperCase(), filtroBase, filtroMarca);
     if (f) formulas.push(f);
   });
 

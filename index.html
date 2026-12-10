@@ -13,7 +13,7 @@
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" type="image/png" sizes="192x192" href="icons/icon-192.png">
 <link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
-<link rel="stylesheet" href="app.css?v=14">
+<link rel="stylesheet" href="app.css?v=15">
 </head>
 <body>
 <!-- PANTALLA DE ENTRADA (usuarios). La controla js/auth-service.js -->
@@ -386,7 +386,11 @@
         </div>
       </div>
 
-      <button class="btn exito" onclick="hacerComparacion()" style="margin-top: 10px;">⚖️ Comparar Fórmulas</button>
+      <div class="fila" style="margin-top: 10px; gap: 10px;">
+        <button class="btn exito" onclick="hacerComparacion()">⚖️ Comparar Fórmulas</button>
+        <button class="btn" onclick="buscarParecidas()" title="Busca en todas las fórmulas las más parecidas a la Fórmula 1">🔍 Buscar parecidas</button>
+      </div>
+      <div id="parecidasResultado"></div>
 
       <div id="comparativaResultado" class="comparativa-grid"></div>
       <div id="diferenciasResultado" style="margin-top: 20px;"></div>
@@ -933,24 +937,24 @@
   <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore-compat.js"></script>
 
     <!-- Módulos de la Aplicación -->
-  <script src="js/firebase-config.js?v=30"></script>
-  <script src="js/constants.js?v=30"></script>
-  <script src="js/colores-rgb-data.js?v=30"></script>
-  <script src="js/rgb-model.js?v=30"></script>
-  <script src="js/color-math.js?v=30"></script>
-  <script src="js/paginas-sw.js?v=30"></script>
-  <script src="js/datos-service.js?v=30"></script>
-  <script src="js/storage-service.js?v=30"></script>
-  <script src="js/clients-service.js?v=30"></script>
-  <script src="js/mixer-service.js?v=30"></script>
-  <script src="js/dymo-service.js?v=30"></script>
-  <script src="js/pdf-service.js?v=30"></script>
-  <script src="js/catalog-service.js?v=30"></script>
-  <script src="js/app.js?v=30"></script>
-  <script src="js/auth-service.js?v=30"></script>
-  <script src="js/sync-service.js?v=30"></script>
-  <script src="js/cola-impresion.js?v=30"></script>
-  <script src="js/wakelock-service.js?v=30"></script>
-  <script src="js/actualizar-service.js?v=30"></script>
+  <script src="js/firebase-config.js?v=31"></script>
+  <script src="js/constants.js?v=31"></script>
+  <script src="js/colores-rgb-data.js?v=31"></script>
+  <script src="js/rgb-model.js?v=31"></script>
+  <script src="js/color-math.js?v=31"></script>
+  <script src="js/paginas-sw.js?v=31"></script>
+  <script src="js/datos-service.js?v=31"></script>
+  <script src="js/storage-service.js?v=31"></script>
+  <script src="js/clients-service.js?v=31"></script>
+  <script src="js/mixer-service.js?v=31"></script>
+  <script src="js/dymo-service.js?v=31"></script>
+  <script src="js/pdf-service.js?v=31"></script>
+  <script src="js/catalog-service.js?v=31"></script>
+  <script src="js/app.js?v=31"></script>
+  <script src="js/auth-service.js?v=31"></script>
+  <script src="js/sync-service.js?v=31"></script>
+  <script src="js/cola-impresion.js?v=31"></script>
+  <script src="js/wakelock-service.js?v=31"></script>
+  <script src="js/actualizar-service.js?v=31"></script>
 </body>
 </html>

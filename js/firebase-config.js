@@ -1,6 +1,6 @@
-const FC_VERSION = "1.27";
-const FC_REV = 2;   // sube con cada arreglo que NO cambia el número de versión visible
-const FC_BUILD = "v" + FC_VERSION + " · 10-dic-2026 · Lista de productos, se borra al preparar, código exacto visible";
+const FC_VERSION = "1.28";
+const FC_REV = 1;   // sube con cada arreglo que NO cambia el número de versión visible
+const FC_BUILD = "v" + FC_VERSION + " · 10-dic-2026 · Comparar: buscar fórmulas parecidas";
 /* ==========================================================================
    FC FORMULARIOS V4 — CONEXIÓN A FIREBASE
    Proyecto: fc-formularios-relma (cuenta de Google de la tienda)

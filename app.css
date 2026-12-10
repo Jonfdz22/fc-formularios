@@ -1974,3 +1974,14 @@ button.version-chip { background: transparent; color: inherit; font-family: inhe
 .prod-item:hover, .prod-item:active { background: rgba(14,165,233,.22); }
 .prod-item-limpiar { color: #f87171; }
 .prep-exacto-visible { display: flex !important; flex-direction: row !important; align-items: center; gap: 8px; margin-top: 10px; cursor: pointer; font-size: .92rem; }
+
+/* Comparar: fórmulas parecidas */
+.parecida-card { display: grid; grid-template-columns: 54px 1fr auto; grid-template-areas: "color info pct" "color info btn"; gap: 4px 12px; align-items: center; padding: 10px; margin-bottom: 8px; border: 1px solid var(--borde); border-radius: 12px; background: rgba(148,163,184,.06); }
+.parecida-color { grid-area: color; width: 54px; height: 54px; border-radius: 12px; border: 2px solid rgba(255,255,255,.18); }
+.parecida-info { grid-area: info; min-width: 0; }
+.parecida-titulo { font-size: .95rem; overflow-wrap: anywhere; }
+.parecida-sub { font-size: .78rem; opacity: .7; margin-top: 2px; }
+.parecida-chips { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 6px; font-size: .75rem; }
+.parecida-chips span { padding: 2px 8px; border-radius: 999px; background: rgba(37,168,224,.15); }
+.parecida-pct { grid-area: pct; font-size: 1.25rem; font-weight: 800; color: var(--exito); text-align: right; }
+.parecida-card .btn { grid-area: btn; justify-self: end; }
