@@ -2,7 +2,7 @@
    FC FORMULARIOS V4 — SERVICE WORKER (PWA OFFLINE CACHE)
    ========================================================================== */
 
-const CACHE = 'fc-formularios-v4-shell-28';
+const CACHE = 'fc-formularios-v4-shell-29';
 const CORE = [
   './',
   './index.html',
@@ -14,6 +14,7 @@ const CORE = [
   './js/sync-service.js',
   './js/cola-impresion.js',
   './js/wakelock-service.js',
+  './js/actualizar-service.js',
   './js/constants.js',
   './js/colores-rgb-data.js',
   './js/rgb-model.js',
@@ -52,6 +53,8 @@ self.addEventListener('fetch', event => {
   const req = event.request;
   if (req.method !== 'GET') return;
   const url = new URL(req.url);
+  // Revisión de versión nueva: siempre directo a internet, sin usar lo guardado
+  if (url.origin === self.location.origin && url.searchParams.has('nc')) return;
 
   if (url.origin === self.location.origin) {
     event.respondWith(

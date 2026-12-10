@@ -1,4 +1,5 @@
-const FC_BUILD = "v25 · 10-dic-2026 · Producto primero (Preparar y Convertidor)";
+const FC_VERSION = "1.25";
+const FC_BUILD = "v" + FC_VERSION + " · 10-dic-2026 · Chip de versión que actualiza la app";
 /* ==========================================================================
    FC FORMULARIOS V4 — CONEXIÓN A FIREBASE
    Proyecto: fc-formularios-relma (cuenta de Google de la tienda)
