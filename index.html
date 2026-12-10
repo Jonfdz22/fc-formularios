@@ -13,7 +13,7 @@
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" type="image/png" sizes="192x192" href="icons/icon-192.png">
 <link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
-<link rel="stylesheet" href="app.css?v=11">
+<link rel="stylesheet" href="app.css?v=12">
 </head>
 <body>
 <!-- PANTALLA DE ENTRADA (usuarios). La controla js/auth-service.js -->
@@ -399,11 +399,9 @@
       <label class="prep-buscar-label">Buscar código o nombre:</label>
       <div class="prep-buscar-fila">
         <input type="text" id="prepBuscar" placeholder="Ej. SW-7010 o WHITE DUCK" style="text-transform: uppercase;" name="buscar-codigo-color" autocomplete="off" autocorrect="off" autocapitalize="characters" spellcheck="false" enterkeyhint="search">
-        <button class="btn" onclick="buscarParaPreparar()" aria-label="Buscar">🔍</button>
+        <button type="button" class="btn secundario prep-filtros-btn" id="prepFiltrosToggle" onclick="togglePrepFiltros()" aria-expanded="false" aria-label="Filtros">⚙️<span class="prep-filtros-punto" id="prepFiltrosPunto" hidden></span></button>
       </div>
-      <button type="button" class="prep-filtros-toggle" id="prepFiltrosToggle" onclick="togglePrepFiltros()" aria-expanded="false">
-        <span>⚙️ Filtros</span><span class="prep-filtros-resumen" id="prepFiltrosResumen">Sin filtros</span><span class="prep-filtros-flecha" id="prepFiltrosFlecha">▾</span>
-      </button>
+      <div class="prep-filtros-resumen" id="prepFiltrosResumen" hidden></div>
       <div class="prep-filtros-panel" id="prepFiltrosPanel" hidden>
         <label style="flex-direction: row; align-items: center; gap: 8px; cursor: pointer; font-size: 0.92rem;">
           <input type="checkbox" id="prepCodigoExacto" onchange="try{localStorage.setItem('fc_prep_exacto', this.checked ? '1' : '')}catch(e){} actualizarResumenPrepFiltros(); buscarParaPreparar()"> 🎯 Código exacto (solo el que escribí)
@@ -657,6 +655,10 @@
           <button class="btn secundario" onclick="forzarActualizacion()">🔄 Forzar actualización de la app</button>
           <p class="small-note">Si la app se queda "cargando", la sincronización se traba o sale un error de Firestore, usa este otro botón. No borra tus datos.</p>
           <button class="btn secundario" onclick="repararConexionNube()">🧹 Reparar conexión con la nube</button>
+          <label style="flex-direction:row; align-items:center; gap:10px; cursor:pointer; margin-top:10px;">
+            <input type="checkbox" id="chkPantallaEncendida" checked onchange="alternarPantallaEncendida(this.checked)"> 📱 Mantener la pantalla encendida mientras preparo
+          </label>
+          <p class="small-note" id="notaPantallaEncendida">Solo con la app a la vista y una fórmula desplegada. Si minimizas o cierras la app, el celular se bloquea normal.</p>
           <p class="small-note">Versión de la app en este aparato: <strong id="versionApp"></strong></p>
           <script>window.addEventListener("load",function(){try{document.getElementById("versionApp").textContent=FC_BUILD;}catch(e){}});</script>
         </div>
@@ -916,22 +918,23 @@
   <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore-compat.js"></script>
 
     <!-- Módulos de la Aplicación -->
-  <script src="js/firebase-config.js?v=23"></script>
-  <script src="js/constants.js?v=23"></script>
-  <script src="js/colores-rgb-data.js?v=23"></script>
-  <script src="js/rgb-model.js?v=23"></script>
-  <script src="js/color-math.js?v=23"></script>
-  <script src="js/paginas-sw.js?v=23"></script>
-  <script src="js/datos-service.js?v=23"></script>
-  <script src="js/storage-service.js?v=23"></script>
-  <script src="js/clients-service.js?v=23"></script>
-  <script src="js/mixer-service.js?v=23"></script>
-  <script src="js/dymo-service.js?v=23"></script>
-  <script src="js/pdf-service.js?v=23"></script>
-  <script src="js/catalog-service.js?v=23"></script>
-  <script src="js/app.js?v=23"></script>
-  <script src="js/auth-service.js?v=23"></script>
-  <script src="js/sync-service.js?v=23"></script>
-  <script src="js/cola-impresion.js?v=23"></script>
+  <script src="js/firebase-config.js?v=24"></script>
+  <script src="js/constants.js?v=24"></script>
+  <script src="js/colores-rgb-data.js?v=24"></script>
+  <script src="js/rgb-model.js?v=24"></script>
+  <script src="js/color-math.js?v=24"></script>
+  <script src="js/paginas-sw.js?v=24"></script>
+  <script src="js/datos-service.js?v=24"></script>
+  <script src="js/storage-service.js?v=24"></script>
+  <script src="js/clients-service.js?v=24"></script>
+  <script src="js/mixer-service.js?v=24"></script>
+  <script src="js/dymo-service.js?v=24"></script>
+  <script src="js/pdf-service.js?v=24"></script>
+  <script src="js/catalog-service.js?v=24"></script>
+  <script src="js/app.js?v=24"></script>
+  <script src="js/auth-service.js?v=24"></script>
+  <script src="js/sync-service.js?v=24"></script>
+  <script src="js/cola-impresion.js?v=24"></script>
+  <script src="js/wakelock-service.js?v=24"></script>
 </body>
 </html>

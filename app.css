@@ -1952,3 +1952,8 @@ label.btn.file-button { cursor: pointer; display: inline-flex; align-items: cent
 .prep-filtros-panel .fila { margin-bottom: 0; }
 .prep-filtros-panel select, .prep-filtros-panel label { width: 100%; max-width: 100%; box-sizing: border-box; }
 .prep-filtros-panel label:has(input[type=checkbox]) { width: auto; }
+
+/* Botón de filtros junto al buscador (reemplaza al botón Buscar) */
+.prep-filtros-btn { position: relative; width: 52px; padding: 0; font-size: 1.3rem; flex: none; }
+.prep-filtros-punto { position: absolute; top: 6px; right: 6px; width: 11px; height: 11px; border-radius: 50%; background: var(--primario); border: 2px solid #0b1220; }
+.prep-filtros-resumen { margin-top: 8px; font-size: .85rem; font-weight: 600; color: var(--primario); flex: none; opacity: 1; white-space: normal; }

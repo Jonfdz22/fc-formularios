@@ -1,4 +1,4 @@
-const FC_BUILD = "v23 · 10-dic-2026 · Preparar: filtros plegables";
+const FC_BUILD = "v24 · 10-dic-2026 · Pantalla encendida al preparar + filtros junto al buscador";
 /* ==========================================================================
    FC FORMULARIOS V4 — CONEXIÓN A FIREBASE
    Proyecto: fc-formularios-relma (cuenta de Google de la tienda)

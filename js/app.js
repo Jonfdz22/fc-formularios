@@ -276,8 +276,6 @@ function togglePrepFiltros(forzar) {
   const abrir = typeof forzar === 'boolean' ? forzar : panel.hidden;
   panel.hidden = !abrir;
   if (btn) btn.setAttribute('aria-expanded', abrir ? 'true' : 'false');
-  const fl = document.getElementById('prepFiltrosFlecha');
-  if (fl) fl.textContent = abrir ? '▴' : '▾';
 }
 
 function actualizarResumenPrepFiltros() {
@@ -289,8 +287,10 @@ function actualizarResumenPrepFiltros() {
   if ((document.getElementById('prepFiltroOrigen')?.value || 'TODOS') !== 'TODOS') partes.push(txt('prepFiltroOrigen').replace(/^[^A-Za-zÁÉÍÓÚ]+/, '').replace(/ \(Clientes\)/, ''));
   if ((document.getElementById('prepFiltroMarca')?.value || 'TODAS') !== 'TODAS') partes.push(txt('prepFiltroMarca'));
   if ((document.getElementById('prepFiltroBase')?.value || 'TODAS') !== 'TODAS') partes.push(txt('prepFiltroBase'));
-  el.textContent = partes.length ? partes.join(' · ') : 'Sin filtros';
-  el.classList.toggle('activo', partes.length > 0);
+  el.textContent = partes.length ? '⚙️ Filtros: ' + partes.join(' · ') : '';
+  el.hidden = !partes.length;
+  const punto = document.getElementById('prepFiltrosPunto');
+  if (punto) punto.hidden = !partes.length;
 }
 
 function limpiarPrepFiltros() {
