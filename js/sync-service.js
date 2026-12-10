@@ -302,19 +302,57 @@ function detenerSync() {
 
 /* ==================== CATÁLOGO DE FÁBRICA ==================== */
 
+function hayCatalogoLocal() {
+  return (window.DATABASE_SW || []).some(f => f && !f.esPropia);
+}
+
 function escucharCatalogo() {
-  const unsub = fcDb.collection("catalogo").doc("meta").onSnapshot(snap => {
-    if (!snap.exists) return;
+  const unsub = fcDb.collection("catalogo").doc("meta").onSnapshot(async snap => {
+    if (!snap.exists) { SYNC.errorCatalogo = "El administrador todavía no ha subido el catálogo a la nube."; _pintarEstadoCatalogo(); return; }
     const meta = snap.data();
+    try { await window._respaldoListo; } catch (e) {}   // primero termina de leer lo guardado en este aparato
     const local = localStorage.getItem("fc_catalogo_version") || "";
-    if (String(meta.version) !== local) bajarCatalogo(meta);
-  }, err => console.warn("Catálogo meta:", err && err.code));
+    // Se descarga si hay versión nueva O si este aparato no tiene catálogo (aunque crea tener la versión)
+    if (String(meta.version) !== local || !hayCatalogoLocal()) bajarCatalogo(meta);
+    else _pintarEstadoCatalogo();
+  }, err => {
+    console.warn("Catálogo meta:", err && err.code);
+    SYNC.errorCatalogo = "No se pudo consultar el catálogo (" + ((err && err.code) || "error") + ").";
+    _pintarEstadoCatalogo();
+  });
   SYNC.unsubs.push(unsub);
 }
 
+function _pintarEstadoCatalogo() {
+  const el = document.getElementById("estadoCatalogoLocal");
+  if (!el) return;
+  const n = (window.DATABASE_SW || []).filter(f => f && !f.esPropia).length;
+  el.textContent = n
+    ? "✅ Este aparato tiene " + n.toLocaleString() + " fórmulas de fábrica."
+    : "⚠️ Este aparato no tiene catálogo. " + (SYNC.errorCatalogo || "Toca el botón para descargarlo.");
+}
+
+/** Botón manual: descarga el catálogo de la nube ahora mismo (para cualquier usuario) */
+async function descargarCatalogoAhora() {
+  if (typeof fcDb === "undefined" || !fcDb || !(typeof fcAuth !== "undefined" && fcAuth && fcAuth.currentUser)) {
+    return alert("Primero inicia sesión y revisa que tengas internet.");
+  }
+  try {
+    const snap = await fcDb.collection("catalogo").doc("meta").get();
+    if (!snap.exists) return alert("El administrador todavía no ha subido el catálogo a la nube.\n\nSi eres el administrador: Configuración → Nube → ⬆️ Subir catálogo de fábrica.");
+    localStorage.removeItem("fc_catalogo_version");
+    const ok = await bajarCatalogo(snap.data());
+    if (!ok) alert("❌ No se pudo descargar el catálogo:\n" + (SYNC.errorCatalogo || "error desconocido") + "\n\nRevisa tu internet e intenta de nuevo.");
+  } catch (e) {
+    alert("❌ No se pudo descargar el catálogo:\n" + (e.code || "") + " " + (e.message || e));
+  }
+  _pintarEstadoCatalogo();
+}
+
 async function bajarCatalogo(meta) {
-  if (SYNC.bajandoCatalogo) return;
+  if (SYNC.bajandoCatalogo) return false;
   SYNC.bajandoCatalogo = true;
+  SYNC.errorCatalogo = "";
   try {
     _estadoNube("⬇️ Descargando catálogo…");
     if (typeof mostrarToast === "function") mostrarToast("⬇️ Descargando catálogo nuevo…");
@@ -344,9 +382,14 @@ async function bajarCatalogo(meta) {
     ["actualizarResumenDB", "llenarDatalistComparar", "renderGestorCatalogo", "actualizarDashboard"].forEach(fn => {
       try { if (typeof window[fn] === "function") window[fn](); } catch (e) {}
     });
+    _pintarEstadoCatalogo();
+    return true;
   } catch (e) {
     console.warn("Catálogo:", e);
+    SYNC.errorCatalogo = (e.code ? e.code + " · " : "") + (e.message || e);
     _estadoNube("⚠️ No se pudo descargar el catálogo: " + (e.message || e));
+    _pintarEstadoCatalogo();
+    return false;
   } finally {
     SYNC.bajandoCatalogo = false;
   }

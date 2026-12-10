@@ -1,5 +1,5 @@
-const FC_VERSION = "1.25";
-const FC_BUILD = "v" + FC_VERSION + " · 10-dic-2026 · Chip de versión que actualiza la app";
+const FC_VERSION = "1.26";
+const FC_BUILD = "v" + FC_VERSION + " · 10-dic-2026 · Catálogo: recuperación en celulares y botón de descarga";
 /* ==========================================================================
    FC FORMULARIOS V4 — CONEXIÓN A FIREBASE
    Proyecto: fc-formularios-relma (cuenta de Google de la tienda)

@@ -91,39 +91,28 @@ function guardarEnStorage(clave, valor) {
  * Recupera datos desde IndexedDB si localStorage fue borrado accidentalmente.
  */
 async function recuperarRespaldoLocal() {
-  try {
-    let changed = false;
-    if (!localStorage.getItem('fc_conv_db')) {
-      const db = await idbGet('fc_conv_db');
-      if (db) {
-        window.DATABASE_SW = JSON.parse(db);
-        localStorage.setItem('fc_conv_db', db);
-        changed = true;
-      }
+  // En celulares localStorage tiene poco espacio (~5 MB) y el catálogo pesa ~9 MB:
+  // si no cabe, los datos se quedan en IndexedDB y aquí se recuperan sin que un error corte lo demás.
+  let changed = false;
+  const recuperar = async (clave, asignar) => {
+    try {
+      if (localStorage.getItem(clave)) return;
+      const crudo = await idbGet(clave);
+      if (!crudo) return;
+      asignar(JSON.parse(crudo));
+      changed = true;
+      try { localStorage.setItem(clave, crudo); } catch (e) { /* no cabe en localStorage: queda en IndexedDB */ }
+    } catch (e) {
+      console.warn('No se pudo recuperar', clave, e);
     }
-    if (!localStorage.getItem('fc_hist_prep')) {
-      const h = await idbGet('fc_hist_prep');
-      if (h) {
-        window.HISTORIAL_PREP = JSON.parse(h);
-        localStorage.setItem('fc_hist_prep', h);
-        changed = true;
-      }
-    }
-    if (!localStorage.getItem('fc_formulas_propias')) {
-      const fp = await idbGet('fc_formulas_propias');
-      if (fp) {
-        window.FORMULAS_PROPIAS = JSON.parse(fp);
-        localStorage.setItem('fc_formulas_propias', fp);
-        changed = true;
-      }
-    }
-    if (changed) {
-      if (typeof actualizarResumenDB === 'function') actualizarResumenDB();
-      if (typeof aplicarFiltrosHistorial === 'function') aplicarFiltrosHistorial();
-      if (typeof actualizarDashboard === 'function') actualizarDashboard();
-    }
-  } catch (e) {
-    console.warn('No se pudo recuperar respaldo local:', e);
+  };
+  await recuperar('fc_conv_db', v => { window.DATABASE_SW = v; });
+  await recuperar('fc_hist_prep', v => { window.HISTORIAL_PREP = v; });
+  await recuperar('fc_formulas_propias', v => { window.FORMULAS_PROPIAS = v; });
+  if (changed) {
+    ['actualizarResumenDB', 'aplicarFiltrosHistorial', 'actualizarDashboard', 'llenarDatalistComparar'].forEach(fn => {
+      try { if (typeof window[fn] === 'function') window[fn](); } catch (e) {}
+    });
   }
 }
 

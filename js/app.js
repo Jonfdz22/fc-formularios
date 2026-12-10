@@ -1335,6 +1335,7 @@ function eliminarRegistroHistorial(i) {
 /* ==================== RESUMEN Y DASHBOARD ==================== */
 
 function actualizarResumenDB() {
+  if (typeof _pintarEstadoCatalogo === "function") _pintarEstadoCatalogo();
   const cont = document.getElementById("resumenDB");
   if (!cont) return;
 
@@ -1342,7 +1343,8 @@ function actualizarResumenDB() {
     cont.innerHTML = `
       <div style="text-align:center; padding: 30px; background: rgba(128,128,128,0.05); border-radius: 10px; border: 1px dashed var(--borde);">
         <h3 style="color: var(--txt-suave); margin-bottom: 5px;">No hay fórmulas cargadas</h3>
-        <p style="font-size: 0.9rem; color: var(--txt-suave);">Importa un archivo JSON en Configuración → Importar, exportar y respaldos.</p>
+        <p style="font-size: 0.9rem; color: var(--txt-suave);">Si ya hay catálogo en la nube, descárgalo aquí. Si eres el administrador, también puedes importar un archivo en Configuración → Datos.</p>
+        <button class="btn exito" style="margin-top:10px;" onclick="descargarCatalogoAhora()">⬇️ Descargar catálogo de la nube</button>
       </div>`;
     return;
   }
@@ -1570,7 +1572,7 @@ document.addEventListener("DOMContentLoaded", () => {
   }
 
   // Intentar sincronizar datos locales desde IndexedDB si faltan
-  recuperarRespaldoLocal();
+  window._respaldoListo = recuperarRespaldoLocal();
 
   // Render inicial de vistas con protección de errores aislada
   try { actualizarDashboard(); } catch (e) { console.warn("Dashboard:", e); }
