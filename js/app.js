@@ -268,6 +268,55 @@ function buscarParaPreparar() {
   }
 }
 
+
+/* ==================== PRODUCTO PRIMERO (Sherwin-Williams) ====================
+   El producto define la línea: Base Agua o Base Solvente. Al elegirlo solo se muestran
+   las fórmulas de Sherwin-Williams de esa línea y el producto se pone solo en la etiqueta. */
+const PRODUCTOS_POR_LINEA = {
+  "BASE AGUA": ["SUPER KEM-TONE MATE", "SUPER KEM-TONE SATIN", "KEM-TONE MATE", "KEM-TONE SATIN", "EVOLUCION MATE", "EVOLUCION SATIN", "PROCRAFT", "CENTINELA", "VINIL-ACRILICA"],
+  "BASE SOLVENTE": ["METALEX", "METALEX BASE METALICA", "P.A.B", "A-12", "PROMAX POLIURETANO", "PROMAX EPOXICO"],
+  "AMBAS": ["EVOLUCION ESMALTE", "EZ-COLOR"]
+};
+
+function lineaDeProducto(prod) {
+  for (const linea of ["BASE AGUA", "BASE SOLVENTE"]) if (PRODUCTOS_POR_LINEA[linea].includes(prod)) return linea;
+  return "TODAS";
+}
+
+function llenarSelectsProducto() {
+  const opt = p => `<option value="${safe(p)}">${safe(p)}</option>`;
+  const html = '<option value="">— Cualquier producto —</option>'
+    + `<optgroup label="💧 Base Agua">${PRODUCTOS_POR_LINEA["BASE AGUA"].map(opt).join("")}</optgroup>`
+    + `<optgroup label="🛢️ Base Solvente">${PRODUCTOS_POR_LINEA["BASE SOLVENTE"].map(opt).join("")}</optgroup>`
+    + `<optgroup label="Otros (agua o solvente)">${PRODUCTOS_POR_LINEA["AMBAS"].map(opt).join("")}</optgroup>`;
+  ["prepProducto", "convProductoFiltro"].forEach(id => {
+    const sel = document.getElementById(id);
+    if (!sel) return;
+    sel.innerHTML = html;
+    try { sel.value = localStorage.getItem("fc_producto_" + id) || ""; } catch (e) {}
+  });
+}
+
+function _aplicarProductoAFiltros(selId, idMarca, idLinea) {
+  const prod = document.getElementById(selId)?.value || "";
+  try { localStorage.setItem("fc_producto_" + selId, prod); } catch (e) {}
+  const set = (id, v) => { const e = document.getElementById(id); if (e) e.value = v; };
+  if (prod) { set(idMarca, "SHERWIN WILLIAMS"); set(idLinea, lineaDeProducto(prod)); }
+  else { set(idMarca, "TODAS"); set(idLinea, "TODAS"); }
+  return prod;
+}
+
+function cambiarProductoPrep() {
+  _aplicarProductoAFiltros("prepProducto", "prepFiltroMarca", "prepFiltroBase");
+  actualizarResumenPrepFiltros();
+  buscarParaPreparar();
+}
+
+function cambiarProductoConv() {
+  _aplicarProductoAFiltros("convProductoFiltro", "filtroMarcaBusqueda", "filtroLineaBusqueda");
+  buscarSW();
+}
+
 /* ==================== FILTROS PLEGABLES DE PREPARAR ==================== */
 function togglePrepFiltros(forzar) {
   const panel = document.getElementById('prepFiltrosPanel');
@@ -295,7 +344,8 @@ function actualizarResumenPrepFiltros() {
 
 function limpiarPrepFiltros() {
   const set = (id, v) => { const e = document.getElementById(id); if (e) e.value = v; };
-  set('prepFiltroOrigen', 'TODOS'); set('prepFiltroMarca', 'TODAS'); set('prepFiltroBase', 'TODAS');
+  set('prepFiltroOrigen', 'TODOS'); set('prepFiltroMarca', 'TODAS'); set('prepFiltroBase', 'TODAS'); set('prepProducto', '');
+  try { localStorage.setItem('fc_producto_prepProducto', ''); } catch (e) {}
   const chk = document.getElementById('prepCodigoExacto');
   if (chk) { chk.checked = false; try { localStorage.setItem('fc_prep_exacto', ''); } catch (e) {} }
   actualizarResumenPrepFiltros();
@@ -374,7 +424,7 @@ function generarHTMLPreparar(f, i) {
         
         <div class="fila">
           <label style="flex: 1.2;">Producto:
-            <input type="text" id="prod-${i}" list="listaProductosDatalist" placeholder="Selecciona o escribe producto..." style="text-transform: uppercase;">
+            <input type="text" id="prod-${i}" list="listaProductosDatalist" value="${safe(document.getElementById('prepProducto')?.value || '')}" placeholder="Selecciona o escribe producto..." style="text-transform: uppercase;">
           </label>
           <label style="flex: 1.2;">👥 Cliente:
             <input type="text" id="cliente-${i}" list="listaClientesDatalist" placeholder="Selecciona o escribe cliente...">
@@ -694,6 +744,9 @@ function cargarFormulaSW(unidad, index) {
     document.getElementById("convNombre").value = formula.nombre;
     document.getElementById("convMarca").value = formula.marca || "SHERWIN WILLIAMS";
     document.getElementById("convBase").value = formula.tipo_pintura === "BASE SOLVENTE" ? "BASE SOLVENTE" : "BASE AGUA";
+    const prodSel = document.getElementById("convProductoFiltro")?.value;
+    const inProd = document.getElementById("convProducto");
+    if (prodSel && inProd && !inProd.value.trim()) inProd.value = prodSel;
     document.getElementById("convTamano").value = unidad === 'LITRO' ? "1" : (unidad === 'GALON' ? "4" : "19");
   }
   ejecutarConversion();
@@ -1553,6 +1606,9 @@ document.addEventListener("DOMContentLoaded", () => {
   // Escuchar inputs con debounce para fluidez en teclados móviles
   document.getElementById('prepBuscar')?.addEventListener('input', buscarParaPrepararDebounced);
   try { const chk = document.getElementById('prepCodigoExacto'); if (chk && localStorage.getItem('fc_prep_exacto') === '1') chk.checked = true; } catch (e) {}
+  llenarSelectsProducto();
+  if (document.getElementById('prepProducto')?.value) { const _p = document.getElementById('prepProducto').value; const _s = (id, v) => { const e = document.getElementById(id); if (e) e.value = v; }; _s('prepFiltroMarca', 'SHERWIN WILLIAMS'); _s('prepFiltroBase', lineaDeProducto(_p)); }
+  if (document.getElementById('convProductoFiltro')?.value) { const _p = document.getElementById('convProductoFiltro').value; const _s = (id, v) => { const e = document.getElementById(id); if (e) e.value = v; }; _s('filtroMarcaBusqueda', 'SHERWIN WILLIAMS'); _s('filtroLineaBusqueda', lineaDeProducto(_p)); }
   actualizarResumenPrepFiltros();
   const cerrarTecladoAlBuscar = (id, fn) => document.getElementById(id)?.addEventListener('keydown', ev => { if (ev.key === 'Enter') { ev.preventDefault(); ev.target.blur(); fn(); } });
   cerrarTecladoAlBuscar('prepBuscar', buscarParaPreparar);
