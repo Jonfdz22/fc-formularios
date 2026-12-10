@@ -484,6 +484,7 @@ async function dispararDYMOOriginal() {
     }
 
     if (typeof aplicarFiltrosHistorial === 'function') aplicarFiltrosHistorial();
+    if (typeof limpiarProductoTrasPreparar === 'function') limpiarProductoTrasPreparar();
     cerrarModalEtiqueta();
     if (typeof mostrarToast === 'function') mostrarToast(`✅ ${cantidad} etiqueta(s) enviada(s) a DYMO`);
 
@@ -514,6 +515,7 @@ function usarImpresionNormal() {
   if (typeof aplicarFiltrosHistorial === 'function') aplicarFiltrosHistorial();
   setTimeout(() => {
     window.print();
+    if (typeof limpiarProductoTrasPreparar === 'function') limpiarProductoTrasPreparar();
     cerrarModalEtiqueta();
   }, 250);
 }

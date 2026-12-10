@@ -96,7 +96,7 @@ function _vigilarPedido(ref, id, etq) {
     } else if (d.estado === "impreso") {
       unsub();
       if (typeof mostrarToast === "function") mostrarToast(`✅ ${etq.contador || "Etiqueta"}: impresa en la PC`);
-      if (esActual) cerrarModalEtiqueta();
+      if (esActual) { if (typeof limpiarProductoTrasPreparar === 'function') limpiarProductoTrasPreparar(); cerrarModalEtiqueta(); }
     } else if (d.estado === "error") {
       unsub();
       if (esActual) { reiniciarEstadoEnvioPC(); }

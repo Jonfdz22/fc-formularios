@@ -294,6 +294,81 @@ function pasaFiltroProducto(f, producto) {
   return (f.tipo_pintura || f.linea || "BASE AGUA") === linea;
 }
 
+
+/* ==================== LISTA DESPLEGABLE DE PRODUCTOS (también se puede escribir) ==================== */
+function _gruposProductos() {
+  const conocidos = new Set([...PRODUCTOS_POR_LINEA["BASE AGUA"], ...PRODUCTOS_POR_LINEA["BASE SOLVENTE"]]);
+  const otros = (typeof LISTA_PRODUCTOS !== "undefined" ? LISTA_PRODUCTOS : []).filter(p => !conocidos.has(p));
+  return [
+    ["💧 Base Agua", PRODUCTOS_POR_LINEA["BASE AGUA"]],
+    ["🛢️ Base Solvente", PRODUCTOS_POR_LINEA["BASE SOLVENTE"]],
+    ["Otros", otros]
+  ];
+}
+
+function _pintarListaProductos(id, todos) {
+  const lista = document.getElementById(id + "-lista");
+  const input = document.getElementById(id);
+  if (!lista || !input) return false;
+  const q = todos ? "" : normalizar(input.value);
+  let html = input.value.trim() ? '<button type="button" class="prod-item prod-item-limpiar" data-v="">✖ Sin producto</button>' : "";
+  let hay = false;
+  _gruposProductos().forEach(([titulo, items]) => {
+    const vis = items.filter(p => !q || normalizar(p).includes(q));
+    if (!vis.length) return;
+    hay = true;
+    html += `<div class="prod-grupo">${titulo}</div>` + vis.map(p => `<button type="button" class="prod-item" data-v="${safe(p)}">${safe(p)}</button>`).join("");
+  });
+  lista.innerHTML = html;
+  return hay;
+}
+
+function mostrarListaProductos(id) {
+  const input = document.getElementById(id);
+  if (!input || input.value.trim()) return;      // al tocar el campo vacío se despliega la lista
+  const lista = document.getElementById(id + "-lista");
+  if (_pintarListaProductos(id, true) && lista) lista.hidden = false;
+}
+
+function alternarListaProductos(id) {
+  const lista = document.getElementById(id + "-lista");
+  if (!lista) return;
+  if (!lista.hidden) { lista.hidden = true; return; }
+  if (_pintarListaProductos(id, true)) lista.hidden = false;
+}
+
+function limpiarProductoTrasPreparar() {
+  ["prepProducto", "convProducto"].forEach(id => { const e = document.getElementById(id); if (e) e.value = ""; });
+  document.querySelectorAll(".prod-combo-lista").forEach(l => { l.hidden = true; });
+}
+
+function iniciarListasProductos() {
+  ["prepProducto", "convProducto"].forEach(id => {
+    const input = document.getElementById(id);
+    const lista = document.getElementById(id + "-lista");
+    if (!input || !lista) return;
+    input.addEventListener("input", () => {
+      const hay = _pintarListaProductos(id, false);
+      lista.hidden = !hay;
+      if (id === "prepProducto") buscarParaPrepararDebounced(); else buscarSWDebounced();
+    });
+    // pointerdown (y no click) para que el campo no pierda el foco antes de elegir
+    lista.addEventListener("pointerdown", ev => {
+      const b = ev.target.closest(".prod-item");
+      if (!b) return;
+      ev.preventDefault();
+      input.value = b.dataset.v || "";
+      lista.hidden = true;
+      input.blur();
+      if (id === "prepProducto") buscarParaPreparar(); else buscarSW();
+    });
+  });
+  document.addEventListener("pointerdown", ev => {
+    if (ev.target.closest(".prod-combo")) return;
+    document.querySelectorAll(".prod-combo-lista").forEach(l => { l.hidden = true; });
+  });
+}
+
 /* ==================== FILTROS PLEGABLES DE PREPARAR ==================== */
 function togglePrepFiltros(forzar) {
   const panel = document.getElementById('prepFiltrosPanel');
@@ -309,7 +384,6 @@ function actualizarResumenPrepFiltros() {
   if (!el) return;
   const txt = id => { const s = document.getElementById(id); return s && s.selectedIndex >= 0 ? s.options[s.selectedIndex].text : ''; };
   const partes = [];
-  if (document.getElementById('prepCodigoExacto')?.checked) partes.push('🎯 Exacto');
   if ((document.getElementById('prepFiltroOrigen')?.value || 'TODOS') !== 'TODOS') partes.push(txt('prepFiltroOrigen').replace(/^[^A-Za-zÁÉÍÓÚ]+/, '').replace(/ \(Clientes\)/, ''));
   if ((document.getElementById('prepFiltroMarca')?.value || 'TODAS') !== 'TODAS') partes.push(txt('prepFiltroMarca'));
   if ((document.getElementById('prepFiltroBase')?.value || 'TODAS') !== 'TODAS') partes.push(txt('prepFiltroBase'));
@@ -322,8 +396,6 @@ function actualizarResumenPrepFiltros() {
 function limpiarPrepFiltros() {
   const set = (id, v) => { const e = document.getElementById(id); if (e) e.value = v; };
   set('prepFiltroOrigen', 'TODOS'); set('prepFiltroMarca', 'TODAS'); set('prepFiltroBase', 'TODAS');;
-  const chk = document.getElementById('prepCodigoExacto');
-  if (chk) { chk.checked = false; try { localStorage.setItem('fc_prep_exacto', ''); } catch (e) {} }
   actualizarResumenPrepFiltros();
   buscarParaPreparar();
 }
@@ -1585,6 +1657,7 @@ document.addEventListener("DOMContentLoaded", () => {
   // Escuchar inputs con debounce para fluidez en teclados móviles
   document.getElementById('prepBuscar')?.addEventListener('input', buscarParaPrepararDebounced);
   try { const chk = document.getElementById('prepCodigoExacto'); if (chk && localStorage.getItem('fc_prep_exacto') === '1') chk.checked = true; } catch (e) {}
+  iniciarListasProductos();
   actualizarResumenPrepFiltros();
   const cerrarTecladoAlBuscar = (id, fn) => document.getElementById(id)?.addEventListener('keydown', ev => { if (ev.key === 'Enter') { ev.preventDefault(); ev.target.blur(); fn(); } });
   cerrarTecladoAlBuscar('prepBuscar', buscarParaPreparar);

@@ -1,5 +1,5 @@
-const FC_VERSION = "1.27";
-const FC_BUILD = "v" + FC_VERSION + " · 10-dic-2026 · Producto: lista + escribir, filtra solo Sherwin";
+const FC_VERSION = "1.28";
+const FC_BUILD = "v" + FC_VERSION + " · 10-dic-2026 · Lista de productos, se borra al preparar, código exacto visible";
 /* ==========================================================================
    FC FORMULARIOS V4 — CONEXIÓN A FIREBASE
    Proyecto: fc-formularios-relma (cuenta de Google de la tienda)

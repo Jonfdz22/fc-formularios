@@ -1963,3 +1963,14 @@ button.version-chip { background: transparent; color: inherit; font-family: inhe
 .version-chip.hay-nueva { background: #f59e0b; color: #1c1400; border-color: #f59e0b; animation: latidoVersion 1.6s ease-in-out infinite; }
 @keyframes latidoVersion { 50% { transform: scale(1.06); } }
 @media (max-width: 420px) { .version-chip { display: inline-block !important; padding: 4px 9px; font-size: 0.7rem; } }
+
+/* Producto: campo con lista desplegable (se puede elegir o escribir) */
+.prod-combo { position: relative; display: flex; gap: 6px; align-items: stretch; }
+.prod-combo input { flex: 1; min-width: 0; margin-top: 0 !important; }
+.prod-combo-btn { width: 48px; flex: none; border: 1px solid var(--borde); border-radius: 10px; background: rgba(148,163,184,.12); color: inherit; font-size: 1.2rem; cursor: pointer; touch-action: manipulation; }
+.prod-combo-lista { position: absolute; z-index: 60; left: 0; right: 0; top: calc(100% + 4px); max-height: 46vh; overflow-y: auto; -webkit-overflow-scrolling: touch; background: var(--fondo-suave, #121d30); border: 1px solid var(--primario); border-radius: 12px; box-shadow: 0 12px 30px rgba(0,0,0,.45); padding: 6px; }
+.prod-grupo { font-size: .75rem; font-weight: 800; letter-spacing: .04em; opacity: .7; padding: 8px 10px 4px; }
+.prod-item { display: block; width: 100%; text-align: left; padding: 12px 12px; border: none; border-radius: 8px; background: transparent; color: inherit; font: inherit; font-weight: 600; cursor: pointer; touch-action: manipulation; }
+.prod-item:hover, .prod-item:active { background: rgba(14,165,233,.22); }
+.prod-item-limpiar { color: #f87171; }
+.prep-exacto-visible { display: flex !important; flex-direction: row !important; align-items: center; gap: 8px; margin-top: 10px; cursor: pointer; font-size: .92rem; }

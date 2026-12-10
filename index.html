@@ -13,7 +13,7 @@
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" type="image/png" sizes="192x192" href="icons/icon-192.png">
 <link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
-<link rel="stylesheet" href="app.css?v=13">
+<link rel="stylesheet" href="app.css?v=14">
 </head>
 <body>
 <!-- PANTALLA DE ENTRADA (usuarios). La controla js/auth-service.js -->
@@ -87,7 +87,11 @@
     <div class="panel">
       <h3>🔍 Buscar Fórmula</h3>
       <label style="margin-bottom: 10px;">🎨 Producto:
-        <input type="text" id="convProducto" list="listaProductosDatalist" placeholder="Selecciona o escribe producto..." style="text-transform: uppercase;" autocomplete="off" oninput="buscarSWDebounced()">
+        <div class="prod-combo">
+          <input type="text" id="convProducto" placeholder="Elige o escribe" style="text-transform: uppercase;" autocomplete="off" autocorrect="off" spellcheck="false" onfocus="mostrarListaProductos('convProducto')">
+          <button type="button" class="prod-combo-btn" onclick="alternarListaProductos('convProducto')" aria-label="Ver lista de productos">▾</button>
+          <div class="prod-combo-lista" id="convProducto-lista" hidden></div>
+        </div>
         <span class="small-note" style="margin:0;">Si es de Base Agua o Solvente, solo filtra las fórmulas de Sherwin.</span>
       </label>
       <div class="fila">
@@ -398,7 +402,11 @@
         <button class="btn exito btn-sm" onclick="abrirNuevaFormulaPropia()">➕ Capturar Fórmula Propia</button>
       </div>
       <label class="prep-buscar-label">🎨 Producto:
-        <input type="text" id="prepProducto" list="listaProductosDatalist" placeholder="Selecciona o escribe producto..." style="text-transform: uppercase;" autocomplete="off" oninput="buscarParaPrepararDebounced()">
+        <div class="prod-combo">
+          <input type="text" id="prepProducto" placeholder="Elige o escribe" style="text-transform: uppercase;" autocomplete="off" autocorrect="off" spellcheck="false" onfocus="mostrarListaProductos('prepProducto')">
+          <button type="button" class="prod-combo-btn" onclick="alternarListaProductos('prepProducto')" aria-label="Ver lista de productos">▾</button>
+          <div class="prod-combo-lista" id="prepProducto-lista" hidden></div>
+        </div>
         <span class="small-note" style="margin:0;">Si es de Base Agua o Solvente, solo filtra las fórmulas de Sherwin.</span>
       </label>
       <label class="prep-buscar-label" style="margin-top:10px;">Buscar código o nombre:</label>
@@ -406,11 +414,11 @@
         <input type="text" id="prepBuscar" placeholder="Ej. SW-7010 o WHITE DUCK" style="text-transform: uppercase;" name="buscar-codigo-color" autocomplete="off" autocorrect="off" autocapitalize="characters" spellcheck="false" enterkeyhint="search">
         <button type="button" class="btn secundario prep-filtros-btn" id="prepFiltrosToggle" onclick="togglePrepFiltros()" aria-expanded="false" aria-label="Filtros">⚙️<span class="prep-filtros-punto" id="prepFiltrosPunto" hidden></span></button>
       </div>
+      <label class="prep-exacto-visible">
+        <input type="checkbox" id="prepCodigoExacto" onchange="try{localStorage.setItem('fc_prep_exacto', this.checked ? '1' : '')}catch(e){} buscarParaPreparar()"> 🎯 Código exacto (solo el que escribí)
+      </label>
       <div class="prep-filtros-resumen" id="prepFiltrosResumen" hidden></div>
       <div class="prep-filtros-panel" id="prepFiltrosPanel" hidden>
-        <label style="flex-direction: row; align-items: center; gap: 8px; cursor: pointer; font-size: 0.92rem;">
-          <input type="checkbox" id="prepCodigoExacto" onchange="try{localStorage.setItem('fc_prep_exacto', this.checked ? '1' : '')}catch(e){} actualizarResumenPrepFiltros(); buscarParaPreparar()"> 🎯 Código exacto (solo el que escribí)
-        </label>
         <div class="fila">
           <label>Origen:
             <select id="prepFiltroOrigen" onchange="actualizarResumenPrepFiltros(); buscarParaPreparar()">
@@ -925,24 +933,24 @@
   <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore-compat.js"></script>
 
     <!-- Módulos de la Aplicación -->
-  <script src="js/firebase-config.js?v=28"></script>
-  <script src="js/constants.js?v=28"></script>
-  <script src="js/colores-rgb-data.js?v=28"></script>
-  <script src="js/rgb-model.js?v=28"></script>
-  <script src="js/color-math.js?v=28"></script>
-  <script src="js/paginas-sw.js?v=28"></script>
-  <script src="js/datos-service.js?v=28"></script>
-  <script src="js/storage-service.js?v=28"></script>
-  <script src="js/clients-service.js?v=28"></script>
-  <script src="js/mixer-service.js?v=28"></script>
-  <script src="js/dymo-service.js?v=28"></script>
-  <script src="js/pdf-service.js?v=28"></script>
-  <script src="js/catalog-service.js?v=28"></script>
-  <script src="js/app.js?v=28"></script>
-  <script src="js/auth-service.js?v=28"></script>
-  <script src="js/sync-service.js?v=28"></script>
-  <script src="js/cola-impresion.js?v=28"></script>
-  <script src="js/wakelock-service.js?v=28"></script>
-  <script src="js/actualizar-service.js?v=28"></script>
+  <script src="js/firebase-config.js?v=29"></script>
+  <script src="js/constants.js?v=29"></script>
+  <script src="js/colores-rgb-data.js?v=29"></script>
+  <script src="js/rgb-model.js?v=29"></script>
+  <script src="js/color-math.js?v=29"></script>
+  <script src="js/paginas-sw.js?v=29"></script>
+  <script src="js/datos-service.js?v=29"></script>
+  <script src="js/storage-service.js?v=29"></script>
+  <script src="js/clients-service.js?v=29"></script>
+  <script src="js/mixer-service.js?v=29"></script>
+  <script src="js/dymo-service.js?v=29"></script>
+  <script src="js/pdf-service.js?v=29"></script>
+  <script src="js/catalog-service.js?v=29"></script>
+  <script src="js/app.js?v=29"></script>
+  <script src="js/auth-service.js?v=29"></script>
+  <script src="js/sync-service.js?v=29"></script>
+  <script src="js/cola-impresion.js?v=29"></script>
+  <script src="js/wakelock-service.js?v=29"></script>
+  <script src="js/actualizar-service.js?v=29"></script>
 </body>
 </html>
