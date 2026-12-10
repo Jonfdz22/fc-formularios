@@ -139,21 +139,33 @@ function buscarSW() {
     return;
   }
 
-  const hits = (window.DATABASE_SW || [])
-    .map(f => ({ f, score: coincidenciaTexto(f, q) }))
-    .filter(x => x.score > 0)
-    .filter(x => (brand === 'TODAS' || (x.f.marca || 'SHERWIN WILLIAMS') === brand) && (line === 'TODAS' || x.f.tipo_pintura === line))
-    .sort((a, b) => b.score - a.score)
-    .slice(0, 80)
-    .map(x => x.f);
+  const filtrosOk = f => (brand === 'TODAS' || (f.marca || 'SHERWIN WILLIAMS') === brand) && (line === 'TODAS' || f.tipo_pintura === line);
+  const exacto = document.getElementById('convCodigoExacto')?.checked;
+  let hits;
+  if (exacto) {
+    // Solo las fórmulas cuyo código es idéntico a lo escrito (con o sin "SW")
+    const nq = normalizar(q);
+    hits = (window.DATABASE_SW || []).filter(f => {
+      const nc = normalizar(f.codigo);
+      return (nc === nq || nc === 'SW' + nq) && filtrosOk(f);
+    }).slice(0, 80);
+  } else {
+    hits = (window.DATABASE_SW || [])
+      .map(f => ({ f, score: coincidenciaTexto(f, q) }))
+      .filter(x => x.score > 0)
+      .filter(x => filtrosOk(x.f))
+      .sort((a, b) => b.score - a.score)
+      .slice(0, 80)
+      .map(x => x.f);
+  }
 
   if (!hits.length) {
-    if (msg) msg.textContent = 'No se encontraron coincidencias. Prueba solo con parte del código o nombre.';
+    if (msg) msg.textContent = exacto ? 'No existe ese código exacto. Desmarca "Código exacto" para ver coincidencias parecidas.' : 'No se encontraron coincidencias. Prueba solo con parte del código o nombre.';
     if (cont) cont.style.display = 'none';
     return;
   }
 
-  if (msg) msg.textContent = `${hits.length} coincidencia(s) encontrada(s).`;
+  if (msg) msg.textContent = exacto ? `${hits.length} fórmula(s) con ese código.` : `${hits.length} coincidencia(s) encontrada(s).`;
   window.busquedaActual = hits;
 
   if (cont) {
@@ -1506,5 +1518,6 @@ document.addEventListener("DOMContentLoaded", () => {
   // Escuchar inputs con debounce para fluidez en teclados móviles
   document.getElementById('prepBuscar')?.addEventListener('input', buscarParaPrepararDebounced);
   try { const chk = document.getElementById('prepCodigoExacto'); if (chk && localStorage.getItem('fc_prep_exacto') === '1') chk.checked = true; } catch (e) {}
+  try { const chkC = document.getElementById('convCodigoExacto'); if (chkC && localStorage.getItem('fc_conv_exacto') === '0') chkC.checked = false; } catch (e) {}
   document.getElementById('inputBuscarSW')?.addEventListener('input', buscarSWDebounced);
 });

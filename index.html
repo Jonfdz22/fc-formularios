@@ -109,6 +109,9 @@
           <button class="btn" onclick="buscarSW()" style="width: 100%;">Buscar</button>
         </label>
       </div>
+      <label style="flex-direction: row; align-items: center; gap: 8px; margin-top: 8px; cursor: pointer; font-size: 0.92rem;">
+        <input type="checkbox" id="convCodigoExacto" checked onchange="try{localStorage.setItem('fc_conv_exacto', this.checked ? '1' : '0')}catch(e){} buscarSW()"> 🎯 Código exacto (solo el que escribí)
+      </label>
       <div id="msgBusqueda" style="color: var(--alerta); font-size: 0.9rem; margin-top: 5px;"></div>
       <div id="resultadoBusqueda" style="display: none; margin-top: 10px; border-top: 1px solid var(--borde); padding-top: 10px;"></div>
     </div>
@@ -910,22 +913,22 @@
   <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore-compat.js"></script>
 
     <!-- Módulos de la Aplicación -->
-  <script src="js/firebase-config.js?v=21"></script>
-  <script src="js/constants.js?v=21"></script>
-  <script src="js/colores-rgb-data.js?v=21"></script>
-  <script src="js/rgb-model.js?v=21"></script>
-  <script src="js/color-math.js?v=21"></script>
-  <script src="js/paginas-sw.js?v=21"></script>
-  <script src="js/datos-service.js?v=21"></script>
-  <script src="js/storage-service.js?v=21"></script>
-  <script src="js/clients-service.js?v=21"></script>
-  <script src="js/mixer-service.js?v=21"></script>
-  <script src="js/dymo-service.js?v=21"></script>
-  <script src="js/pdf-service.js?v=21"></script>
-  <script src="js/catalog-service.js?v=21"></script>
-  <script src="js/app.js?v=21"></script>
-  <script src="js/auth-service.js?v=21"></script>
-  <script src="js/sync-service.js?v=21"></script>
-  <script src="js/cola-impresion.js?v=21"></script>
+  <script src="js/firebase-config.js?v=22"></script>
+  <script src="js/constants.js?v=22"></script>
+  <script src="js/colores-rgb-data.js?v=22"></script>
+  <script src="js/rgb-model.js?v=22"></script>
+  <script src="js/color-math.js?v=22"></script>
+  <script src="js/paginas-sw.js?v=22"></script>
+  <script src="js/datos-service.js?v=22"></script>
+  <script src="js/storage-service.js?v=22"></script>
+  <script src="js/clients-service.js?v=22"></script>
+  <script src="js/mixer-service.js?v=22"></script>
+  <script src="js/dymo-service.js?v=22"></script>
+  <script src="js/pdf-service.js?v=22"></script>
+  <script src="js/catalog-service.js?v=22"></script>
+  <script src="js/app.js?v=22"></script>
+  <script src="js/auth-service.js?v=22"></script>
+  <script src="js/sync-service.js?v=22"></script>
+  <script src="js/cola-impresion.js?v=22"></script>
 </body>
 </html>

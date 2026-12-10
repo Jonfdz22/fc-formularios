@@ -1,4 +1,4 @@
-const FC_BUILD = "v21 · 9-dic-2026 · Botones +/- en cantidad de etiquetas";
+const FC_BUILD = "v22 · 10-dic-2026 · Convertidor: código exacto";
 /* ==========================================================================
    FC FORMULARIOS V4 — CONEXIÓN A FIREBASE
    Proyecto: fc-formularios-relma (cuenta de Google de la tienda)
