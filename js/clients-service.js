@@ -702,6 +702,7 @@ function prepararFormulaDirecta(idxModal) {
   setVal("prepFiltroOrigen", "TODOS");
   setVal("prepFiltroBase", "TODAS");
   setVal("prepFiltroMarca", "TODAS");
+  if (typeof actualizarResumenPrepFiltros === "function") actualizarResumenPrepFiltros();
   setVal("prepBuscar", codigo);
   if (typeof buscarParaPreparar === "function") buscarParaPreparar();
 

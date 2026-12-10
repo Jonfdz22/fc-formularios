@@ -13,7 +13,7 @@
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" type="image/png" sizes="192x192" href="icons/icon-192.png">
 <link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
-<link rel="stylesheet" href="app.css?v=10">
+<link rel="stylesheet" href="app.css?v=11">
 </head>
 <body>
 <!-- PANTALLA DE ENTRADA (usuarios). La controla js/auth-service.js -->
@@ -88,7 +88,7 @@
       <h3>🔍 Buscar Fórmula</h3>
       <div class="fila">
         <label style="flex: 2;">Buscar color:
-          <input type="text" id="inputBuscarSW" placeholder="Ej. SW6868 o REAL RED" style="text-transform: uppercase;">
+          <input type="text" id="inputBuscarSW" placeholder="Ej. SW6868 o REAL RED" style="text-transform: uppercase;" name="buscar-codigo-conv" autocomplete="off" autocorrect="off" autocapitalize="characters" spellcheck="false" enterkeyhint="search">
         </label>
         <label style="flex: 1;">Marca:
           <select id="filtroMarcaBusqueda">
@@ -396,40 +396,43 @@
         <h3 style="margin:0;">🎨 Preparar Color y Generar Etiqueta</h3>
         <button class="btn exito btn-sm" onclick="abrirNuevaFormulaPropia()">➕ Capturar Fórmula Propia</button>
       </div>
-      <div class="fila">
-        <div style="flex: 2; display:flex; flex-direction:column; gap:6px;">
-          <label>Buscar código o nombre:
-            <input type="text" id="prepBuscar" placeholder="Ej. SW-7010 o WHITE DUCK" style="text-transform: uppercase;">
+      <label class="prep-buscar-label">Buscar código o nombre:</label>
+      <div class="prep-buscar-fila">
+        <input type="text" id="prepBuscar" placeholder="Ej. SW-7010 o WHITE DUCK" style="text-transform: uppercase;" name="buscar-codigo-color" autocomplete="off" autocorrect="off" autocapitalize="characters" spellcheck="false" enterkeyhint="search">
+        <button class="btn" onclick="buscarParaPreparar()" aria-label="Buscar">🔍</button>
+      </div>
+      <button type="button" class="prep-filtros-toggle" id="prepFiltrosToggle" onclick="togglePrepFiltros()" aria-expanded="false">
+        <span>⚙️ Filtros</span><span class="prep-filtros-resumen" id="prepFiltrosResumen">Sin filtros</span><span class="prep-filtros-flecha" id="prepFiltrosFlecha">▾</span>
+      </button>
+      <div class="prep-filtros-panel" id="prepFiltrosPanel" hidden>
+        <label style="flex-direction: row; align-items: center; gap: 8px; cursor: pointer; font-size: 0.92rem;">
+          <input type="checkbox" id="prepCodigoExacto" onchange="try{localStorage.setItem('fc_prep_exacto', this.checked ? '1' : '')}catch(e){} actualizarResumenPrepFiltros(); buscarParaPreparar()"> 🎯 Código exacto (solo el que escribí)
+        </label>
+        <div class="fila">
+          <label>Origen:
+            <select id="prepFiltroOrigen" onchange="actualizarResumenPrepFiltros(); buscarParaPreparar()">
+              <option value="TODOS">Todas las fórmulas</option>
+              <option value="PROPIAS">⭐ Solo Fórmulas Propias (Clientes)</option>
+              <option value="CATALOGO">🏷️ Catálogo de Fábrica</option>
+            </select>
           </label>
-          <label style="flex-direction: row; align-items: center; gap: 8px; cursor: pointer; font-size: 0.88rem;">
-            <input type="checkbox" id="prepCodigoExacto" onchange="try{localStorage.setItem('fc_prep_exacto', this.checked ? '1' : '')}catch(e){} buscarParaPreparar()"> 🎯 Código exacto (solo el que escribí)
+          <label>Marca:
+            <select id="prepFiltroMarca" onchange="actualizarResumenPrepFiltros(); buscarParaPreparar()">
+              <option value="TODAS">Todas</option>
+              <option value="SHERWIN WILLIAMS">Sherwin Williams</option>
+              <option value="COMEX">Comex</option>
+              <option value="BEREL">Berel</option>
+            </select>
+          </label>
+          <label>Base:
+            <select id="prepFiltroBase" onchange="actualizarResumenPrepFiltros(); buscarParaPreparar()">
+              <option value="TODAS">Ambas</option>
+              <option value="BASE AGUA">Base Agua</option>
+              <option value="BASE SOLVENTE">Base Solvente</option>
+            </select>
           </label>
         </div>
-        <label>Origen:
-          <select id="prepFiltroOrigen" onchange="buscarParaPreparar()">
-            <option value="TODOS">Todas las fórmulas</option>
-            <option value="PROPIAS">⭐ Solo Fórmulas Propias (Clientes)</option>
-            <option value="CATALOGO">🏷️ Catálogo de Fábrica</option>
-          </select>
-        </label>
-        <label>Marca:
-          <select id="prepFiltroMarca" onchange="buscarParaPreparar()">
-            <option value="TODAS">Todas</option>
-            <option value="SHERWIN WILLIAMS">Sherwin Williams</option>
-            <option value="COMEX">Comex</option>
-            <option value="BEREL">Berel</option>
-          </select>
-        </label>
-        <label>Base:
-          <select id="prepFiltroBase" onchange="buscarParaPreparar()">
-            <option value="TODAS">Ambas</option>
-            <option value="BASE AGUA">Base Agua</option>
-            <option value="BASE SOLVENTE">Base Solvente</option>
-          </select>
-        </label>
-        <label style="justify-content: flex-end;">
-          <button class="btn" onclick="buscarParaPreparar()" style="width: 100%;">Buscar</button>
-        </label>
+        <button type="button" class="btn secundario btn-sm" onclick="limpiarPrepFiltros()">↺ Quitar filtros</button>
       </div>
       <div id="prepResultados" style="margin-top: 15px;"></div>
     </div>
@@ -913,22 +916,22 @@
   <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore-compat.js"></script>
 
     <!-- Módulos de la Aplicación -->
-  <script src="js/firebase-config.js?v=22"></script>
-  <script src="js/constants.js?v=22"></script>
-  <script src="js/colores-rgb-data.js?v=22"></script>
-  <script src="js/rgb-model.js?v=22"></script>
-  <script src="js/color-math.js?v=22"></script>
-  <script src="js/paginas-sw.js?v=22"></script>
-  <script src="js/datos-service.js?v=22"></script>
-  <script src="js/storage-service.js?v=22"></script>
-  <script src="js/clients-service.js?v=22"></script>
-  <script src="js/mixer-service.js?v=22"></script>
-  <script src="js/dymo-service.js?v=22"></script>
-  <script src="js/pdf-service.js?v=22"></script>
-  <script src="js/catalog-service.js?v=22"></script>
-  <script src="js/app.js?v=22"></script>
-  <script src="js/auth-service.js?v=22"></script>
-  <script src="js/sync-service.js?v=22"></script>
-  <script src="js/cola-impresion.js?v=22"></script>
+  <script src="js/firebase-config.js?v=23"></script>
+  <script src="js/constants.js?v=23"></script>
+  <script src="js/colores-rgb-data.js?v=23"></script>
+  <script src="js/rgb-model.js?v=23"></script>
+  <script src="js/color-math.js?v=23"></script>
+  <script src="js/paginas-sw.js?v=23"></script>
+  <script src="js/datos-service.js?v=23"></script>
+  <script src="js/storage-service.js?v=23"></script>
+  <script src="js/clients-service.js?v=23"></script>
+  <script src="js/mixer-service.js?v=23"></script>
+  <script src="js/dymo-service.js?v=23"></script>
+  <script src="js/pdf-service.js?v=23"></script>
+  <script src="js/catalog-service.js?v=23"></script>
+  <script src="js/app.js?v=23"></script>
+  <script src="js/auth-service.js?v=23"></script>
+  <script src="js/sync-service.js?v=23"></script>
+  <script src="js/cola-impresion.js?v=23"></script>
 </body>
 </html>

@@ -224,7 +224,8 @@ function buscarParaPreparar() {
     // Código exacto: solo la fórmula cuyo código es idéntico a lo escrito
     const nq = normalizar(q);
     hits = fuente.filter(f => {
-      if (normalizar(f.codigo) !== nq) return false;
+      const nc = normalizar(f.codigo);
+      if (nc !== nq && nc !== 'SW' + nq) return false;
       if (origen === 'PROPIAS' && !f.esPropia) return false;
       if (origen === 'CATALOGO' && f.esPropia) return false;
       const tipoPintura = f.tipo_pintura || f.linea || 'BASE AGUA';
@@ -234,7 +235,7 @@ function buscarParaPreparar() {
       return true;
     }).slice(0, 100);
     if (!hits.length) {
-      if (cont) cont.innerHTML = '<p>No existe ese código exacto con los filtros actuales. Desmarca "Código exacto" para buscar coincidencias parecidas.</p>';
+      if (cont) cont.innerHTML = '<p>No existe ese código exacto con los filtros actuales. Abre ⚙️ Filtros y desmarca "Código exacto" para buscar coincidencias parecidas.</p>';
       return;
     }
   } else {
@@ -265,6 +266,40 @@ function buscarParaPreparar() {
     cont.innerHTML = hits.map((f, i) => generarHTMLPreparar(f, i)).join('');
     bindEventosPreparar(hits);
   }
+}
+
+/* ==================== FILTROS PLEGABLES DE PREPARAR ==================== */
+function togglePrepFiltros(forzar) {
+  const panel = document.getElementById('prepFiltrosPanel');
+  const btn = document.getElementById('prepFiltrosToggle');
+  if (!panel) return;
+  const abrir = typeof forzar === 'boolean' ? forzar : panel.hidden;
+  panel.hidden = !abrir;
+  if (btn) btn.setAttribute('aria-expanded', abrir ? 'true' : 'false');
+  const fl = document.getElementById('prepFiltrosFlecha');
+  if (fl) fl.textContent = abrir ? '▴' : '▾';
+}
+
+function actualizarResumenPrepFiltros() {
+  const el = document.getElementById('prepFiltrosResumen');
+  if (!el) return;
+  const txt = id => { const s = document.getElementById(id); return s && s.selectedIndex >= 0 ? s.options[s.selectedIndex].text : ''; };
+  const partes = [];
+  if (document.getElementById('prepCodigoExacto')?.checked) partes.push('🎯 Exacto');
+  if ((document.getElementById('prepFiltroOrigen')?.value || 'TODOS') !== 'TODOS') partes.push(txt('prepFiltroOrigen').replace(/^[^A-Za-zÁÉÍÓÚ]+/, '').replace(/ \(Clientes\)/, ''));
+  if ((document.getElementById('prepFiltroMarca')?.value || 'TODAS') !== 'TODAS') partes.push(txt('prepFiltroMarca'));
+  if ((document.getElementById('prepFiltroBase')?.value || 'TODAS') !== 'TODAS') partes.push(txt('prepFiltroBase'));
+  el.textContent = partes.length ? partes.join(' · ') : 'Sin filtros';
+  el.classList.toggle('activo', partes.length > 0);
+}
+
+function limpiarPrepFiltros() {
+  const set = (id, v) => { const e = document.getElementById(id); if (e) e.value = v; };
+  set('prepFiltroOrigen', 'TODOS'); set('prepFiltroMarca', 'TODAS'); set('prepFiltroBase', 'TODAS');
+  const chk = document.getElementById('prepCodigoExacto');
+  if (chk) { chk.checked = false; try { localStorage.setItem('fc_prep_exacto', ''); } catch (e) {} }
+  actualizarResumenPrepFiltros();
+  buscarParaPreparar();
 }
 
 function buscarParaPrepararDebounced() {
@@ -1518,6 +1553,10 @@ document.addEventListener("DOMContentLoaded", () => {
   // Escuchar inputs con debounce para fluidez en teclados móviles
   document.getElementById('prepBuscar')?.addEventListener('input', buscarParaPrepararDebounced);
   try { const chk = document.getElementById('prepCodigoExacto'); if (chk && localStorage.getItem('fc_prep_exacto') === '1') chk.checked = true; } catch (e) {}
+  actualizarResumenPrepFiltros();
+  const cerrarTecladoAlBuscar = (id, fn) => document.getElementById(id)?.addEventListener('keydown', ev => { if (ev.key === 'Enter') { ev.preventDefault(); ev.target.blur(); fn(); } });
+  cerrarTecladoAlBuscar('prepBuscar', buscarParaPreparar);
+  cerrarTecladoAlBuscar('inputBuscarSW', buscarSW);
   try { const chkC = document.getElementById('convCodigoExacto'); if (chkC && localStorage.getItem('fc_conv_exacto') === '0') chkC.checked = false; } catch (e) {}
   document.getElementById('inputBuscarSW')?.addEventListener('input', buscarSWDebounced);
 });
