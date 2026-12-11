@@ -1985,3 +1985,13 @@ button.version-chip { background: transparent; color: inherit; font-family: inhe
 .parecida-chips span { padding: 2px 8px; border-radius: 999px; background: rgba(37,168,224,.15); }
 .parecida-pct { grid-area: pct; font-size: 1.25rem; font-weight: 800; color: var(--exito); text-align: right; }
 .parecida-card .btn { grid-area: btn; justify-self: end; }
+
+/* Buscar RGB con foto */
+.foto-color-barra { display: flex; flex-wrap: wrap; gap: 10px; margin-top: 12px; }
+.foto-color-barra .btn { flex: 1 1 140px; }
+.foto-zona { margin-top: 14px; padding: 12px; border: 1px solid var(--borde); border-radius: 12px; background: rgba(148,163,184,.06); }
+.foto-lienzo-caja { position: relative; display: flex; justify-content: center; }
+#fotoLienzo { max-width: 100%; max-height: 55vh; width: auto; height: auto; border-radius: 10px; touch-action: none; cursor: crosshair; background: #000; }
+#fotoLupa { position: absolute; width: 120px; height: 120px; border-radius: 50%; border: 3px solid #fff; box-shadow: 0 6px 20px rgba(0,0,0,.6); pointer-events: none; image-rendering: pixelated; z-index: 5; }
+.foto-muestra { display: flex; align-items: center; gap: 10px; margin: 10px 0 6px; }
+.foto-muestra-color { width: 38px; height: 38px; border-radius: 10px; border: 2px solid rgba(255,255,255,.3); flex: none; }
