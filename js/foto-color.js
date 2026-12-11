@@ -8,7 +8,9 @@
 (function () {
   const MAX_LADO = 1400;       // se reduce la foto para no gastar memoria del celular
   const ZOOM_LUPA = 9;
+  const BLANCO_PAPEL = 250;   // un papel o franja blanca de muestrario no es 255: se toma como 250
   let lienzo, ctx, lupa, lupaCtx, imagenLista = false, ultimoPunto = null;
+  let calib = { blanco: null, muestra: null }, modoCalibrar = false, ultimoCrudo = null;
 
   const $ = id => document.getElementById(id);
   const aHex = (r, g, b) => "#" + [r, g, b].map(v => Math.max(0, Math.min(255, Math.round(v))).toString(16).padStart(2, "0")).join("");
@@ -30,7 +32,8 @@
     lienzo.width = Math.round(w0 * k); lienzo.height = Math.round(h0 * k);
     ctx.drawImage(fuente, 0, 0, lienzo.width, lienzo.height);
     if (fuente.close) try { fuente.close(); } catch (e) {}
-    imagenLista = true; ultimoPunto = null;
+    imagenLista = true; ultimoPunto = null; ultimoCrudo = null;
+    calib = { blanco: null, muestra: null }; modoCalibrar = false; pintarCalibracion();
     $("fotoZona").hidden = false;
     $("fotoMuestra").hidden = true;
     $("fotoZona").scrollIntoView({ behavior: "smooth", block: "nearest" });
@@ -73,7 +76,80 @@
     lupa.hidden = false;
   }
 
-  function aplicarColor(hex) {
+  const aRGB = hex => [1, 3, 5].map(i => parseInt(hex.slice(i, i + 2), 16));
+  const aLineal = v => { v /= 255; return v <= 0.04045 ? v / 12.92 : Math.pow((v + 0.055) / 1.055, 2.4); };
+  const deLineal = l => { l = Math.max(0, Math.min(1, l)); return 255 * (l <= 0.0031308 ? l * 12.92 : 1.055 * Math.pow(l, 1 / 2.4) - 0.055); };
+
+  // La corrección se hace en luz lineal (como la física de la cámara), no sobre el valor de pantalla.
+  //  - Solo blanco  → ganancia por canal (el blanco debe quedar en 250)
+  //  - Solo un cuadro conocido → ganancia por canal (ese cuadro debe quedar con su color oficial)
+  //  - Blanco + cuadro conocido → recta por canal (corrige a la vez luz y contraste)
+  function parametrosCalibracion() {
+    const { blanco, muestra } = calib;
+    const lim = (v, lo, hi) => Math.max(lo, Math.min(hi, v));
+    const objB = aLineal(BLANCO_PAPEL);
+    if (blanco && muestra) {
+      const xw = blanco.map(aLineal), xr = muestra.raw.map(aLineal), yr = muestra.verdad.map(aLineal);
+      const A = [0, 1, 2].map(i => Math.abs(xr[i] - xw[i]) < 0.03 ? null : lim((yr[i] - objB) / (xr[i] - xw[i]), 0.3, 5));
+      if (A.every(v => v !== null)) return { a: A, b: [0, 1, 2].map(i => objB - A[i] * xw[i]) };
+    }
+    if (muestra) return { a: muestra.raw.map((v, i) => lim(aLineal(muestra.verdad[i]) / Math.max(aLineal(v), 0.002), 0.3, 4)), b: [0, 0, 0] };
+    if (blanco) return { a: blanco.map(v => lim(objB / Math.max(aLineal(v), 0.002), 0.5, 3)), b: [0, 0, 0] };
+    return null;
+  }
+
+  function corregir(hex) {
+    const p = parametrosCalibracion();
+    if (!p) return hex;
+    const c = aRGB(hex).map((v, i) => deLineal(aLineal(v) * p.a[i] + p.b[i]));
+    return aHex(c[0], c[1], c[2]);
+  }
+
+  /** Busca un código con color REAL de fábrica (Sherwin-Williams) y devuelve su hex, o null */
+  function hexRealDeCodigo(texto) {
+    const q = String(texto || "").toUpperCase().replace(/[^A-Z0-9]/g, "");
+    if (!q) return null;
+    const lista = window.DATABASE_SW || [];
+    const f = lista.find(x => {
+      const c = String(x.codigo || "").toUpperCase().replace(/[^A-Z0-9]/g, "");
+      return (c === q || c === "SW" + q) && (x.marca || "SHERWIN WILLIAMS") === "SHERWIN WILLIAMS";
+    });
+    if (!f) return null;
+    const t = obtenerTonoEstimado(f);
+    return t && t.esReal ? "#" + String(t.hex).replace("#", "") : null;
+  }
+
+  function pintarCalibracion() {
+    const est = $("fotoCalibEstado"), btn = $("btnCalibrarBlanco"), btn2 = $("btnCalibrarMuestra");
+    if (btn) { btn.classList.toggle("activo", modoCalibrar === "blanco"); btn.textContent = modoCalibrar === "blanco" ? "👆 Toca una zona BLANCA…" : "⚪ Calibrar con blanco"; }
+    if (btn2) { btn2.classList.toggle("activo", modoCalibrar === "muestra"); btn2.textContent = modoCalibrar === "muestra" ? "👆 Toca un cuadro que conozcas…" : "🎯 Calibrar con un código"; }
+    if (est) {
+      const partes = [];
+      if (calib.blanco) partes.push("blanco");
+      if (calib.muestra) partes.push("cuadro " + calib.muestra.codigo);
+      est.hidden = !partes.length;
+      est.textContent = partes.length ? "✅ Corregido con: " + partes.join(" + ") : "";
+    }
+  }
+
+  window.calibrarBlancoFoto = () => {
+    if (!imagenLista) return;
+    modoCalibrar = modoCalibrar === "blanco" ? false : "blanco";
+    pintarCalibracion();
+  };
+  window.calibrarMuestraFoto = () => {
+    if (!imagenLista) return;
+    modoCalibrar = modoCalibrar === "muestra" ? false : "muestra";
+    pintarCalibracion();
+  };
+  window.quitarCalibracionFoto = () => {
+    calib = { blanco: null, muestra: null }; modoCalibrar = false; pintarCalibracion();
+    if (ultimoCrudo) aplicarColor(ultimoCrudo);
+  };
+
+  function aplicarColor(hexCrudo) {
+    ultimoCrudo = hexCrudo;
+    const hex = corregir(hexCrudo);
     const campo = $("inputRGBColor");
     if (campo) campo.value = hex;
     const m = $("fotoMuestra");
@@ -108,7 +184,29 @@
       if (!tocando) return;
       tocando = false; lupa.hidden = true;
       if (ev.type === "pointercancel" || !ultimoPunto) return;
-      aplicarColor(colorEn(ultimoPunto.x, ultimoPunto.y));
+      const crudo = colorEn(ultimoPunto.x, ultimoPunto.y);
+      if (modoCalibrar === "blanco") {
+        const [r, g, b] = aRGB(crudo);
+        if (Math.max(r, g, b) < 90 || Math.min(r, g, b) < 60) {
+          alert("Esa zona no parece blanca (es muy oscura o de color). Toca una franja o papel blanco de la foto.");
+          return;
+        }
+        calib.blanco = [r, g, b];
+        modoCalibrar = false; pintarCalibracion();
+        if (ultimoCrudo) aplicarColor(ultimoCrudo);   // corrige también el último color que ya habías tomado
+        return;
+      }
+      if (modoCalibrar === "muestra") {
+        const cod = prompt("Escribe el código de ESE cuadro (ejemplo: SW6794).\nDebe ser un color de Sherwin-Williams del catálogo.");
+        if (cod === null) { modoCalibrar = false; pintarCalibracion(); return; }
+        const real = hexRealDeCodigo(cod);
+        if (!real) { alert("No encontré ese código con color oficial de Sherwin-Williams. Revisa que esté bien escrito."); return; }
+        calib.muestra = { raw: aRGB(crudo), verdad: aRGB(real), codigo: String(cod).toUpperCase().trim() };
+        modoCalibrar = false; pintarCalibracion();
+        if (ultimoCrudo) aplicarColor(ultimoCrudo);
+        return;
+      }
+      aplicarColor(crudo);
     };
     lienzo.addEventListener("pointerup", soltar);
     lienzo.addEventListener("pointercancel", soltar);
@@ -121,7 +219,7 @@
 
   window.abrirCamaraColor = () => $("fotoArchivoCamara")?.click();
   window.abrirGaleriaColor = () => $("fotoArchivoGaleria")?.click();
-  window.cerrarFotoColor = () => { $("fotoZona").hidden = true; imagenLista = false; };
+  window.cerrarFotoColor = () => { $("fotoZona").hidden = true; imagenLista = false; calib = { blanco: null, muestra: null }; modoCalibrar = false; ultimoCrudo = null; };
   window.usarGoteroPantalla = async () => {
     try {
       const r = await new EyeDropper().open();

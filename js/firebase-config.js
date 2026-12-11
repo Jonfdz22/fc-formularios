@@ -1,6 +1,6 @@
-const FC_VERSION = "1.29";
+const FC_VERSION = "1.30";
 const FC_REV = 0;   // sube con cada arreglo que NO cambia el número de versión visible
-const FC_BUILD = "v" + FC_VERSION + " · 10-dic-2026 · Buscar RGB con foto y gotero";
+const FC_BUILD = "v" + FC_VERSION + " · 10-dic-2026 · Calibrar con blanco en Buscar RGB con foto";
 /* ==========================================================================
    FC FORMULARIOS V4 — CONEXIÓN A FIREBASE
    Proyecto: fc-formularios-relma (cuenta de Google de la tienda)

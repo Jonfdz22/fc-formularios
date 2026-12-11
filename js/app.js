@@ -1256,24 +1256,33 @@ function buscarPorRGB() {
     return;
   }
 
-  cont.innerHTML = `
-    <p class="small-note">Resultados ordenados por diferencia perceptual CIELAB (Delta E 1976). Un menor valor indica mayor aproximación visual.</p>
-    <div class="rgb-results">
-      ${rows.slice(0, 20).map(x => {
-        const hexv = String(x.hex).replace('#', '');
-        return `
+  const tarjeta = x => {
+    const hexv = String(x.hex).replace('#', '');
+    return `
           <div class="rgb-card" style="background:#${safe(hexv)}; color:${getContrastColor(hexv)}">
             <b>${safe(x.f.nombre)}</b>
             <strong>${safe(x.f.codigo)}</strong>
-            <small>${safe(x.f.marca || '')}</small>
+            <small>${safe(x.f.marca || '')} · ${safe(String(x.f.tipo_pintura || '').replace('BASE ', ''))}</small>
             <span>${x.est ? '≈ estimado · ' : ''}ΔE ${x.d.toFixed(1)} · ${x.d < 2 ? 'Muy cercano' : (x.d < 5 ? 'Cercano' : (x.d < 10 ? 'Diferencia visible' : 'Diferente'))}</span>
           </div>`;
-      }).join('')}
-    </div>
-  `;
+  };
+  // Sin repetir el mismo código+base (agua y solvente traen el mismo color)
+  const unicos = lista => {
+    const vistos = new Set();
+    return lista.filter(x => { const k = (x.f.marca || '') + '|' + x.f.codigo; if (vistos.has(k)) return false; vistos.add(k); return true; });
+  };
+  const nota = '<p class="small-note">Ordenados por diferencia de color (ΔE): menor = más parecido. Los de Comex y Berel son colores estimados con sus tintas.</p>';
+  if (brand === 'TODAS') {
+    // Cada marca por separado para que los de Sherwin (color oficial) no queden enterrados
+    const grupos = [['SHERWIN WILLIAMS', 'Sherwin-Williams', 15], ['COMEX', 'Comex', 9], ['BEREL', 'Berel', 9]];
+    cont.innerHTML = nota + grupos.map(([m, nombre, n]) => {
+      const lista = unicos(rows.filter(x => (x.f.marca || 'SHERWIN WILLIAMS') === m)).slice(0, n);
+      return lista.length ? `<h4 class="rgb-grupo-titulo">${nombre}</h4><div class="rgb-results">${lista.map(tarjeta).join('')}</div>` : '';
+    }).join('');
+  } else {
+    cont.innerHTML = nota + `<div class="rgb-results">${unicos(rows).slice(0, 30).map(tarjeta).join('')}</div>`;
+  }
 }
-
-/* ==================== HISTORIAL Y FILTROS ==================== */
 
 function inicializarFiltrosHistorial() {
   const selProd = document.getElementById("histFiltroProducto");
