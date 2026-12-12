@@ -170,6 +170,13 @@
     $("fotoArchivoCamara")?.addEventListener("change", e => { cargarImagen(e.target.files[0]); e.target.value = ""; });
     $("fotoArchivoGaleria")?.addEventListener("change", e => { cargarImagen(e.target.files[0]); e.target.value = ""; });
 
+    // En iPhone/Android, mantener pulsado selecciona la imagen "como texto" o abre el menú de copiar/guardar:
+    // se bloquea para que mantener pulsado solo sirva para recorrer el color con la lupa.
+    ["contextmenu", "selectstart", "dragstart", "gesturestart"].forEach(ev => lienzo.addEventListener(ev, e => e.preventDefault()));
+    lienzo.addEventListener("touchstart", e => e.preventDefault(), { passive: false });
+    lienzo.addEventListener("touchmove", e => e.preventDefault(), { passive: false });
+    lienzo.parentElement.addEventListener("contextmenu", e => e.preventDefault());
+
     let tocando = false;
     lienzo.addEventListener("pointerdown", ev => {
       if (!imagenLista) return;

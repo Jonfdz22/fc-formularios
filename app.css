@@ -2001,3 +2001,7 @@ button.version-chip { background: transparent; color: inherit; font-family: inhe
 .foto-calib-estado { font-size: .82rem; font-weight: 600; color: var(--exito); }
 
 .rgb-grupo-titulo { color: var(--primario); margin: 16px 0 8px; font-size: 1rem; }
+
+/* Foto: que mantener pulsado NO seleccione la imagen ni abra el menú de copiar/guardar */
+.foto-zona, .foto-lienzo-caja, #fotoLienzo, #fotoLupa { -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; -webkit-tap-highlight-color: transparent; }
+#fotoLienzo, #fotoLupa { -webkit-user-drag: none; }
