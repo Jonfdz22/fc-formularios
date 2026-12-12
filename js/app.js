@@ -1359,6 +1359,14 @@ function aplicarFiltrosHistorial() {
   renderHistorialPaginado();
 }
 
+function toggleHistFiltros() {
+  const p = document.getElementById("histFiltrosExtra");
+  const b = document.getElementById("btnHistFiltros");
+  if (!p) return;
+  const abierto = p.classList.toggle("abierto");
+  if (b) b.classList.toggle("activo", abierto);
+}
+
 function limpiarFiltrosHistorial() {
   const ids = ["histBuscar", "histFechaInicio", "histFechaFin"];
   ids.forEach(id => { const el = document.getElementById(id); if (el) el.value = ""; });
@@ -1425,19 +1433,19 @@ function renderHistorialPaginado() {
     const idxOriginal = window.HISTORIAL_PREP.indexOf(h);
 
     return `
-      <tr style="cursor: pointer;" onclick="toggleDetalleHistorial('${idFila}')">
-        <td style="text-align: center; color: var(--primario); font-weight: bold;" id="icono-${idFila}">➕</td>
-        <td><b>${safe(strContador)}</b>${badgeModificado}</td>
-        <td style="font-weight: bold; color: var(--exito);">${safe(h.usuario || "N/A")}</td>
-        <td style="color: var(--primario); font-weight: 500;">${safe(h.cliente || "—")}</td>
-        <td style="font-size:0.8rem; color:var(--txt-suave);">${safe(strMarca)}</td>
-        <td style="text-align:center;">${badgeTipo}</td>
-        <td>${safe(h.fecha || "-")}</td>
-        <td>${safe(strCodigo)} - ${safe(strNombre)}${badgeEmerald}${esEmerald ? `<br><small style="color:var(--txt-suave);">→ ${safe(h.codigoSnap || "")} ${safe(h.nombreSnap || "")}</small>` : ''}</td>
-        <td>${safe(strProducto)}${cantMostrar}</td>
-        <td>${safe(strTamano)}</td>
+      <tr class="hist-fila" style="cursor: pointer;" onclick="toggleDetalleHistorial('${idFila}')">
+        <td class="h-icono" style="text-align: center; color: var(--primario); font-weight: bold;" id="icono-${idFila}">➕</td>
+        <td class="h-ticket"><b>${safe(strContador)}</b>${badgeModificado}</td>
+        <td class="h-usuario" style="font-weight: bold; color: var(--exito);" data-et="👤">${safe(h.usuario || "N/A")}</td>
+        <td class="h-cliente" style="color: var(--primario); font-weight: 500;" data-et="👥">${safe(h.cliente || "—")}</td>
+        <td class="h-marca" style="font-size:0.8rem; color:var(--txt-suave);">${safe(strMarca)}</td>
+        <td class="h-tipo" style="text-align:center;">${badgeTipo}</td>
+        <td class="h-fecha" data-et="📅">${safe(h.fecha || "-")}</td>
+        <td class="h-color">${safe(strCodigo)} - ${safe(strNombre)}${badgeEmerald}${esEmerald ? `<br><small style="color:var(--txt-suave);">→ ${safe(h.codigoSnap || "")} ${safe(h.nombreSnap || "")}</small>` : ''}</td>
+        <td class="h-producto" data-et="🎨">${safe(strProducto)}${cantMostrar}</td>
+        <td class="h-tamano" data-et="📦">${safe(strTamano)}</td>
       </tr>
-      <tr id="${idFila}" style="display: none; background: rgba(0,0,0,0.15);">
+      <tr id="${idFila}" class="hist-detalle" style="display: none; background: rgba(0,0,0,0.15);">
         <td colspan="10" style="padding: 15px; border-left: 4px solid var(--primario);">
           <div style="display: flex; gap: 20px; flex-wrap: wrap;">
             <div style="flex: 1; min-width: 250px;">

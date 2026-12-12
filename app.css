@@ -2005,3 +2005,69 @@ button.version-chip { background: transparent; color: inherit; font-family: inhe
 /* Foto: que mantener pulsado NO seleccione la imagen ni abra el menú de copiar/guardar */
 .foto-zona, .foto-lienzo-caja, #fotoLienzo, #fotoLupa { -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; -webkit-tap-highlight-color: transparent; }
 #fotoLienzo, #fotoLupa { -webkit-user-drag: none; }
+
+/* ==================== HISTORIAL EN CELULAR (tarjetas) ==================== */
+.hist-solo-movil { display: none; }
+@media (max-width: 768px) {
+  .hist-solo-movil { display: flex; }
+  #tab-hist .panel { padding: 12px; }
+  /* Fila de búsqueda: caja + botones en una línea */
+  #tab-hist .fila { flex-direction: row; flex-wrap: wrap; gap: 8px; }
+  #tab-hist .fila > label { min-width: calc(50% - 8px); flex: 1 1 calc(50% - 8px); }
+  #tab-hist .panel > .fila:first-of-type > label:first-child { flex: 1 1 100% !important; }
+  /* Filtros ocultos hasta pulsar ⚙️ */
+  .hist-filtros-extra { display: none; background: rgba(128,128,128,0.08); border: 1px solid var(--borde); border-radius: 10px; padding: 10px; margin-bottom: 10px; }
+  .hist-filtros-extra.abierto { display: block; }
+  #btnHistFiltros.activo { background: var(--primario); color: #fff; }
+  .hist-acciones .btn { flex: 1 1 calc(50% - 8px); font-size: 0.8rem; padding: 9px 6px; }
+  .hist-acciones .btn.peligro { flex: 1 1 100%; }
+
+  /* Tabla -> tarjetas */
+  .hist-scroll { overflow: visible !important; }
+  #tablaHistorial { display: block; white-space: normal; overflow: visible; border: 0; font-size: 0.88rem; margin-top: 0; }
+  #tablaHistorial thead { display: none; }
+  #tablaHistorial tbody { display: block; }
+  #tablaHistorial td { border: 0; padding: 0; }
+  #tablaHistorial tr.hist-fila {
+    display: grid;
+    grid-template-columns: 26px 1fr auto;
+    grid-template-areas:
+      "ico tick tipo"
+      "ico color color"
+      "ico prod tam"
+      "ico cli  cli"
+      "ico fec  usr";
+    gap: 3px 8px; align-items: center;
+    background: var(--tarjeta, rgba(128,128,128,0.10));
+    border: 1px solid var(--borde); border-left: 4px solid var(--primario);
+    border-radius: 10px; padding: 10px 10px 10px 8px; margin-top: 10px;
+  }
+  #tablaHistorial tr.hist-fila td.h-icono { grid-area: ico; align-self: start; font-size: 0.95rem; }
+  #tablaHistorial td.h-ticket { grid-area: tick; font-size: 1rem; }
+  #tablaHistorial td.h-tipo { grid-area: tipo; }
+  #tablaHistorial td.h-color { grid-area: color; font-weight: 600; font-size: 0.95rem; line-height: 1.25; }
+  #tablaHistorial td.h-producto { grid-area: prod; color: var(--txt-suave); }
+  #tablaHistorial td.h-tamano { grid-area: tam; font-weight: bold; justify-self: end; }
+  #tablaHistorial td.h-cliente { grid-area: cli; }
+  #tablaHistorial td.h-fecha { grid-area: fec; font-size: 0.78rem; color: var(--txt-suave); }
+  #tablaHistorial td.h-usuario { grid-area: usr; justify-self: end; font-size: 0.78rem; }
+  #tablaHistorial td.h-marca { display: none; }
+  #tablaHistorial td[data-et]::before { content: attr(data-et) " "; }
+  /* El usuario se ve junto a la fecha */
+  #tablaHistorial td.h-fecha::after { content: ""; }
+
+  #tablaHistorial tr.hist-detalle { display: block; margin: -6px 0 0 0; }
+  #tablaHistorial tr.hist-detalle[style*="display: none"] { display: none !important; }
+  #tablaHistorial tr.hist-detalle[style*="table-row"] { display: block !important; }
+  #tablaHistorial tr.hist-detalle td { display: block; padding: 12px !important; border-radius: 0 0 10px 10px; }
+  #tablaHistorial tr.hist-detalle td > div { gap: 12px !important; }
+  #tablaHistorial tr.hist-detalle td > div > div { min-width: 100% !important; }
+
+  .hist-paginacion { flex-direction: column !important; align-items: stretch !important; }
+  .hist-paginacion > div { justify-content: space-between; width: 100%; }
+  .hist-paginacion .btn { padding: 9px 10px; font-size: 0.82rem; }
+}
+@media (max-width: 768px) {
+  #tablaHistorial tr.hist-fila:has(+ tr.hist-detalle[style*="table-row"]) { border-bottom-left-radius: 0; border-bottom-right-radius: 0; margin-bottom: 0; }
+  #tablaHistorial tr.hist-detalle td { border-left: 4px solid var(--primario); border-bottom: 1px solid var(--borde); border-right: 1px solid var(--borde); }
+}

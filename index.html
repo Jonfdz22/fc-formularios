@@ -13,7 +13,7 @@
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" type="image/png" sizes="192x192" href="icons/icon-192.png">
 <link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
-<link rel="stylesheet" href="app.css?v=19">
+<link rel="stylesheet" href="app.css?v=20">
 </head>
 <body>
 <!-- PANTALLA DE ENTRADA (usuarios). La controla js/auth-service.js -->
@@ -536,6 +536,13 @@
         <label style="justify-content: flex-end; flex: 0.5;">
           <button class="btn" onclick="aplicarFiltrosHistorial()" style="width: 100%;">🔍 Buscar</button>
         </label>
+        <label class="hist-solo-movil" style="flex:0 0 auto; min-width:0;">
+          <button type="button" class="btn secundario" id="btnHistFiltros" onclick="toggleHistFiltros()" style="width:100%;">⚙️ Filtros</button>
+        </label>
+      </div>
+
+      <div id="histFiltrosExtra" class="hist-filtros-extra">
+      <div class="fila">
         <label>Cliente:
           <select id="histClienteFiltro" onchange="aplicarFiltrosHistorial()"><option value="TODOS">Todos</option></select>
         </label>
@@ -579,15 +586,16 @@
           </select>
         </label>
       </div>
+      </div>
 
-      <div class="fila" style="margin-bottom: 0;">
+      <div class="fila hist-acciones" style="margin-bottom: 0;">
         <button class="btn secundario" onclick="limpiarFiltrosHistorial()">🔄 Limpiar Filtros</button>
         <button class="btn exito" onclick="exportarExcel()">⬇️ Exportar a Excel (CSV)</button>
         <button class="btn peligro solo-admin" onclick="borrarHistorialPrep()">🗑 Borrar Historial</button>
       </div>
 
-      <div style="overflow-x: auto; margin-top: 15px;">
-        <table class="historial-tabla">
+      <div class="hist-scroll" style="overflow-x: auto; margin-top: 15px;">
+        <table class="historial-tabla" id="tablaHistorial">
           <thead>
             <tr>
               <th width="30"></th>
@@ -605,7 +613,7 @@
         </table>
       </div>
 
-      <div class="fila" style="justify-content: space-between; align-items: center; margin-top: 15px; border-top: 1px solid var(--borde); padding-top: 15px;">
+      <div class="fila hist-paginacion" style="justify-content: space-between; align-items: center; margin-top: 15px; border-top: 1px solid var(--borde); padding-top: 15px;">
         <div>
           <label style="flex-direction: row; align-items: center; gap: 5px;">
             Mostrar
@@ -963,25 +971,25 @@
   <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore-compat.js"></script>
 
     <!-- Módulos de la Aplicación -->
-  <script src="js/firebase-config.js?v=35"></script>
-  <script src="js/constants.js?v=35"></script>
-  <script src="js/colores-rgb-data.js?v=35"></script>
-  <script src="js/rgb-model.js?v=35"></script>
-  <script src="js/color-math.js?v=35"></script>
-  <script src="js/paginas-sw.js?v=35"></script>
-  <script src="js/datos-service.js?v=35"></script>
-  <script src="js/storage-service.js?v=35"></script>
-  <script src="js/clients-service.js?v=35"></script>
-  <script src="js/mixer-service.js?v=35"></script>
-  <script src="js/dymo-service.js?v=35"></script>
-  <script src="js/pdf-service.js?v=35"></script>
-  <script src="js/catalog-service.js?v=35"></script>
-  <script src="js/app.js?v=35"></script>
-  <script src="js/auth-service.js?v=35"></script>
-  <script src="js/sync-service.js?v=35"></script>
-  <script src="js/cola-impresion.js?v=35"></script>
-  <script src="js/wakelock-service.js?v=35"></script>
-  <script src="js/actualizar-service.js?v=35"></script>
-  <script src="js/foto-color.js?v=35"></script>
+  <script src="js/firebase-config.js?v=36"></script>
+  <script src="js/constants.js?v=36"></script>
+  <script src="js/colores-rgb-data.js?v=36"></script>
+  <script src="js/rgb-model.js?v=36"></script>
+  <script src="js/color-math.js?v=36"></script>
+  <script src="js/paginas-sw.js?v=36"></script>
+  <script src="js/datos-service.js?v=36"></script>
+  <script src="js/storage-service.js?v=36"></script>
+  <script src="js/clients-service.js?v=36"></script>
+  <script src="js/mixer-service.js?v=36"></script>
+  <script src="js/dymo-service.js?v=36"></script>
+  <script src="js/pdf-service.js?v=36"></script>
+  <script src="js/catalog-service.js?v=36"></script>
+  <script src="js/app.js?v=36"></script>
+  <script src="js/auth-service.js?v=36"></script>
+  <script src="js/sync-service.js?v=36"></script>
+  <script src="js/cola-impresion.js?v=36"></script>
+  <script src="js/wakelock-service.js?v=36"></script>
+  <script src="js/actualizar-service.js?v=36"></script>
+  <script src="js/foto-color.js?v=36"></script>
 </body>
 </html>
