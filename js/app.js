@@ -9,6 +9,15 @@ if (!Array.isArray(window.DATABASE_SW)) window.DATABASE_SW = [];
 window.FORMULAS_PROPIAS = leerJSONSeguro("fc_formulas_propias", []);
 if (!Array.isArray(window.FORMULAS_PROPIAS)) window.FORMULAS_PROPIAS = [];
 
+window.FORMULAS_AGREGADAS = leerJSONSeguro("fc_formulas_agregadas", []);
+if (!Array.isArray(window.FORMULAS_AGREGADAS)) window.FORMULAS_AGREGADAS = [];
+// Las agregadas por el admin viven dentro de DATABASE_SW (marcadas) y también en su propia lista
+window.FORMULAS_AGREGADAS.forEach(fa => {
+  if (!fa) return;
+  fa.agregadaAdmin = true;
+  if (!window.DATABASE_SW.some(x => x && x.id && x.id === fa.id)) window.DATABASE_SW.push(fa);
+});
+
 // Unir fórmulas propias a la base de datos al inicio
 window.FORMULAS_PROPIAS.forEach(fp => {
   if (!fp) return;
@@ -87,7 +96,7 @@ function cambiarTab(id, btn) {
     llenarDatalistComparar();
   } else if (id === 'tab-config') {
     actualizarResumenDB();
-    renderGestorCatalogo();
+    renderGestorCatalogo(); if (typeof renderAgregadasCatalogo === "function") renderAgregadasCatalogo();
   } else if (id === 'tab-inicio') {
     actualizarDashboard();
   } else if (id === 'tab-clientes') {
@@ -236,7 +245,7 @@ function buscarParaPreparar() {
       return pasaFiltroProducto(f, productoSel);
     }).slice(0, 100);
     if (!hits.length) {
-      if (cont) cont.innerHTML = '<p>No existe ese código exacto con los filtros actuales. Abre ⚙️ Filtros y desmarca "Código exacto" para buscar coincidencias parecidas.</p>';
+      if (cont) cont.innerHTML = '<p>No existe ese código exacto con los filtros actuales. Abre ⚙️ Filtros y desmarca "Código exacto" para buscar coincidencias parecidas.</p>' + (typeof htmlAgregarFaltante === 'function' ? htmlAgregarFaltante(q) : '');
       return;
     }
   } else {
@@ -258,7 +267,7 @@ function buscarParaPreparar() {
   }
 
   if (!hits.length) {
-    if (cont) cont.innerHTML = '<p>No se encontraron resultados. Revisa los filtros o intenta con menos caracteres.</p>';
+    if (cont) cont.innerHTML = '<p>No se encontraron resultados. Revisa los filtros o intenta con menos caracteres.</p>' + (typeof htmlAgregarFaltante === 'function' ? htmlAgregarFaltante(q) : '');
     return;
   }
 

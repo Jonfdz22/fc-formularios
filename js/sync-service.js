@@ -21,6 +21,12 @@ const SYNC_COLS = {
     get: () => window.FORMULAS_PROPIAS, set: a => { window.FORMULAS_PROPIAS = a; },
     ts: () => Date.now(), ventana: false
   },
+  agregadas: {
+    // Fórmulas que el admin agrega al catálogo porque faltaban (se ven como de fábrica)
+    clave: "fc_formulas_agregadas", col: "catalogoAgregado", prefijo: "ag_",
+    get: () => window.FORMULAS_AGREGADAS, set: a => { window.FORMULAS_AGREGADAS = a; },
+    ts: () => Date.now(), ventana: false
+  },
   historial: {
     clave: "fc_hist_prep", col: "historial", prefijo: "h_",
     get: () => window.HISTORIAL_PREP, set: a => { window.HISTORIAL_PREP = a; },
@@ -176,6 +182,7 @@ function iniciarEscucha(k) {
     }
   }, err => {
     console.warn("Sync escucha:", k, err && err.code);
+    if (k === "agregadas") return;   // si aún no se actualizaron las reglas de la nube, no molestar
     _estadoNube("⚠️ Sin sincronizar (" + (err && err.code ? err.code : "error") + ")");
   });
   SYNC.unsubs.push(unsub);
@@ -220,6 +227,7 @@ function aplicarRemoto(k, cambios) {
   try { _guardarOriginal(c.clave, arr); } finally { SYNC.aplicando = false; }
   _guardarKnown(k);
   if (k === "propias") reconciliarPropias();
+  if (k === "agregadas") reconciliarAgregadas();
   refrescarVistas(k);
 }
 
@@ -250,6 +258,30 @@ function reconciliarPropias() {
   return cambio;
 }
 
+// Mantiene las fórmulas agregadas al catálogo dentro de la base de búsqueda (DATABASE_SW)
+function reconciliarAgregadas() {
+  const ag = window.FORMULAS_AGREGADAS || [];
+  if (!Array.isArray(window.DATABASE_SW)) window.DATABASE_SW = [];
+  const db = window.DATABASE_SW;
+  let cambio = false;
+  const ids = new Set(ag.map(p => String(p.id)));
+  ag.forEach(p => {
+    if (!p) return;
+    p.agregadaAdmin = true;
+    if (!p.tipo_pintura) p.tipo_pintura = p.linea || "BASE AGUA";
+    if (!p.base_color) p.base_color = p.base || "EXTRA WHITE";
+    const idx = db.findIndex(x => x && x.id && String(x.id) === String(p.id));
+    if (idx >= 0) { if (db[idx] !== p) { db[idx] = p; cambio = true; } }
+    else { db.push(p); cambio = true; }
+  });
+  for (let i = db.length - 1; i >= 0; i--) {
+    const x = db[i];
+    if (x && x.agregadaAdmin && x.id && String(x.id).startsWith("ag_") && !ids.has(String(x.id))) { db.splice(i, 1); cambio = true; }
+  }
+  if (cambio) _guardarOriginal("fc_conv_db", db);
+  return cambio;
+}
+
 let _timerVistas = null;
 function refrescarVistas(k) {
   clearTimeout(_timerVistas);
@@ -257,6 +289,7 @@ function refrescarVistas(k) {
     const t = fn => { try { if (typeof window[fn] === "function") window[fn](); } catch (e) { console.warn(fn, e); } };
     if (k === "clientes") { t("llenarSelectoresClientes"); t("renderizarListaClientes"); }
     if (k === "propias") { t("renderGestorCatalogo"); t("actualizarResumenDB"); t("llenarDatalistComparar"); }
+    if (k === "agregadas") { t("renderGestorCatalogo"); t("actualizarResumenDB"); t("llenarDatalistComparar"); t("renderAgregadasCatalogo"); }
     if (k === "historial") { t("inicializarFiltrosHistorial"); t("aplicarFiltrosHistorial"); }
     t("actualizarDashboard");
   }, 300);
@@ -286,6 +319,7 @@ async function iniciarSync() {
     }
   });
   if (reconciliarPropias()) refrescarVistas("propias");
+  if (reconciliarAgregadas()) refrescarVistas("agregadas");
 
   Object.keys(SYNC_COLS).forEach(k => iniciarEscucha(k));
   escucharCatalogo();
@@ -303,7 +337,7 @@ function detenerSync() {
 /* ==================== CATÁLOGO DE FÁBRICA ==================== */
 
 function hayCatalogoLocal() {
-  return (window.DATABASE_SW || []).some(f => f && !f.esPropia);
+  return (window.DATABASE_SW || []).some(f => f && !f.esPropia && !f.agregadaAdmin);
 }
 
 function escucharCatalogo() {
@@ -326,7 +360,7 @@ function escucharCatalogo() {
 function _pintarEstadoCatalogo() {
   const el = document.getElementById("estadoCatalogoLocal");
   if (!el) return;
-  const n = (window.DATABASE_SW || []).filter(f => f && !f.esPropia).length;
+  const n = (window.DATABASE_SW || []).filter(f => f && !f.esPropia && !f.agregadaAdmin).length;
   el.textContent = n
     ? "✅ Este aparato tiene " + n.toLocaleString() + " fórmulas de fábrica."
     : "⚠️ Este aparato no tiene catálogo. " + (SYNC.errorCatalogo || "Toca el botón para descargarlo.");
@@ -369,7 +403,7 @@ async function bajarCatalogo(meta) {
     chunks.forEach(ch => { lista = lista.concat(JSON.parse(ch.d)); });
     if (lista.length !== Number(meta.total)) throw new Error("Catálogo incompleto (" + lista.length + "/" + meta.total + ")");
 
-    const propias = (window.DATABASE_SW || []).filter(f => f && f.esPropia);
+    const propias = (window.DATABASE_SW || []).filter(f => f && (f.esPropia || f.agregadaAdmin));
     window.DATABASE_SW = propias.concat(lista);
     _guardarOriginal("fc_conv_db", window.DATABASE_SW);
     if (eq && typeof eq === "object") {
@@ -398,7 +432,7 @@ async function bajarCatalogo(meta) {
 // Solo admin: sube el catálogo de fábrica (todo lo que NO es fórmula propia)
 async function subirCatalogoNube() {
   if (typeof esAdminActual === "function" && !esAdminActual()) return alert("Solo el administrador puede subir el catálogo.");
-  const lista = (window.DATABASE_SW || []).filter(f => f && !f.esPropia);
+  const lista = (window.DATABASE_SW || []).filter(f => f && !f.esPropia && !f.agregadaAdmin);
   if (!lista.length) return alert("No hay catálogo de fábrica cargado en este aparato. Impórtalo primero (Cargar Catálogo desde Archivo).");
 
   const porMarca = {};

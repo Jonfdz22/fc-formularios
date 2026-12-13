@@ -109,6 +109,7 @@ async function recuperarRespaldoLocal() {
   await recuperar('fc_conv_db', v => { window.DATABASE_SW = v; });
   await recuperar('fc_hist_prep', v => { window.HISTORIAL_PREP = v; });
   await recuperar('fc_formulas_propias', v => { window.FORMULAS_PROPIAS = v; });
+  await recuperar('fc_formulas_agregadas', v => { window.FORMULAS_AGREGADAS = v; });
   if (changed) {
     ['actualizarResumenDB', 'aplicarFiltrosHistorial', 'actualizarDashboard', 'llenarDatalistComparar'].forEach(fn => {
       try { if (typeof window[fn] === 'function') window[fn](); } catch (e) {}
@@ -466,7 +467,7 @@ async function respaldarEnGoogleDrive() {
     const claves = [
       "fc_conv_db", "fc_hist_prep", "fc_contador", "fc_tema", "fc_tab_order",
       "fc_logo_base64", "fc_size_contador", "fc_size_producto", "fc_size_color",
-      "fc_formulas_propias", "fc_equivalencias", "fc_clientes"
+      "fc_formulas_propias", "fc_formulas_agregadas", "fc_equivalencias", "fc_clientes"
     ];
 
     claves.forEach(clave => {
@@ -496,7 +497,7 @@ function descargarRespaldo() {
   const claves = [
     "fc_conv_db", "fc_hist_prep", "fc_contador", "fc_tema", "fc_tab_order",
     "fc_logo_base64", "fc_size_contador", "fc_size_producto", "fc_size_color",
-    "fc_formulas_propias", "fc_equivalencias", "fc_clientes"
+    "fc_formulas_propias", "fc_formulas_agregadas", "fc_equivalencias", "fc_clientes"
   ];
 
   claves.forEach(clave => {
@@ -676,7 +677,7 @@ function restaurarRespaldo(event) {
           idbSet(clave, data[clave]).catch(console.warn);
         });
         // Los datos restaurados NO se suben solos a la nube: el admin usa "Subir mis datos a la nube"
-        ["clientes", "propias", "historial"].forEach(k => localStorage.removeItem("fc_sync_known_" + k));
+        ["clientes", "propias", "historial", "agregadas"].forEach(k => localStorage.removeItem("fc_sync_known_" + k));
         alert("✅ Respaldo restaurado con éxito. La página se recargará.");
         location.reload();
       }

@@ -46,6 +46,7 @@
 
   <datalist id="listaClientesDatalist"></datalist>
   <datalist id="listaTintasDatalist"></datalist>
+  <datalist id="listaMarcasDatalist"><option value="SHERWIN WILLIAMS"><option value="COMEX"><option value="BEREL"></datalist>
   <datalist id="listaProductosDatalist"></datalist>
   <datalist id="listaOperadoresDatalist"></datalist>
   <datalist id="listaBasesDatalist"></datalist>
@@ -676,6 +677,12 @@
               <input id="gestorBuscarFormula" type="text" placeholder="Ej. SW6001, Blanco, Juan..." oninput="renderGestorCatalogo()">
             </label>
           </div>
+          <div class="solo-admin" style="margin:10px 0; padding:10px; border:1px dashed var(--borde); border-radius:10px;">
+            <b>➕ ¿Falta una fórmula de fábrica?</b>
+            <p class="small-note" style="margin:4px 0 8px;">Si una fórmula de Sherwin, Comex o Berel no se cargó en la base (ej. Comex 764), agrégala aquí. Quedará como fórmula de catálogo para todos los celulares.</p>
+            <button class="btn" type="button" onclick="abrirAgregarFormulaCatalogo()">➕ Agregar fórmula al catálogo</button>
+            <details style="margin-top:8px;"><summary style="cursor:pointer; color:var(--txt-suave);">Ver las que he agregado</summary><div id="agregadasLista" style="margin-top:6px;"></div></details>
+          </div>
           <span class="small-note">Toca una marca para abrir o cerrar sus fórmulas.</span>
           <div id="gestorCatalogoResultados" class="manage-results"></div>
 
@@ -764,7 +771,7 @@
       </div>
       <div class="fila">
         <label>Marca:
-          <input type="text" id="fpMarca" value="SHERWIN WILLIAMS" style="text-transform: uppercase;">
+          <input type="text" id="fpMarca" list="listaMarcasDatalist" value="SHERWIN WILLIAMS" style="text-transform: uppercase;">
         </label>
         <label>Línea:
           <select id="fpLinea">
@@ -788,7 +795,7 @@
           <input type="text" id="fpTamanoCustom" placeholder="Ej. 2.5 LT" style="display:none; margin-top:5px;">
         </label>
       </div>
-      <div class="fila">
+      <div class="fila" id="fpFilaClienteProd">
         <label style="flex: 1;">Cliente:
           <input type="text" id="fpCliente" list="listaClientesDatalist" placeholder="Buscar o escribir cliente...">
         </label>
@@ -998,26 +1005,26 @@
   <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore-compat.js"></script>
 
     <!-- Módulos de la Aplicación -->
-  <script src="js/firebase-config.js?v=38"></script>
-  <script src="js/constants.js?v=38"></script>
-  <script src="js/colores-rgb-data.js?v=38"></script>
-  <script src="js/rgb-model.js?v=38"></script>
-  <script src="js/color-math.js?v=38"></script>
-  <script src="js/paginas-sw.js?v=38"></script>
-  <script src="js/datos-service.js?v=38"></script>
-  <script src="js/storage-service.js?v=38"></script>
-  <script src="js/clients-service.js?v=38"></script>
-  <script src="js/mixer-service.js?v=38"></script>
-  <script src="js/dymo-service.js?v=38"></script>
-  <script src="js/pdf-service.js?v=38"></script>
-  <script src="js/catalog-service.js?v=38"></script>
-  <script src="js/app.js?v=38"></script>
-  <script src="js/auth-service.js?v=38"></script>
-  <script src="js/sync-service.js?v=38"></script>
-  <script src="js/cola-impresion.js?v=38"></script>
-  <script src="js/wakelock-service.js?v=38"></script>
-  <script src="js/actualizar-service.js?v=38"></script>
-  <script src="js/foto-color.js?v=38"></script>
-  <script src="js/estadisticas-service.js?v=38"></script>
+  <script src="js/firebase-config.js?v=39"></script>
+  <script src="js/constants.js?v=39"></script>
+  <script src="js/colores-rgb-data.js?v=39"></script>
+  <script src="js/rgb-model.js?v=39"></script>
+  <script src="js/color-math.js?v=39"></script>
+  <script src="js/paginas-sw.js?v=39"></script>
+  <script src="js/datos-service.js?v=39"></script>
+  <script src="js/storage-service.js?v=39"></script>
+  <script src="js/clients-service.js?v=39"></script>
+  <script src="js/mixer-service.js?v=39"></script>
+  <script src="js/dymo-service.js?v=39"></script>
+  <script src="js/pdf-service.js?v=39"></script>
+  <script src="js/catalog-service.js?v=39"></script>
+  <script src="js/app.js?v=39"></script>
+  <script src="js/auth-service.js?v=39"></script>
+  <script src="js/sync-service.js?v=39"></script>
+  <script src="js/cola-impresion.js?v=39"></script>
+  <script src="js/wakelock-service.js?v=39"></script>
+  <script src="js/actualizar-service.js?v=39"></script>
+  <script src="js/foto-color.js?v=39"></script>
+  <script src="js/estadisticas-service.js?v=39"></script>
 </body>
 </html>

@@ -358,6 +358,65 @@ function abrirNuevaFormulaPropia(clientePreseleccionado = "") {
   if (elNom) elNom.focus();
 }
 
+/* ==================== FÓRMULAS FALTANTES AGREGADAS AL CATÁLOGO (solo admin) ==================== */
+
+function abrirAgregarFormulaCatalogo(sugerido = "") {
+  if (typeof esAdminActual === "function" && !esAdminActual()) return alert("Solo el administrador puede agregar fórmulas al catálogo.");
+  abrirNuevaFormulaPropia("");
+  _prepararModoModalPropia("catalogo", {});
+  const sug = String(sugerido || "").trim().toUpperCase();
+  if (sug) {
+    const esCodigo = !/\s/.test(sug) && sug.length <= 14;
+    const el = document.getElementById(esCodigo ? "fpCodigo" : "fpNombre");
+    if (el) el.value = sug;
+  }
+  const marcaFiltro = document.getElementById("prepFiltroMarca")?.value || document.getElementById("filtroMarcaBusqueda")?.value || "";
+  const m = document.getElementById("fpMarca");
+  if (m && marcaFiltro && marcaFiltro !== "TODAS") m.value = marcaFiltro;
+  if (m) m.focus();
+}
+
+function htmlAgregarFaltante(q) {
+  if (typeof esAdminActual === "function" && !esAdminActual()) return "";
+  const txt = String(q || "").replace(/[<>"'&]/g, "");
+  return `<p><button class="btn secundario" type="button" onclick="abrirAgregarFormulaCatalogo('${txt}')">➕ Agregar${txt ? ' “' + txt + '”' : ''} al catálogo</button></p>`;
+}
+
+function renderAgregadasCatalogo() {
+  const cont = document.getElementById("agregadasLista");
+  if (!cont) return;
+  const lista = window.FORMULAS_AGREGADAS || [];
+  if (!lista.length) { cont.innerHTML = '<p class="small-note">Todavía no has agregado fórmulas faltantes.</p>'; return; }
+  cont.innerHTML = lista.map(f => `
+    <div class="fila" style="align-items:center; border-bottom:1px solid var(--borde); padding:6px 0; gap:8px;">
+      <div style="flex:1;"><b>${safe(f.marca || "")}</b> · ${safe(f.codigo)} — ${safe(f.nombre)}<br><small style="color:var(--txt-suave);">${safe(f.tipo_pintura || "")} · ${safe(f.base_color || "")} · agregada por ${safe(f.agregadoPor || "admin")}</small></div>
+      <button class="btn secundario btn-sm" type="button" onclick="verFormulaAgregada('${safe(f.id)}')">Ver</button>
+      <button class="btn peligro btn-sm" type="button" onclick="eliminarFormulaAgregada('${safe(f.id)}')">🗑️</button>
+    </div>`).join("");
+}
+
+function verFormulaAgregada(id) {
+  const f = (window.FORMULAS_AGREGADAS || []).find(x => x && x.id === id);
+  if (!f) return;
+  const tintas = (f.colorantes || []).map(c => `${c.tinta} = ${(c.oz_galon || 0).toFixed(3)} oz/gal`).join("\n");
+  alert(`${f.marca} ${f.codigo} — ${f.nombre}\n${f.tipo_pintura} · base ${f.base_color}\n\n${tintas}`);
+}
+
+function eliminarFormulaAgregada(id) {
+  if (typeof esAdminActual === "function" && !esAdminActual()) return alert("Solo el administrador puede hacer esto.");
+  const f = (window.FORMULAS_AGREGADAS || []).find(x => x && x.id === id);
+  if (!f) return;
+  if (!confirm(`¿Quitar ${f.marca} ${f.codigo} — ${f.nombre} del catálogo de todos los celulares?`)) return;
+  window.FORMULAS_AGREGADAS = window.FORMULAS_AGREGADAS.filter(x => x.id !== id);
+  window.DATABASE_SW = (window.DATABASE_SW || []).filter(x => !(x && x.id === id));
+  guardarEnStorage("fc_formulas_agregadas", window.FORMULAS_AGREGADAS);
+  guardarEnStorage("fc_conv_db", window.DATABASE_SW);
+  renderAgregadasCatalogo();
+  if (typeof renderGestorCatalogo === "function") renderGestorCatalogo();
+  if (typeof actualizarResumenDB === "function") actualizarResumenDB();
+  if (typeof mostrarToast === "function") mostrarToast("Fórmula quitada del catálogo");
+}
+
 function cerrarModalPropia() {
   window._fpEdit = null;
   const m = document.getElementById("modalNuevaFormula");
@@ -612,11 +671,21 @@ function _llenarModalPropia(f, modo) {
 }
 
 function _prepararModoModalPropia(modo, f) {
-  window._fpEdit = modo === "editar" ? { id: f.id, modo: "editar" } : (modo === "base" ? { modo: "base", desde: `${f.codigo} — ${f.nombre}` } : null);
+  window._fpEdit = modo === "editar" ? { id: f.id, modo: "editar" } : (modo === "catalogo" ? { modo: "catalogo" } : modo === "base" ? { modo: "base", desde: `${f.codigo} — ${f.nombre}` } : null);
   const tit = document.getElementById("fpTitulo");
   const sub = document.getElementById("fpSubtitulo");
   const wrap = document.getElementById("fpMotivoWrap");
   const btn = document.getElementById("fpBtnGuardar");
+  const esCat = modo === "catalogo";
+  ["fpFilaClienteProd"].forEach(id => { const e = document.getElementById(id); if (e) e.style.display = esCat ? "none" : ""; });
+  if (esCat) {
+    if (tit) tit.textContent = "➕ Agregar fórmula faltante al catálogo";
+    if (sub) sub.textContent = "Para una fórmula de fábrica que no se cargó (ej. Comex 764). Queda como fórmula de catálogo para TODOS los celulares, con la marca que elijas. Captura las tintas tal como vienen en el libro.";
+    if (wrap) wrap.style.display = "none";
+    const mot0 = document.getElementById("fpMotivo"); if (mot0) mot0.value = "";
+    if (btn) btn.textContent = "💾 Guardar en el catálogo";
+    return;
+  }
   if (tit) tit.textContent = modo === "editar" ? "✏️ Editar Fórmula Propia" : (modo === "base" ? "🧬 Nueva fórmula a partir de otra" : "➕ Agregar Fórmula Propia");
   if (sub) sub.textContent = modo === "editar"
     ? "Cambia lo que necesites. Al guardar se anota quién, cuándo y por qué se cambió."
@@ -676,6 +745,8 @@ function guardarFormulaPropia() {
   }
   const notas = document.getElementById("fpNotas")?.value.trim() || "";
 
+  const modoCat = !!(window._fpEdit && window._fpEdit.modo === "catalogo");
+  if (modoCat && typeof esAdminActual === "function" && !esAdminActual()) return alert("Solo el administrador puede agregar fórmulas al catálogo.");
   const modoEditar = !!(window._fpEdit && window._fpEdit.modo === "editar");
   const motivoCambio = (document.getElementById("fpMotivo")?.value || "").trim();
   const original = modoEditar ? (window.FORMULAS_PROPIAS || []).find(x => x && String(x.id) === String(window._fpEdit.id)) : null;
@@ -776,9 +847,10 @@ function guardarFormulaPropia() {
     rgb_manual: !!rgbManual,
     pagina: "",
     colorantes: colorantes,
-    esPropia: true,
+    esPropia: !modoCat,
     fechaCreacion: new Date().toISOString()
   };
+  if (modoCat) { nuevaFormula.agregadaAdmin = true; nuevaFormula.agregadoPor = (typeof FC_AUTH !== "undefined" && FC_AUTH.perfil && FC_AUTH.perfil.nombre) || "admin"; nuevaFormula.cliente = ""; nuevaFormula.clienteId = ""; nuevaFormula.producto = ""; }
 
   if (original) {
     const det = _diffFormula(original, nuevaFormula);
@@ -794,6 +866,15 @@ function guardarFormulaPropia() {
     if (enDB && enDB !== original) Object.assign(enDB, original);
     guardarEnStorage("fc_formulas_propias", window.FORMULAS_PROPIAS);
     guardarEnStorage("fc_conv_db", window.DATABASE_SW);
+  } else if (modoCat) {
+    const dup = (window.DATABASE_SW || []).find(x => x && !x.esPropia && normalizar(x.codigo) === normalizar(nuevaFormula.codigo) && String(x.marca || "SHERWIN WILLIAMS").toUpperCase() === marca && (x.tipo_pintura || x.linea || "BASE AGUA") === linea && normalizar(x.base_color || "") === normalizar(base));
+    if (dup && !confirm(`Ya existe ${dup.marca || "SHERWIN WILLIAMS"} ${dup.codigo} — ${dup.nombre} en ese catálogo (${linea}, base ${base}).\n\n¿Agregar otra de todos modos?`)) return;
+    nuevaFormula.id = "ag_" + Date.now().toString(36) + Math.random().toString(36).slice(2, 6);
+    if (!Array.isArray(window.FORMULAS_AGREGADAS)) window.FORMULAS_AGREGADAS = [];
+    window.FORMULAS_AGREGADAS.unshift(nuevaFormula);
+    window.DATABASE_SW.push(nuevaFormula);
+    guardarEnStorage("fc_formulas_agregadas", window.FORMULAS_AGREGADAS);
+    guardarEnStorage("fc_conv_db", window.DATABASE_SW);
   } else {
     nuevaFormula.id = "fp_" + Date.now().toString(36) + Math.random().toString(36).slice(2, 6);
     if (window._fpEdit && window._fpEdit.modo === "base") nuevaFormula.creadaDesde = window._fpEdit.desde;
@@ -806,12 +887,13 @@ function guardarFormulaPropia() {
 
   window._fpEdit = null;
   cerrarModalPropia();
-  if (typeof mostrarToast === 'function') mostrarToast(original ? "✅ Cambios guardados" : "✅ Fórmula propia guardada con éxito");
+  if (typeof mostrarToast === 'function') mostrarToast(original ? "✅ Cambios guardados" : (modoCat ? "✅ Fórmula agregada al catálogo" : "✅ Fórmula propia guardada con éxito"));
   if (typeof renderGestorCatalogo === 'function') renderGestorCatalogo();
   if (typeof actualizarResumenDB === 'function') actualizarResumenDB();
   if (typeof llenarDatalistComparar === 'function') llenarDatalistComparar();
   if (typeof actualizarDashboard === 'function') actualizarDashboard();
   if (typeof renderizarListaClientes === 'function') renderizarListaClientes();
+  if (typeof renderAgregadasCatalogo === 'function') renderAgregadasCatalogo();
 }
 
 /* ==================== AJUSTES DE TINTE SOBRE TICKETS ==================== */
