@@ -2,7 +2,7 @@
    FC FORMULARIOS V4 — SERVICE WORKER (PWA OFFLINE CACHE)
    ========================================================================== */
 
-const CACHE = 'fc-formularios-v4-shell-39';
+const CACHE = 'fc-formularios-v4-shell-41';
 const CORE = [
   './',
   './index.html',
@@ -16,6 +16,10 @@ const CORE = [
   './js/wakelock-service.js',
   './js/actualizar-service.js',
   './js/foto-color.js',
+  './js/estadisticas-service.js',
+  './js/vendor/exceljs.bare.min.js?v=1',
+  './js/vendor/jspdf.umd.min.js?v=1',
+  './js/vendor/jspdf.plugin.autotable.min.js?v=1',
   './js/constants.js',
   './js/colores-rgb-data.js',
   './js/rgb-model.js',

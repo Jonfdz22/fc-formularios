@@ -2071,3 +2071,11 @@ button.version-chip { background: transparent; color: inherit; font-family: inhe
   #tablaHistorial tr.hist-fila:has(+ tr.hist-detalle[style*="table-row"]) { border-bottom-left-radius: 0; border-bottom-right-radius: 0; margin-bottom: 0; }
   #tablaHistorial tr.hist-detalle td { border-left: 4px solid var(--primario); border-bottom: 1px solid var(--borde); border-right: 1px solid var(--borde); }
 }
+
+/* ==================== ESTADÍSTICAS Y REPORTES ==================== */
+.est-rapidos { display: flex; flex-wrap: wrap; gap: 8px; margin: 10px 0; }
+.est-chip { background: var(--fondo-suave); color: var(--txt); border: 1px solid var(--borde); border-radius: 999px; padding: 8px 14px; font-size: 0.85rem; font-weight: 600; cursor: pointer; }
+.est-chip.activo { background: var(--primario); border-color: var(--primario); color: #fff; }
+.est-botones { display: flex; gap: 10px; flex-wrap: wrap; margin-top: 6px; }
+.est-botones .btn { flex: 1 1 260px; }
+@media (max-width: 768px) { .est-botones .btn { flex: 1 1 100%; } #estRapidos + .fila { flex-direction: row; } #estRapidos + .fila > label { min-width: calc(50% - 8px); } }
