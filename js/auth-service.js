@@ -24,11 +24,38 @@ const MINUTOS_PC_DEFECTO = 5;
 const MAX_INTENTOS_PIN = 5;
 const MINUTOS_BLOQUEO_PIN = 5;
 
+/* ==================== SUCURSALES ==================== */
+// Lista inicial. El admin puede agregar más (se guardan en config/general.sucursales).
+const SUCURSALES_DEFECTO = [
+  { id: "calpulalpan", nombre: "Calpulalpan", pref: "CAL" },
+  { id: "shagun", nombre: "Shagún", pref: "SHA" },
+  { id: "san-miguel-1", nombre: "San Miguel 1", pref: "SM1" },
+  { id: "san-miguel-2", nombre: "San Miguel 2", pref: "SM2" },
+  { id: "chapala", nombre: "Chapala", pref: "CHA" },
+  { id: "ajijic", nombre: "Ajijic", pref: "AJI" },
+  { id: "san-juan", nombre: "San Juan", pref: "SJU" },
+  { id: "arandas", nombre: "Arandas", pref: "ARA" }
+];
+function listaSucursales() {
+  const extra = (FC_AUTH.config && Array.isArray(FC_AUTH.config.sucursales)) ? FC_AUTH.config.sucursales : null;
+  if (extra && extra.length) return extra;
+  try { const c = JSON.parse(localStorage.getItem("fc_sucursales_cache") || "null"); if (Array.isArray(c) && c.length) return c; } catch (e) {}
+  return SUCURSALES_DEFECTO;
+}
+function nombreSucursal(id) { const s = listaSucursales().find(x => x.id === id); return s ? s.nombre : (id ? id : "Sin sucursal"); }
+function prefijoSucursal(id) { const s = listaSucursales().find(x => x.id === id); return s ? s.pref : "GEN"; }
+function opcionesSucursal(sel, conVacio = true) {
+  return (conVacio ? `<option value="">— Elige tu sucursal —</option>` : "") +
+    listaSucursales().map(s => `<option value="${_esc(s.id)}" ${s.id === sel ? "selected" : ""}>${_esc(s.nombre)}</option>`).join("");
+}
+/** Sucursal "de trabajo" del usuario actual (los datos de la tienda se guardan aquí). */
+function sucursalActual() { return (FC_AUTH.perfil && FC_AUTH.perfil.sucursal) || ""; }
+
 const FC_AUTH = {
   user: null,
   perfil: null,
   usuarios: [],
-  config: { minutosPC: MINUTOS_PC_DEFECTO },
+  config: { minutosPC: MINUTOS_PC_DEFECTO, sucursales: null },
   operador: null,          // PC TIENDA: { uid, nombre, expira }
   registrando: false,
   unsubPerfil: null,
@@ -187,6 +214,9 @@ function vistaRegistro() {
       <label>Correo
         <input type="email" id="regCorreo" autocomplete="email" required>
       </label>
+      <label>Sucursal donde trabajas
+        <select id="regSucursal" required>${opcionesSucursal("")}</select>
+      </label>
       <div class="acceso-fila">
         <label>Contraseña
           <div class="acceso-pass"><input type="password" id="regPass" autocomplete="new-password" minlength="6" required>${_ojito("regPass")}</div>
@@ -266,6 +296,9 @@ function vistaCompletarPerfil(mensaje = "") {
       <label>Nombre (así aparecerá en etiquetas e historial)
         <input type="text" id="regNombre" maxlength="20" style="text-transform:uppercase;" value="${_esc(u && u.displayName)}" oninput="_refrescarInicial()" required>
       </label>
+      <label>Sucursal donde trabajas
+        <select id="regSucursal" required>${opcionesSucursal("")}</select>
+      </label>
       <div class="acceso-fila">
         <label>PIN: tu inicial + 4 números
           <div class="pin-prefijo"><span id="regInicial">${_inicialVisible()}</span><input type="text" id="regPin" name="pin-no-guardar-1" class="pin-oculto" autocomplete="off" spellcheck="false" data-lpignore="true" data-1p-ignore inputmode="numeric" maxlength="4" pattern="[0-9]{4}" required></div>
@@ -324,15 +357,17 @@ function _validarNombrePin() {
   const nombre = _val("regNombre").toUpperCase().replace(/\s+/g, " ");
   const pin = _val("regPin");
   const pin2 = _val("regPin2");
+  const sucursal = _val("regSucursal");
+  if (!sucursal) return { error: "Elige la sucursal donde trabajas." };
   if (nombre.length < 2) return { error: "Escribe tu nombre (mínimo 2 letras)." };
   if (!/^\d{4}$/.test(pin)) return { error: "El PIN debe ser de 4 números." };
   if (pin !== pin2) return { error: "Los PIN no coinciden." };
   const repetido = FC_AUTH.usuarios.some(u => (u.nombre || "").toUpperCase() === nombre && u.uid !== (FC_AUTH.user && FC_AUTH.user.uid));
   if (repetido) return { error: "Ya existe un usuario con ese nombre. Agrega tu apellido o una inicial." };
-  return { nombre, pin };
+  return { nombre, pin, sucursal };
 }
 
-function _perfilNuevo(nombre, correo) {
+function _perfilNuevo(nombre, correo, sucursal) {
   const esPrincipal = correo === ADMIN_PRINCIPAL;
   return {
     nombre,
@@ -341,6 +376,8 @@ function _perfilNuevo(nombre, correo) {
     esAdmin: esPrincipal,
     esAdminPrincipal: esPrincipal,
     esPC: false,
+    sucursal: sucursal || "",
+    sucursalesVer: [],
     pestanas: esPrincipal ? PESTANAS_CONTROLABLES.map(p => p[0]) : PESTANAS_DEFECTO.slice(),
     fechaCreacion: firebase.firestore.FieldValue.serverTimestamp()
   };
@@ -373,7 +410,7 @@ async function accesoRegistrar() {
       _refrescarInicial();
       return;
     }
-    await fcDb.collection("usuarios").doc(uid).set(_perfilNuevo(v.nombre, correo));
+    await fcDb.collection("usuarios").doc(uid).set(_perfilNuevo(v.nombre, correo, v.sucursal));
   } catch (e) {
     _msgAcceso(_errorES(e));
   } finally {
@@ -389,7 +426,7 @@ async function accesoCompletarPerfil() {
   _msgAcceso("Guardando…", "info");
   try {
     await guardarPIN(u.uid, v.nombre, v.pin);
-    await fcDb.collection("usuarios").doc(u.uid).set(_perfilNuevo(v.nombre, (u.email || "").toLowerCase()));
+    await fcDb.collection("usuarios").doc(u.uid).set(_perfilNuevo(v.nombre, (u.email || "").toLowerCase(), v.sucursal));
   } catch (e) {
     _msgAcceso(_errorES(e));
   }
@@ -501,6 +538,8 @@ function _escucharConfig() {
   FC_AUTH.unsubConfig = fcDb.collection("config").doc("general").onSnapshot(snap => {
     const d = snap.exists ? snap.data() : {};
     FC_AUTH.config.minutosPC = Number(d.minutosPC) > 0 ? Number(d.minutosPC) : MINUTOS_PC_DEFECTO;
+    FC_AUTH.config.sucursales = Array.isArray(d.sucursales) && d.sucursales.length ? d.sucursales : null;
+    try { localStorage.setItem("fc_sucursales_cache", JSON.stringify(listaSucursales())); } catch (e) {}
     if (document.getElementById("panelUsuarios")) renderPanelUsuarios();
   }, err => console.warn("Config:", err && err.code));
 }
@@ -566,7 +605,7 @@ function _pintarEncabezado() {
   const chip = document.getElementById("chipUsuario");
   if (chip && p) {
     const icono = p.esPC ? "🖥️" : (p.esAdmin ? "⭐" : "👤");
-    chip.innerHTML = `${icono} ${_esc(p.nombre)}`;
+    chip.innerHTML = `${icono} ${_esc(p.nombre)}` + (p.sucursal ? ` <small style="opacity:.75;">· ${_esc(nombreSucursal(p.sucursal))}</small>` : (p.esPC ? "" : ` <small style="color:var(--alerta);">· sin sucursal</small>`));
     chip.style.display = "";
   }
   _pintarOperador();
@@ -788,7 +827,7 @@ function abrirMiCuenta() {
   const rol = p.esAdminPrincipal ? "⭐ Administrador principal" : (p.esAdmin ? "🛡️ Administrador" : (p.esPC ? "🖥️ PC TIENDA" : "👤 Usuario"));
   _modal("modalMiCuenta", `
     <h3>Mi cuenta</h3>
-    <p><b>${_esc(p.nombre)}</b><br><span class="acceso-nota">${_esc(p.correo)} · ${rol}</span></p>
+    <p><b>${_esc(p.nombre)}</b><br><span class="acceso-nota">${_esc(p.correo)} · ${rol}</span><br><span class="acceso-nota">🏬 Sucursal: <b>${_esc(p.sucursal ? nombreSucursal(p.sucursal) : "sin asignar (avisa al administrador)")}</b>${(p.sucursalesVer || []).length ? " · también ve: " + _esc(p.sucursalesVer.map(nombreSucursal).join(", ")) : ""}</span></p>
     ${p.esPC ? "" : `<p class="acceso-nota">Tu PIN empieza con la letra <b>${inicialPIN(p.nombre)}</b> seguida de tus 4 números.</p>`}
     <div class="auth-lista-botones">
       ${p.esPC ? "" : `<button class="btn" onclick="cambiarMiPIN()">🔢 Cambiar mi PIN</button>`}
@@ -838,7 +877,8 @@ function renderPanelUsuarios() {
 
   const tarjetaPendiente = u => `
     <div class="usr-card pendiente">
-      <div class="usr-info"><b>${_esc(u.nombre)}</b><span>${_esc(u.correo)} · solicitó ${_fechaTexto(u.fechaCreacion)}</span></div>
+      <div class="usr-info"><b>${_esc(u.nombre)}</b><span>${_esc(u.correo)} · solicitó ${_fechaTexto(u.fechaCreacion)}</span>
+        <span>🏬 Sucursal: <select id="sucSel-${u.uid}" style="padding:4px;">${opcionesSucursal(u.sucursal, true)}</select></span></div>
       <div class="usr-acciones">
         <button class="btn exito btn-sm" onclick="aprobarUsuario('${u.uid}')">✅ Aprobar</button>
         <button class="btn peligro btn-sm" onclick="rechazarUsuario('${u.uid}')">❌ Rechazar</button>
@@ -850,6 +890,7 @@ function renderPanelUsuarios() {
     const badges = [
       principal ? `<span class="usr-badge principal">⭐ Admin principal</span>` : (u.esAdmin ? `<span class="usr-badge admin">🛡️ Admin</span>` : ""),
       u.esPC ? `<span class="usr-badge pc">🖥️ PC TIENDA</span>` : "",
+      u.sucursal ? `<span class="usr-badge">🏬 ${_esc(nombreSucursal(u.sucursal))}</span>` : `<span class="usr-badge" style="background:var(--alerta);color:#fff;">⚠️ Sin sucursal</span>`,
       u.uid === yo ? `<span class="usr-badge yo">Tú</span>` : ""
     ].join("");
     const pest = PESTANAS_CONTROLABLES.map(([id, nom]) => `
@@ -861,6 +902,11 @@ function renderPanelUsuarios() {
     <details class="usr-card">
       <summary><div class="usr-info"><b>${_esc(u.nombre)}</b> ${badges}<span>${_esc(u.correo)}</span></div></summary>
       <div class="usr-detalle">
+        <div class="usr-sub">🏬 Sucursal a la que pertenece:</div>
+        <select onchange="cambiarSucursalUsuario('${u.uid}', this.value)" style="padding:6px; margin-bottom:6px;">${opcionesSucursal(u.sucursal, true)}</select>
+        ${u.esAdmin ? `<div class="usr-sub"><em>El administrador ve todas las sucursales.</em></div>` : `
+        <div class="usr-sub">También puede ver (opcional, ej. un supervisor):</div>
+        <div class="usr-pestanas">${listaSucursales().filter(x => x.id !== u.sucursal).map(x => `<label class="usr-check"><input type="checkbox" ${(u.sucursalesVer || []).includes(x.id) ? "checked" : ""} onchange="cambiarSucursalVerUsuario('${u.uid}', '${x.id}', this.checked)"> ${_esc(x.nombre)}</label>`).join("")}</div>`}
         <div class="usr-sub">Pestañas que puede ver ${u.esAdmin ? "<em>(el admin ve todas)</em>" : ""}:</div>
         <div class="usr-pestanas">${pest}</div>
         <div class="usr-sub">Permisos:</div>
@@ -892,6 +938,10 @@ function renderPanelUsuarios() {
       </label>
       <button class="btn btn-sm" onclick="guardarMinutosPC()">Guardar</button>
     </div>
+    <div class="usr-ajuste">
+      <span>🏬 Sucursales: ${listaSucursales().map(x => _esc(x.nombre)).join(" · ")}</span>
+      <button class="btn secundario btn-sm" onclick="agregarSucursal()">➕ Agregar sucursal</button>
+    </div>
 
     <h4 class="usr-titulo">⏳ Pendientes de aprobar (${pendientes.length})</h4>
     ${pendientes.length ? pendientes.map(tarjetaPendiente).join("") : `<p class="acceso-nota">No hay solicitudes nuevas.</p>`}
@@ -921,8 +971,40 @@ async function _actualizarUsuario(uid, datos, okTexto) {
   }
 }
 
+function cambiarSucursalUsuario(uid, id) {
+  _actualizarUsuario(uid, { sucursal: id, modificadoPor: _nombreAdmin() }, "Sucursal actualizada");
+}
+
+function cambiarSucursalVerUsuario(uid, id, activar) {
+  const u = FC_AUTH.usuarios.find(x => x.uid === uid);
+  const set = new Set((u && u.sucursalesVer) || []);
+  if (activar) set.add(id); else set.delete(id);
+  _actualizarUsuario(uid, { sucursalesVer: Array.from(set), modificadoPor: _nombreAdmin() }, "Acceso a sucursales actualizado");
+}
+
+async function agregarSucursal() {
+  if (!esAdminActual()) return;
+  const nombre = (prompt("Nombre de la nueva sucursal (ej. Zapotlanejo):") || "").trim();
+  if (!nombre) return;
+  const lista = listaSucursales().slice();
+  const id = nombre.toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "");
+  if (!id || lista.some(x => x.id === id)) return alert("Esa sucursal ya existe.");
+  let pref = (prompt("Letras para el folio de tickets (3 letras, ej. ZAP):", nombre.normalize("NFD").replace(/[^A-Za-z0-9]/g, "").slice(0, 3).toUpperCase()) || "").trim().toUpperCase().slice(0, 4);
+  if (!pref) return;
+  if (lista.some(x => x.pref === pref)) return alert("Esas letras ya las usa otra sucursal.");
+  lista.push({ id, nombre, pref });
+  try {
+    await fcDb.collection("config").doc("general").set({ sucursales: lista }, { merge: true });
+    if (typeof mostrarToast === "function") mostrarToast("✅ Sucursal agregada");
+  } catch (e) { alert(_errorES(e)); }
+}
+
 function aprobarUsuario(uid) {
+  const suc = (document.getElementById("sucSel-" + uid) || {}).value;
+  const u0 = FC_AUTH.usuarios.find(x => x.uid === uid);
+  if (!suc && !(u0 && u0.sucursal)) return alert("Elige la sucursal de este usuario antes de aprobar.");
   _actualizarUsuario(uid, {
+    sucursal: suc || u0.sucursal,
     estado: "activo",
     aprobadoPor: _nombreAdmin(),
     fechaAprobacion: firebase.firestore.FieldValue.serverTimestamp()

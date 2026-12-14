@@ -162,6 +162,10 @@ async function empujar(k, todo = false) {
       lote.forEach(o => { if (!o.borrar) delete known[o.id]; });
       _guardarKnown(k);
       _estadoNube("⚠️ No se pudo enviar a la nube: " + (err && err.code ? err.code : "error"));
+      if (k === "agregadas" && !SYNC._avisoAgregadas) {
+        SYNC._avisoAgregadas = true;
+        alert("⚠️ La fórmula agregada al catálogo NO se pudo subir a la nube (" + (err && err.code ? err.code : "error") + ").\n\nSolo se ve en este aparato. Revisa las reglas de Firebase (colección catalogoAgregado) y luego pulsa Config → 🔄 Revisar fórmulas agregadas.");
+      }
     });
   }
   return { escritos: escribir.length, borrados: borrar.length };
@@ -362,6 +366,8 @@ async function iniciarSync() {
   if (reconciliarAgregadas()) refrescarVistas("agregadas");
 
   Object.keys(SYNC_COLS).forEach(k => iniciarEscucha(k));
+  // Reintento automático: sube lo que se quedó sin enviar (por ejemplo, si antes faltaban permisos)
+  setTimeout(() => { Object.keys(SYNC_COLS).forEach(k => empujar(k).catch(() => {})); }, 4000);
   escucharCatalogo();
   _estadoNube("☁️ Conectando…");
 }
