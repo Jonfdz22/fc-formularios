@@ -1,0 +1,85 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    function logueado() { return request.auth != null; }
+    function miPerfil() { return get(/databases/$(database)/documents/usuarios/$(request.auth.uid)).data; }
+    function activo() {
+      return logueado()
+        && exists(/databases/$(database)/documents/usuarios/$(request.auth.uid))
+        && miPerfil().estado == 'activo';
+    }
+    function admin() { return activo() && miPerfil().esAdmin == true; }
+    function esPC() { return activo() && miPerfil().esPC == true; }
+    function correoPrincipal() { return logueado() && request.auth.token.email == 'formucherwin@gmail.com'; }
+
+    // Sucursales (v1.34). Quien no tiene sucursal asignada es de Shagún.
+    function miSuc() { return miPerfil().get('sucursal', 'shagun'); }
+    function escribeSuc(sid) { return activo() && (admin() || miSuc() == sid); }
+    function veSuc(sid) { return escribeSuc(sid) || (activo() && sid in miPerfil().get('sucursalesVer', [])); }
+
+    // Perfiles de usuario
+    match /usuarios/{uid} {
+      allow read: if (logueado() && request.auth.uid == uid) || activo();
+      allow create: if logueado() && request.auth.uid == uid
+        && request.resource.data.correo == request.auth.token.email
+        && (
+          (correoPrincipal() && request.resource.data.esAdminPrincipal == true)
+          || (request.resource.data.estado == 'pendiente'
+              && request.resource.data.esAdmin == false
+              && request.resource.data.esAdminPrincipal == false
+              && request.resource.data.esPC == false)
+        );
+      allow update: if admin()
+        && request.resource.data.esAdminPrincipal == resource.data.esAdminPrincipal
+        && (resource.data.esAdminPrincipal != true
+            || (request.resource.data.esAdmin == true && request.resource.data.estado == 'activo'));
+      allow delete: if admin() && resource.data.esAdminPrincipal != true;
+    }
+
+    // Referencia al PIN de cada usuario
+    match /pines/{uid} {
+      allow read: if (logueado() && request.auth.uid == uid) || admin() || esPC();
+      allow write: if (logueado() && request.auth.uid == uid) || admin();
+    }
+
+    // Huellas de PIN (no se pueden repetir)
+    match /pinIndex/{huella} {
+      allow read: if esPC() || admin();
+      allow create: if logueado() && (request.resource.data.uid == request.auth.uid || admin());
+      allow update: if false;
+      allow delete: if logueado() && (resource.data.uid == request.auth.uid || admin());
+    }
+
+    // Ajustes generales (minutos de la PC, lista de sucursales, etc.)
+    match /config/{doc} {
+      allow read: if activo();
+      allow write: if admin();
+    }
+
+    // Catálogo de fábrica: todos lo leen, solo el admin lo sube
+    match /catalogo/{doc} {
+      allow read: if activo();
+      allow write: if admin();
+    }
+
+    // Fórmulas de fábrica que faltaban y el admin agregó: todos leen, solo el admin escribe
+    match /catalogoAgregado/{id} {
+      allow read: if activo();
+      allow write: if admin();
+    }
+
+    // ===== Datos de SHAGÚN (siguen en las colecciones de siempre) =====
+    match /clientes/{id}        { allow read: if veSuc('shagun'); allow write: if escribeSuc('shagun'); }
+    match /formulasPropias/{id} { allow read: if veSuc('shagun'); allow write: if escribeSuc('shagun'); }
+    match /historial/{id}       { allow read: if veSuc('shagun'); allow write: if escribeSuc('shagun'); }
+    match /contadores/{doc}     { allow read: if veSuc('shagun'); allow write: if escribeSuc('shagun'); }
+    match /colaImpresion/{id}   { allow read: if veSuc('shagun'); allow write: if escribeSuc('shagun'); }
+
+    // ===== Datos de las DEMÁS sucursales: sucursales/{id}/{coleccion}/{doc} =====
+    match /sucursales/{sid}/{col}/{id} {
+      allow read: if veSuc(sid);
+      allow write: if escribeSuc(sid);
+    }
+  }
+}

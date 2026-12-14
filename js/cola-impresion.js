@@ -53,7 +53,7 @@ async function enviarAImprimirEnPC() {
   const cantidad = Math.max(1, Math.min(10, parseInt(cantInput && cantInput.value, 10) || 1));
   const etq = Object.assign({}, window.etiquetaTemporal, { cantidad });
   const id = "j_" + Date.now() + "_" + Math.random().toString(36).slice(2, 6);
-  const ref = fcDb.collection(COLA_COL).doc(id);
+  const ref = fcCol(COLA_COL).doc(id);
 
   COLA.actual = { id, timer: null };
   _pintarEnvioPC("⏳ Enviando a la PC…", { bloquear: true });
@@ -113,7 +113,7 @@ function _vigilarPedido(ref, id, etq) {
 
 async function cancelarEnvioPC() {
   if (!COLA.actual) return;
-  const ref = fcDb.collection(COLA_COL).doc(COLA.actual.id);
+  const ref = fcCol(COLA_COL).doc(COLA.actual.id);
   try {
     await fcDb.runTransaction(async tx => {
       const s = await tx.get(ref);
@@ -139,14 +139,14 @@ function iniciarColaImpresion() {
   if (COLA.unsub || typeof fcDb === "undefined" || !fcDb) return;
 
   // Limpieza: se borran pedidos de más de 1 día
-  fcDb.collection(COLA_COL).where("t", "<", Date.now() - 86400000).get().then(qs => {
+  fcCol(COLA_COL).where("t", "<", Date.now() - 86400000).get().then(qs => {
     if (qs.empty) return;
     const batch = fcDb.batch();
     qs.forEach(d => batch.delete(d.ref));
     return batch.commit();
   }).catch(() => {});
 
-  COLA.unsub = fcDb.collection(COLA_COL).where("estado", "==", "pendiente").onSnapshot(snap => {
+  COLA.unsub = fcCol(COLA_COL).where("estado", "==", "pendiente").onSnapshot(snap => {
     snap.docChanges().forEach(ch => {
       if (ch.type === "removed") return;
       if (ch.doc.metadata.hasPendingWrites) return;
@@ -175,7 +175,7 @@ async function _procesarCola() {
 }
 
 async function _imprimirPedido(id) {
-  const ref = fcDb.collection(COLA_COL).doc(id);
+  const ref = fcCol(COLA_COL).doc(id);
 
   // Se "reserva" el pedido para que no lo imprima dos veces (por ejemplo, dos pestañas abiertas)
   let datos = null;

@@ -49,7 +49,8 @@ function opcionesSucursal(sel, conVacio = true) {
     listaSucursales().map(s => `<option value="${_esc(s.id)}" ${s.id === sel ? "selected" : ""}>${_esc(s.nombre)}</option>`).join("");
 }
 /** Sucursal "de trabajo" del usuario actual (los datos de la tienda se guardan aquí). */
-function sucursalActual() { return (FC_AUTH.perfil && FC_AUTH.perfil.sucursal) || ""; }
+function sucursalDe(u) { return (u && u.sucursal) || "shagun"; }   // los usuarios que ya existían son de Shagún
+function sucursalActual() { return sucursalDe(FC_AUTH.perfil); }
 
 const FC_AUTH = {
   user: null,
@@ -509,6 +510,11 @@ function _procesarPerfil(perfil) {
   if (perfil.estado !== "activo") { _limpiarOperador(); return vistaInactivo(perfil.estado); }
 
   _ocultarOverlay();
+  // Si el admin le cambió la sucursal a este usuario, se reinicia la sincronización con la nueva
+  if (typeof SYNC !== "undefined" && SYNC.activo && typeof sucursalDestino === "function" && SYNC.sucursal !== sucursalDestino()) {
+    try { detenerSync(); } catch (e) {}
+    if (typeof mostrarToast === "function") mostrarToast("🏬 Tu sucursal cambió. Cargando sus datos…");
+  }
   if (typeof iniciarSync === "function") iniciarSync();
   _aplicarPermisos();
   _pintarEncabezado();
@@ -546,7 +552,7 @@ function _escucharConfig() {
 
 function operadoresActivos() {
   return FC_AUTH.usuarios
-    .filter(u => u.estado === "activo" && !u.esPC)
+    .filter(u => u.estado === "activo" && !u.esPC && (u.esAdmin || sucursalDe(u) === sucursalTrabajo()))
     .sort((a, b) => (a.nombre || "").localeCompare(b.nombre || ""));
 }
 
@@ -605,7 +611,9 @@ function _pintarEncabezado() {
   const chip = document.getElementById("chipUsuario");
   if (chip && p) {
     const icono = p.esPC ? "🖥️" : (p.esAdmin ? "⭐" : "👤");
-    chip.innerHTML = `${icono} ${_esc(p.nombre)}` + (p.sucursal ? ` <small style="opacity:.75;">· ${_esc(nombreSucursal(p.sucursal))}</small>` : (p.esPC ? "" : ` <small style="color:var(--alerta);">· sin sucursal</small>`));
+    const vista = (typeof sucursalTrabajo === "function" && p.esAdmin) ? sucursalTrabajo() : sucursalDe(p);
+    const otra = p.esAdmin && vista !== sucursalDe(p);
+    chip.innerHTML = `${icono} ${_esc(p.nombre)} <small style="opacity:.8;${otra ? "color:var(--advertencia);font-weight:bold;" : ""}">· ${_esc(nombreSucursal(vista))}${p.esAdmin ? " ▾" : ""}</small>`;
     chip.style.display = "";
   }
   _pintarOperador();
@@ -770,7 +778,8 @@ async function confirmarQuienEres() {
   catch (e) { return msg(_errorES(e)); }
   const u = uid ? FC_AUTH.usuarios.find(x => x.uid === uid) : null;
 
-  if (!u || u.estado !== "activo" || u.esPC) {
+  const otraSuc = !!(u && !u.esAdmin && sucursalDe(u) !== sucursalTrabajo());
+  if (!u || u.estado !== "activo" || u.esPC || otraSuc) {
     b.fallos = (b.fallos || 0) + 1;
     if (b.fallos >= MAX_INTENTOS_PIN) {
       b.fallos = 0;
@@ -780,7 +789,7 @@ async function confirmarQuienEres() {
     }
     _guardarBloqueo(b);
     if (pinEl) { pinEl.value = ""; pinEl.focus(); }
-    return msg(u && u.estado !== "activo" ? "Ese usuario no está activo." : `PIN incorrecto. Te quedan ${MAX_INTENTOS_PIN - b.fallos} intentos.`);
+    return msg(otraSuc ? "Ese PIN es de otra sucursal." : (u && u.estado !== "activo" ? "Ese usuario no está activo." : `PIN incorrecto. Te quedan ${MAX_INTENTOS_PIN - b.fallos} intentos.`));
   }
 
   _guardarBloqueo({ fallos: 0, hasta: 0 });
@@ -827,8 +836,11 @@ function abrirMiCuenta() {
   const rol = p.esAdminPrincipal ? "⭐ Administrador principal" : (p.esAdmin ? "🛡️ Administrador" : (p.esPC ? "🖥️ PC TIENDA" : "👤 Usuario"));
   _modal("modalMiCuenta", `
     <h3>Mi cuenta</h3>
-    <p><b>${_esc(p.nombre)}</b><br><span class="acceso-nota">${_esc(p.correo)} · ${rol}</span><br><span class="acceso-nota">🏬 Sucursal: <b>${_esc(p.sucursal ? nombreSucursal(p.sucursal) : "sin asignar (avisa al administrador)")}</b>${(p.sucursalesVer || []).length ? " · también ve: " + _esc(p.sucursalesVer.map(nombreSucursal).join(", ")) : ""}</span></p>
+    <p><b>${_esc(p.nombre)}</b><br><span class="acceso-nota">${_esc(p.correo)} · ${rol}</span><br><span class="acceso-nota">🏬 Sucursal: <b>${_esc(nombreSucursal(sucursalDe(p)))}</b>${(p.sucursalesVer || []).length ? " · también ve: " + _esc(p.sucursalesVer.map(nombreSucursal).join(", ")) : ""}</span></p>
     ${p.esPC ? "" : `<p class="acceso-nota">Tu PIN empieza con la letra <b>${inicialPIN(p.nombre)}</b> seguida de tus 4 números.</p>`}
+    ${p.esAdmin ? `<label style="display:block; margin:8px 0;">🏬 Ver / atender la sucursal:
+      <select onchange="cambiarSucursalVista(this.value)" style="padding:8px; width:100%;">${opcionesSucursal(sucursalTrabajo(), false)}</select>
+      <span class="acceso-nota">Cada sucursal tiene su propio historial, clientes y folio. La app se recarga al cambiar.</span></label>` : ""}
     <div class="auth-lista-botones">
       ${p.esPC ? "" : `<button class="btn" onclick="cambiarMiPIN()">🔢 Cambiar mi PIN</button>`}
       <button class="btn secundario" onclick="enviarCambioPassword()">🔑 Cambiar mi contraseña (por correo)</button>
@@ -890,7 +902,7 @@ function renderPanelUsuarios() {
     const badges = [
       principal ? `<span class="usr-badge principal">⭐ Admin principal</span>` : (u.esAdmin ? `<span class="usr-badge admin">🛡️ Admin</span>` : ""),
       u.esPC ? `<span class="usr-badge pc">🖥️ PC TIENDA</span>` : "",
-      u.sucursal ? `<span class="usr-badge">🏬 ${_esc(nombreSucursal(u.sucursal))}</span>` : `<span class="usr-badge" style="background:var(--alerta);color:#fff;">⚠️ Sin sucursal</span>`,
+      `<span class="usr-badge">🏬 ${_esc(nombreSucursal(sucursalDe(u)))}</span>`,
       u.uid === yo ? `<span class="usr-badge yo">Tú</span>` : ""
     ].join("");
     const pest = PESTANAS_CONTROLABLES.map(([id, nom]) => `
@@ -903,10 +915,10 @@ function renderPanelUsuarios() {
       <summary><div class="usr-info"><b>${_esc(u.nombre)}</b> ${badges}<span>${_esc(u.correo)}</span></div></summary>
       <div class="usr-detalle">
         <div class="usr-sub">🏬 Sucursal a la que pertenece:</div>
-        <select onchange="cambiarSucursalUsuario('${u.uid}', this.value)" style="padding:6px; margin-bottom:6px;">${opcionesSucursal(u.sucursal, true)}</select>
+        <select onchange="cambiarSucursalUsuario('${u.uid}', this.value)" style="padding:6px; margin-bottom:6px;">${opcionesSucursal(sucursalDe(u), false)}</select>
         ${u.esAdmin ? `<div class="usr-sub"><em>El administrador ve todas las sucursales.</em></div>` : `
         <div class="usr-sub">También puede ver (opcional, ej. un supervisor):</div>
-        <div class="usr-pestanas">${listaSucursales().filter(x => x.id !== u.sucursal).map(x => `<label class="usr-check"><input type="checkbox" ${(u.sucursalesVer || []).includes(x.id) ? "checked" : ""} onchange="cambiarSucursalVerUsuario('${u.uid}', '${x.id}', this.checked)"> ${_esc(x.nombre)}</label>`).join("")}</div>`}
+        <div class="usr-pestanas">${listaSucursales().filter(x => x.id !== sucursalDe(u)).map(x => `<label class="usr-check"><input type="checkbox" ${(u.sucursalesVer || []).includes(x.id) ? "checked" : ""} onchange="cambiarSucursalVerUsuario('${u.uid}', '${x.id}', this.checked)"> ${_esc(x.nombre)}</label>`).join("")}</div>`}
         <div class="usr-sub">Pestañas que puede ver ${u.esAdmin ? "<em>(el admin ve todas)</em>" : ""}:</div>
         <div class="usr-pestanas">${pest}</div>
         <div class="usr-sub">Permisos:</div>
@@ -942,6 +954,15 @@ function renderPanelUsuarios() {
       <span>🏬 Sucursales: ${listaSucursales().map(x => _esc(x.nombre)).join(" · ")}</span>
       <button class="btn secundario btn-sm" onclick="agregarSucursal()">➕ Agregar sucursal</button>
     </div>
+
+    <h4 class="usr-titulo">🖥️ PC de cada sucursal</h4>
+    <div class="usr-pcs">${listaSucursales().map(sc => {
+      const pc = todos.find(u => u.esPC && u.estado === "activo" && sucursalDe(u) === sc.id);
+      return `<div class="usr-pc-fila"><span>🏬 <b>${_esc(sc.nombre)}</b></span>` + (pc
+        ? `<span class="usr-badge pc">✅ ${_esc(pc.nombre)}</span>`
+        : `<span class="usr-badge" style="color:var(--alerta);">⚠️ Sin PC</span> <button class="btn btn-sm" onclick="crearPCSucursal('${sc.id}')">➕ Crear PC</button>`) + `</div>`;
+    }).join("")}</div>
+    <p class="acceso-nota">Cada PC imprime solo las etiquetas de su sucursal. Al crearla eliges su contraseña y la usas una sola vez para entrar en esa PC.</p>
 
     <h4 class="usr-titulo">⏳ Pendientes de aprobar (${pendientes.length})</h4>
     ${pendientes.length ? pendientes.map(tarjetaPendiente).join("") : `<p class="acceso-nota">No hay solicitudes nuevas.</p>`}
@@ -980,6 +1001,40 @@ function cambiarSucursalVerUsuario(uid, id, activar) {
   const set = new Set((u && u.sucursalesVer) || []);
   if (activar) set.add(id); else set.delete(id);
   _actualizarUsuario(uid, { sucursalesVer: Array.from(set), modificadoPor: _nombreAdmin() }, "Acceso a sucursales actualizado");
+}
+
+async function crearPCSucursal(sid) {
+  if (!esAdminActual()) return;
+  const suc = listaSucursales().find(x => x.id === sid);
+  if (!suc) return;
+  const nombre = ("PC " + suc.nombre).toUpperCase().slice(0, 20);
+  const [local, dominio] = ADMIN_PRINCIPAL.split("@");
+  const correo = `${local}+pc-${sid}@${dominio}`.toLowerCase();
+  const pass = prompt(`Crear la PC de ${suc.nombre}\n\nCorreo de la cuenta: ${correo}\n(llega a tu mismo correo principal)\n\nEscribe una CONTRASEÑA para esa PC (mínimo 6 caracteres). Anótala: la usarás una vez para entrar en la PC de la sucursal:`);
+  if (!pass) return;
+  if (pass.length < 6) return alert("La contraseña debe tener al menos 6 caracteres.");
+  let app2 = null;
+  try {
+    app2 = firebase.initializeApp(FIREBASE_CONFIG, "pc-" + Date.now());
+    const cred = await app2.auth().createUserWithEmailAndPassword(correo, pass);
+    const uid = cred.user.uid;
+    // El propio usuario nuevo crea su perfil "pendiente" (así lo piden las reglas) y luego el admin lo activa
+    await app2.firestore().collection("usuarios").doc(uid).set({
+      nombre, correo, estado: "pendiente", esAdmin: false, esAdminPrincipal: false, esPC: false,
+      sucursal: sid, sucursalesVer: [], pestanas: PESTANAS_DEFECTO.slice(),
+      fechaCreacion: firebase.firestore.FieldValue.serverTimestamp()
+    });
+    await app2.auth().signOut();
+    await fcDb.collection("usuarios").doc(uid).update({
+      estado: "activo", esPC: true, sucursal: sid, aprobadoPor: _nombreAdmin(),
+      fechaAprobacion: firebase.firestore.FieldValue.serverTimestamp()
+    });
+    alert(`✅ Listo: ${nombre} creada.\n\nEn la PC de ${suc.nombre} abre la app, entra con:\nCorreo: ${correo}\nContraseña: la que acabas de escribir.`);
+  } catch (e) {
+    alert("❌ No se pudo crear la PC: " + _errorES(e) + (e && e.code === "auth/email-already-in-use" ? "\n\nEse correo ya existe: probablemente ya se creó. Revisa 'Desactivados / rechazados' o la lista de usuarios." : ""));
+  } finally {
+    try { if (app2) await app2.delete(); } catch (e) {}
+  }
 }
 
 async function agregarSucursal() {

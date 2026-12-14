@@ -33,10 +33,30 @@ const SYNC_COLS = {
     ts: it => _msSync(it.timestamp) || _msSync(it.fechaCreacion) || Date.now(), ventana: true
   }
 };
+/* ==================== SUCURSALES: RUTA DE LOS DATOS ==================== */
+// Shagún conserva sus datos donde siempre estuvieron (colecciones de la raíz).
+// Las demás sucursales usan: sucursales/{id}/{coleccion}
+const SUCURSAL_ORIGEN = "shagun";
+
+function sucursalDestino() {
+  const perfil = (typeof FC_AUTH !== "undefined" && FC_AUTH.perfil) || null;
+  const propia = (perfil && perfil.sucursal) || SUCURSAL_ORIGEN;
+  if (perfil && perfil.esAdmin) {
+    try { const v = localStorage.getItem("fc_suc_vista"); if (v) return v; } catch (e) {}
+  }
+  return propia;
+}
+function sucursalTrabajo() { return (typeof SYNC !== "undefined" && SYNC.sucursal) || sucursalDestino(); }
+function fcCol(base, sid) {
+  sid = sid || sucursalTrabajo();
+  return sid === SUCURSAL_ORIGEN ? fcDb.collection(base) : fcDb.collection("sucursales").doc(sid).collection(base);
+}
+
 const SYNC_CLAVE_A_COL = {};
 Object.keys(SYNC_COLS).forEach(k => { SYNC_CLAVE_A_COL[SYNC_COLS[k].clave] = k; });
 
 const SYNC = {
+  sucursal: null,
   activo: false,
   unsubs: [],
   known: {},          // { colKey: { id: hash } }
@@ -156,7 +176,7 @@ async function empujar(k, todo = false) {
   for (let i = 0; i < ops.length; i += SYNC_MAX_BATCH) {
     const lote = ops.slice(i, i + SYNC_MAX_BATCH);
     const batch = fcDb.batch();
-    lote.forEach(o => batch.set(fcDb.collection(c.col).doc(o.id), o.data));
+    lote.forEach(o => batch.set(fcCol(c.col).doc(o.id), o.data));
     batch.commit().catch(err => {
       console.warn("La nube rechazó el envío:", k, err && err.code);
       lote.forEach(o => { if (!o.borrar) delete known[o.id]; });
@@ -175,7 +195,7 @@ async function empujar(k, todo = false) {
 
 function iniciarEscucha(k) {
   const c = SYNC_COLS[k];
-  let ref = fcDb.collection(c.col);
+  let ref = fcCol(c.col);
   if (c.ventana) ref = ref.where("t", ">=", Date.now() - SYNC_VENTANA_HISTORIAL_DIAS * 86400000);
   const unsub = ref.onSnapshot(snap => {
     aplicarRemoto(k, snap.docChanges());
@@ -293,7 +313,7 @@ async function revisarFormulasAgregadas() {
   const c = SYNC_COLS.agregadas;
   if (!Array.isArray(c.get())) c.set([]);
   let snap;
-  try { snap = await fcDb.collection(c.col).get({ source: "server" }); }
+  try { snap = await fcCol(c.col).get({ source: "server" }); }
   catch (e) {
     const code = e && e.code ? e.code : String(e);
     return alert("❌ No se pudo leer la nube (" + code + ").\n\n" + (code === "permission-denied" ? "Firebase no está dejando leer la colección 'catalogoAgregado'. Revisa que el bloque de reglas esté DENTRO de 'match /databases/{database}/documents' y que le diste Publicar." : "Revisa tu conexión a internet."));
@@ -311,7 +331,7 @@ async function revisarFormulasAgregadas() {
       try {
         const batch = fcDb.batch();
         const por = _quienSync();
-        faltan.forEach(f => batch.set(fcDb.collection(c.col).doc(String(f.id)), { d: JSON.stringify(f), t: Date.now(), por, act: firebase.firestore.FieldValue.serverTimestamp() }));
+        faltan.forEach(f => batch.set(fcCol(c.col).doc(String(f.id)), { d: JSON.stringify(f), t: Date.now(), por, act: firebase.firestore.FieldValue.serverTimestamp() }));
         await batch.commit();
         faltan.forEach(f => { SYNC.known.agregadas[f.id] = _hashItem(f); });
         _guardarKnown("agregadas");
@@ -339,14 +359,59 @@ function refrescarVistas(k) {
   }, 300);
 }
 
+/* ==================== DATOS LOCALES POR SUCURSAL ==================== */
+// Los datos guardados en este aparato son de UNA sucursal (marca fc_data_sucursal).
+// Si el aparato cambia de sucursal (o el admin cambia de vista), los datos anteriores se
+// guardan aparte (IndexedDB) y se cargan los de la sucursal nueva. Nada se pierde.
+const _CLAVES_SUC = ["fc_clientes", "fc_formulas_propias", "fc_hist_prep", "fc_contador", "fc_sync_known_clientes", "fc_sync_known_propias", "fc_sync_known_historial"];
+
+async function prepararDatosSucursal(sid) {
+  let marca = SUCURSAL_ORIGEN;
+  try { marca = localStorage.getItem("fc_data_sucursal") || SUCURSAL_ORIGEN; } catch (e) {}
+  if (marca === sid) return false;
+
+  // 1) guardar lo de la sucursal anterior
+  for (const k of _CLAVES_SUC) {
+    let v = null;
+    try { v = localStorage.getItem(k); } catch (e) {}
+    if (v == null && typeof idbGet === "function") { try { const r = await idbGet(k); if (r != null) v = typeof r === "string" ? r : JSON.stringify(r); } catch (e) {} }
+    if (v != null) await idbSet("stash:" + marca + ":" + k, v);
+  }
+  // 2) cargar lo de la sucursal nueva (o vacío)
+  for (const k of _CLAVES_SUC) {
+    let v = null;
+    try { v = await idbGet("stash:" + sid + ":" + k); } catch (e) {}
+    try { if (v == null) localStorage.removeItem(k); else localStorage.setItem(k, v); } catch (e) {}
+    if (typeof idbSet === "function") { try { if (v == null) await idbSet(k, null); else await idbSet(k, v); } catch (e) {} }
+  }
+  const leer = (k, def) => { try { const x = JSON.parse(localStorage.getItem(k) || "null"); return Array.isArray(x) ? x : def; } catch (e) { return def; } };
+  window.CLIENTES = leer("fc_clientes", []);
+  window.FORMULAS_PROPIAS = leer("fc_formulas_propias", []);
+  window.HISTORIAL_PREP = leer("fc_hist_prep", []);
+  window.CONTADOR_SUCURSAL = parseInt(localStorage.getItem("fc_contador") || "0", 10) || 0;
+  try { localStorage.setItem("fc_data_sucursal", sid); } catch (e) {}
+  if (typeof reconciliarPropias === "function") reconciliarPropias();
+  ["llenarSelectoresClientes", "renderizarListaClientes", "inicializarFiltrosHistorial", "aplicarFiltrosHistorial", "actualizarDashboard", "renderGestorCatalogo", "actualizarResumenDB"].forEach(fn => { try { if (typeof window[fn] === "function") window[fn](); } catch (e) {} });
+  return true;
+}
+
+/** El admin cambia a qué sucursal está viendo/atendiendo. Recarga la app para empezar limpio. */
+function cambiarSucursalVista(sid) {
+  if (!(typeof esAdminActual === "function" && esAdminActual())) return;
+  try { localStorage.setItem("fc_suc_vista", sid); } catch (e) {}
+  location.reload();
+}
+
 /* ==================== INICIO / FIN DE LA SINCRONIZACIÓN ==================== */
 
 async function iniciarSync() {
   if (SYNC.activo || !fcDb) return;
   SYNC.activo = true;
+  SYNC.sucursal = sucursalDestino();
 
   // Esperar a que los clientes locales terminen de cargar
   for (let i = 0; i < 50 && !window.__clientesListo; i++) await new Promise(r => setTimeout(r, 100));
+  try { await prepararDatosSucursal(SYNC.sucursal); } catch (e) { console.warn("Datos de sucursal:", e); }
 
   Object.keys(SYNC_COLS).forEach(k => {
     const c = SYNC_COLS[k];
@@ -545,7 +610,7 @@ async function subirDatosANube() {
     for (const k of Object.keys(SYNC_COLS)) r[k] = await empujar(k, true);
 
     // Contador: se queda con el mayor entre este aparato y la nube
-    const ref = fcDb.collection("contadores").doc("folio");
+    const ref = fcCol("contadores").doc("folio");
     await fcDb.runTransaction(async tx => {
       const s = await tx.get(ref);
       const nube = s.exists ? Number(s.data().valor) || 0 : 0;
@@ -573,7 +638,7 @@ function _codigoAparato() {
 async function siguienteFolio() {
   if (typeof fcDb !== "undefined" && fcDb && navigator.onLine && (typeof FC_AUTH === "undefined" || (FC_AUTH.perfil && FC_AUTH.perfil.estado === "activo"))) {
     try {
-      const ref = fcDb.collection("contadores").doc("folio");
+      const ref = fcCol("contadores").doc("folio");
       const tx = fcDb.runTransaction(async t => {
         const s = await t.get(ref);
         const base = s.exists ? Number(s.data().valor) || 0 : (window.CONTADOR_SUCURSAL || 0);
@@ -584,7 +649,7 @@ async function siguienteFolio() {
       const n = await Promise.race([tx, new Promise((_, rej) => setTimeout(() => rej(new Error("tiempo")), 5000))]);
       window.CONTADOR_SUCURSAL = n;
       localStorage.setItem("fc_contador", n);
-      return "No. " + String(n).padStart(4, "0");
+      return "No. " + (typeof prefijoSucursal === "function" ? prefijoSucursal(sucursalTrabajo()) + "-" : "") + String(n).padStart(4, "0");
     } catch (e) {
       console.warn("Folio provisional:", e && (e.code || e.message));
     }
