@@ -282,6 +282,46 @@ function reconciliarAgregadas() {
   return cambio;
 }
 
+/** Revisa (y si hace falta sincroniza) las fórmulas agregadas al catálogo. Muestra qué pasa, sin adivinar. */
+async function revisarFormulasAgregadas() {
+  if (!fcDb || !SYNC.activo) return alert("Esta sesión no está conectada a la nube. Inicia sesión e intenta de nuevo.");
+  const esAdm = typeof esAdminActual === "function" && esAdminActual();
+  const c = SYNC_COLS.agregadas;
+  if (!Array.isArray(c.get())) c.set([]);
+  let snap;
+  try { snap = await fcDb.collection(c.col).get({ source: "server" }); }
+  catch (e) {
+    const code = e && e.code ? e.code : String(e);
+    return alert("❌ No se pudo leer la nube (" + code + ").\n\n" + (code === "permission-denied" ? "Firebase no está dejando leer la colección 'catalogoAgregado'. Revisa que el bloque de reglas esté DENTRO de 'match /databases/{database}/documents' y que le diste Publicar." : "Revisa tu conexión a internet."));
+  }
+  const enNube = snap.docs.filter(d => !d.data().borrado);
+  // Traer a este aparato lo que falte
+  const antes = c.get().length;
+  aplicarRemoto("agregadas", snap.docChanges());
+  const despues = (window.FORMULAS_AGREGADAS || []).length;
+  let msg = "☁️ En la nube hay " + enNube.length + " fórmula(s) agregada(s).\n📱 En este aparato había " + antes + " y ahora hay " + despues + ".";
+  if (esAdm) {
+    const idsNube = new Set(enNube.map(d => d.id));
+    const faltan = (c.get() || []).filter(f => f && f.id && !idsNube.has(String(f.id)));
+    if (faltan.length) {
+      try {
+        const batch = fcDb.batch();
+        const por = _quienSync();
+        faltan.forEach(f => batch.set(fcDb.collection(c.col).doc(String(f.id)), { d: JSON.stringify(f), t: Date.now(), por, act: firebase.firestore.FieldValue.serverTimestamp() }));
+        await batch.commit();
+        faltan.forEach(f => { SYNC.known.agregadas[f.id] = _hashItem(f); });
+        _guardarKnown("agregadas");
+        msg += "\n\n✅ Subí " + faltan.length + " fórmula(s) que solo estaban en este aparato. Ya deben verse en los demás.";
+      } catch (e) {
+        const code = e && e.code ? e.code : String(e);
+        msg += "\n\n❌ No pude subir " + faltan.length + " fórmula(s) (" + code + ").\n" + (code === "permission-denied" ? "Firebase rechazó la escritura: revisa que tu usuario sea administrador activo y que las reglas estén publicadas." : "Revisa tu conexión.");
+      }
+    }
+  }
+  alert(msg);
+  if (typeof renderAgregadasCatalogo === "function") renderAgregadasCatalogo();
+}
+
 let _timerVistas = null;
 function refrescarVistas(k) {
   clearTimeout(_timerVistas);
