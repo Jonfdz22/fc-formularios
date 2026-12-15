@@ -257,7 +257,7 @@ function _dA(ctx, d, cfg, im) {
 
 function _dB(ctx, d, cfg, im) {
   const c = cfg.campos, X = 52, W = 1096;
-  _relleno(ctx, 0, 0, ETQ_W, 250);
+  ctx.fillStyle = "#000"; _rr(ctx, 14, 14, ETQ_W - 28, 236, 40); ctx.fill();
   let tx = X;
   if (im.logo) { _logo(ctx, im.logo, X, 24, 150, 70, true); tx = 225; }
   let y0 = 24;
@@ -327,11 +327,11 @@ function _dD(ctx, d, cfg, im) {
   const c = cfg.campos, tk = c.ticket && d.ticket;
   const X = tk ? 225 : 52, X1 = 1148, W = X1 - X; let y = 30;
   if (tk) {
-    _relleno(ctx, 0, 0, 190, ETQ_H);
-    ctx.save(); ctx.translate(95, ETQ_H / 2); ctx.rotate(-Math.PI / 2);
-    _txt(ctx, "TICKET", -300, -92, 600, { size: 26, bold: 1, align: "center", esp: 4, color: "#fff" });
-    _txt(ctx, d.ticket, -300, -62, 600, { size: 84, bold: 1, align: "center", min: 30, color: "#fff" });
-    if (c.fecha && d.fecha) _txt(ctx, d.fecha, -300, 40, 600, { size: 26, align: "center", color: "#fff" });
+    ctx.fillStyle = "#000"; _rr(ctx, 14, 14, 176, ETQ_H - 28, 36); ctx.fill();
+    ctx.save(); ctx.translate(102, ETQ_H / 2); ctx.rotate(-Math.PI / 2);
+    _txt(ctx, "TICKET", -300, -78, 600, { size: 26, bold: 1, align: "center", esp: 4, color: "#fff" });
+    _txt(ctx, d.ticket, -300, -48, 600, { size: 80, bold: 1, align: "center", min: 30, color: "#fff" });
+    if (c.fecha && d.fecha) _txt(ctx, d.fecha, -300, 52, 600, { size: 24, align: "center", color: "#fff" });
     ctx.restore();
   }
   if (im.logo || c.marca || (c.producto && d.producto)) {
@@ -388,12 +388,22 @@ function etqDisenoNuevo() {
   return cfg.diseno === "actual" ? null : cfg;
 }
 
+/** Margen (en twips, 1440 = 1") que la DYMO no imprime al inicio de la etiqueta. Se guarda por PC. */
+function etqMargenInicio() {
+  let v = NaN; try { v = parseInt(localStorage.getItem("fc_etq_margen"), 10); } catch (e) {}
+  return isFinite(v) ? Math.max(0, Math.min(1000, v)) : 450;
+}
+function etqGuardarMargen(v) { try { localStorage.setItem("fc_etq_margen", String(Math.max(0, Math.min(1000, parseInt(v, 10) || 0)))); } catch (e) {} }
+
 /** XML de DYMO con la etiqueta completa como una sola imagen (blanco y negro, 300 ppp). */
 async function etqGenerarXml(etq, cfg) {
   const cv = document.createElement("canvas");
   await etqDibujar(cv, etqDatos(etq), cfg);
   _binarizar(cv);
   const b64 = cv.toDataURL("image/png").split(",")[1];
+  // La DYMO no imprime los primeros ~0.3" de la etiqueta (por donde sale). Se reduce un poco la
+  // imagen y se recorre para que todo caiga en la zona imprimible. Ajustable por PC en Ajustes.
+  const off = etqMargenInicio(), bw = 5760 - off, bh = Math.round(bw * 3331 / 5760), by = Math.round((3331 - bh) / 2);
   return `<?xml version="1.0" encoding="utf-8"?>
 <DieCutLabel Version="8.0" Units="twips">
   <PaperOrientation>Landscape</PaperOrientation>
@@ -420,7 +430,7 @@ async function etqGenerarXml(etq, cfg) {
           <HorizontalAlignment>Center</HorizontalAlignment>
           <VerticalAlignment>Center</VerticalAlignment>
       </ImageObject>
-      <Bounds X="0" Y="0" Width="5760" Height="3331" />
+      <Bounds X="${off}" Y="${by}" Width="${bw}" Height="${bh}" />
   </ObjectInfo>
 </DieCutLabel>`;
 }
@@ -474,6 +484,10 @@ function etqRenderPanel() {
     </div>
     <h4 style="margin:12px 0 4px;">Vista previa (con datos de ejemplo)</h4>
     ${esNuevo ? `<canvas id="etqGrande" style="width:100%; max-width:640px; display:block; border:2px solid var(--borde); border-radius:22px;"></canvas>` : `<p class="small-note">Con la etiqueta actual no hay vista previa; es la de siempre.</p>`}
+    <label style="margin-top:12px;">Margen de seguridad al inicio de la etiqueta (solo esta PC):
+      <input type="number" min="0" max="1000" step="50" value="${etqMargenInicio()}" onchange="etqGuardarMargen(this.value)" style="max-width:140px;">
+    </label>
+    <p class="small-note">Si al imprimir sale cortado el borde izquierdo, sube este número (de 50 en 50) e imprime otra prueba. Si sobra espacio en blanco, bájalo. Normal: 450.</p>
     <div style="display:flex; gap:8px; flex-wrap:wrap; margin-top:12px;">
       <button class="btn exito" onclick="etqGuardar()">💾 Guardar</button>
       ${b.ambito !== "pred" ? `<button class="btn secundario" onclick="etqQuitarPersonalizada()">↩️ Usar la de "todas"</button>` : ""}
