@@ -53,7 +53,7 @@ function sucursalDestino() {
   return propia;
 }
 function sucursalTrabajo() { return (typeof SYNC !== "undefined" && SYNC.sucursal) || sucursalDestino(); }
-function fcColSync(c) { return c.global ? fcDb.collection(c.col) : fcColSync(c); }
+function fcColSync(c) { return c.global ? fcDb.collection(c.col) : fcCol(c.col); }
 function fcCol(base, sid) {
   sid = sid || sucursalTrabajo();
   return sid === SUCURSAL_ORIGEN ? fcDb.collection(base) : fcDb.collection("sucursales").doc(sid).collection(base);
@@ -438,6 +438,24 @@ function cambiarSucursalVista(sid) {
 
 /* ==================== INICIO / FIN DE LA SINCRONIZACIÓN ==================== */
 
+/**
+ * v1.36 rev 3: la versión 1.35 tenía un error que marcaba como "ya enviado" lo que en realidad no
+ * se subía a la nube (historial, clientes y fórmulas propias creados entre el 15-dic 10:21 y la
+ * corrección). Una sola vez por aparato y sucursal se vuelve a marcar como pendiente para que suba.
+ */
+function _repararEnviosPerdidos() {
+  const flag = "fc_fix_envios_136r3_" + (SYNC.sucursal || "x");
+  try { if (localStorage.getItem(flag)) return; } catch (e) { return; }
+  const corte = new Date(2026, 11, 14).getTime();
+  Object.keys(SYNC_COLS).forEach(k => {
+    const c = SYNC_COLS[k], known = SYNC.known[k] || (SYNC.known[k] = {});
+    if (c.ventana) (c.get() || []).forEach(it => { if (it && it.id && c.ts(it) >= corte) delete known[it.id]; });
+    else Object.keys(known).forEach(id => delete known[id]);
+    _guardarKnown(k);
+  });
+  try { localStorage.setItem(flag, "1"); } catch (e) {}
+}
+
 async function iniciarSync() {
   if (SYNC.activo || !fcDb) return;
   SYNC.activo = true;
@@ -461,6 +479,7 @@ async function iniciarSync() {
       _guardarKnown(k);
     }
   });
+  _repararEnviosPerdidos();
   if (reconciliarPropias()) refrescarVistas("propias");
   if (reconciliarAgregadas()) refrescarVistas("agregadas");
   if (reconciliarCompartidas()) refrescarVistas("compartidas");

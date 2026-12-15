@@ -1,5 +1,5 @@
 const FC_VERSION = "1.36";
-const FC_REV = 2;   // sube con cada arreglo que NO cambia el número de versión visible
+const FC_REV = 3;   // sube con cada arreglo que NO cambia el número de versión visible
 const FC_BUILD = "v" + FC_VERSION + " · 15-dic-2026 · Etiquetas: 4 diseños nuevos, por sucursal, QR";
 /* ==========================================================================
    FC FORMULARIOS V4 — CONEXIÓN A FIREBASE
