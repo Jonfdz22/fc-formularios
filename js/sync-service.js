@@ -27,6 +27,12 @@ const SYNC_COLS = {
     get: () => window.FORMULAS_AGREGADAS, set: a => { window.FORMULAS_AGREGADAS = a; },
     ts: () => Date.now(), ventana: false
   },
+  compartidas: {
+    // Fórmulas propias que una sucursal comparte con TODAS (colección global, no por sucursal)
+    clave: "fc_formulas_compartidas", col: "formulasCompartidas", prefijo: "cp_", global: true,
+    get: () => window.FORMULAS_COMPARTIDAS, set: a => { window.FORMULAS_COMPARTIDAS = a; },
+    ts: () => Date.now(), ventana: false
+  },
   historial: {
     clave: "fc_hist_prep", col: "historial", prefijo: "h_",
     get: () => window.HISTORIAL_PREP, set: a => { window.HISTORIAL_PREP = a; },
@@ -47,6 +53,7 @@ function sucursalDestino() {
   return propia;
 }
 function sucursalTrabajo() { return (typeof SYNC !== "undefined" && SYNC.sucursal) || sucursalDestino(); }
+function fcColSync(c) { return c.global ? fcDb.collection(c.col) : fcColSync(c); }
 function fcCol(base, sid) {
   sid = sid || sucursalTrabajo();
   return sid === SUCURSAL_ORIGEN ? fcDb.collection(base) : fcDb.collection("sucursales").doc(sid).collection(base);
@@ -176,7 +183,7 @@ async function empujar(k, todo = false) {
   for (let i = 0; i < ops.length; i += SYNC_MAX_BATCH) {
     const lote = ops.slice(i, i + SYNC_MAX_BATCH);
     const batch = fcDb.batch();
-    lote.forEach(o => batch.set(fcCol(c.col).doc(o.id), o.data));
+    lote.forEach(o => batch.set(fcColSync(c).doc(o.id), o.data));
     batch.commit().catch(err => {
       console.warn("La nube rechazó el envío:", k, err && err.code);
       lote.forEach(o => { if (!o.borrar) delete known[o.id]; });
@@ -195,7 +202,7 @@ async function empujar(k, todo = false) {
 
 function iniciarEscucha(k) {
   const c = SYNC_COLS[k];
-  let ref = fcCol(c.col);
+  let ref = fcColSync(c);
   if (c.ventana) ref = ref.where("t", ">=", Date.now() - SYNC_VENTANA_HISTORIAL_DIAS * 86400000);
   const unsub = ref.onSnapshot(snap => {
     aplicarRemoto(k, snap.docChanges());
@@ -252,6 +259,7 @@ function aplicarRemoto(k, cambios) {
   _guardarKnown(k);
   if (k === "propias") reconciliarPropias();
   if (k === "agregadas") reconciliarAgregadas();
+  if (k === "compartidas") reconciliarCompartidas();
   refrescarVistas(k);
 }
 
@@ -277,6 +285,30 @@ function reconciliarPropias() {
   for (let i = db.length - 1; i >= 0; i--) {
     const x = db[i];
     if (x && x.esPropia && x.id && String(x.id).startsWith("fp_") && !idsPropias.has(String(x.id))) { db.splice(i, 1); cambio = true; }
+  }
+  if (cambio) _guardarOriginal("fc_conv_db", db);
+  return cambio;
+}
+
+// Fórmulas que OTRAS sucursales compartieron: se meten en la base de búsqueda con la etiqueta "compartida"
+function reconciliarCompartidas() {
+  const lista = window.FORMULAS_COMPARTIDAS || [];
+  if (!Array.isArray(window.DATABASE_SW)) window.DATABASE_SW = [];
+  const db = window.DATABASE_SW, mia = sucursalTrabajo();
+  let cambio = false;
+  const ids = new Set();
+  lista.forEach(p => {
+    if (!p || !p.id || p.compartidaDe === mia) return;     // las de mi propia sucursal ya están como propias
+    ids.add(String(p.id));
+    p.esPropia = false;
+    if (!p.tipo_pintura) p.tipo_pintura = p.linea || "BASE AGUA";
+    if (!p.base_color) p.base_color = p.base || "EXTRA WHITE";
+    const idx = db.findIndex(x => x && x.id && String(x.id) === String(p.id));
+    if (idx >= 0) { if (db[idx] !== p) { db[idx] = p; cambio = true; } } else { db.push(p); cambio = true; }
+  });
+  for (let i = db.length - 1; i >= 0; i--) {
+    const x = db[i];
+    if (x && x.id && String(x.id).startsWith("cp_") && !ids.has(String(x.id))) { db.splice(i, 1); cambio = true; }
   }
   if (cambio) _guardarOriginal("fc_conv_db", db);
   return cambio;
@@ -313,7 +345,7 @@ async function revisarFormulasAgregadas() {
   const c = SYNC_COLS.agregadas;
   if (!Array.isArray(c.get())) c.set([]);
   let snap;
-  try { snap = await fcCol(c.col).get({ source: "server" }); }
+  try { snap = await fcColSync(c).get({ source: "server" }); }
   catch (e) {
     const code = e && e.code ? e.code : String(e);
     return alert("❌ No se pudo leer la nube (" + code + ").\n\n" + (code === "permission-denied" ? "Firebase no está dejando leer la colección 'catalogoAgregado'. Revisa que el bloque de reglas esté DENTRO de 'match /databases/{database}/documents' y que le diste Publicar." : "Revisa tu conexión a internet."));
@@ -331,7 +363,7 @@ async function revisarFormulasAgregadas() {
       try {
         const batch = fcDb.batch();
         const por = _quienSync();
-        faltan.forEach(f => batch.set(fcCol(c.col).doc(String(f.id)), { d: JSON.stringify(f), t: Date.now(), por, act: firebase.firestore.FieldValue.serverTimestamp() }));
+        faltan.forEach(f => batch.set(fcColSync(c).doc(String(f.id)), { d: JSON.stringify(f), t: Date.now(), por, act: firebase.firestore.FieldValue.serverTimestamp() }));
         await batch.commit();
         faltan.forEach(f => { SYNC.known.agregadas[f.id] = _hashItem(f); });
         _guardarKnown("agregadas");
@@ -353,6 +385,7 @@ function refrescarVistas(k) {
     const t = fn => { try { if (typeof window[fn] === "function") window[fn](); } catch (e) { console.warn(fn, e); } };
     if (k === "clientes") { t("llenarSelectoresClientes"); t("renderizarListaClientes"); }
     if (k === "propias") { t("renderGestorCatalogo"); t("actualizarResumenDB"); t("llenarDatalistComparar"); }
+    if (k === "compartidas") { t("renderGestorCatalogo"); t("actualizarResumenDB"); t("llenarDatalistComparar"); }
     if (k === "agregadas") { t("renderGestorCatalogo"); t("actualizarResumenDB"); t("llenarDatalistComparar"); t("renderAgregadasCatalogo"); }
     if (k === "historial") { t("inicializarFiltrosHistorial"); t("aplicarFiltrosHistorial"); }
     t("actualizarDashboard");
@@ -391,6 +424,7 @@ async function prepararDatosSucursal(sid) {
   window.CONTADOR_SUCURSAL = parseInt(localStorage.getItem("fc_contador") || "0", 10) || 0;
   try { localStorage.setItem("fc_data_sucursal", sid); } catch (e) {}
   if (typeof reconciliarPropias === "function") reconciliarPropias();
+  if (typeof reconciliarCompartidas === "function") reconciliarCompartidas();
   ["llenarSelectoresClientes", "renderizarListaClientes", "inicializarFiltrosHistorial", "aplicarFiltrosHistorial", "actualizarDashboard", "renderGestorCatalogo", "actualizarResumenDB"].forEach(fn => { try { if (typeof window[fn] === "function") window[fn](); } catch (e) {} });
   return true;
 }
@@ -429,6 +463,7 @@ async function iniciarSync() {
   });
   if (reconciliarPropias()) refrescarVistas("propias");
   if (reconciliarAgregadas()) refrescarVistas("agregadas");
+  if (reconciliarCompartidas()) refrescarVistas("compartidas");
 
   Object.keys(SYNC_COLS).forEach(k => iniciarEscucha(k));
   // Reintento automático: sube lo que se quedó sin enviar (por ejemplo, si antes faltaban permisos)
@@ -448,7 +483,7 @@ function detenerSync() {
 /* ==================== CATÁLOGO DE FÁBRICA ==================== */
 
 function hayCatalogoLocal() {
-  return (window.DATABASE_SW || []).some(f => f && !f.esPropia && !f.agregadaAdmin);
+  return (window.DATABASE_SW || []).some(f => f && !f.esPropia && !f.agregadaAdmin && !f.compartidaDe);
 }
 
 function escucharCatalogo() {
@@ -471,7 +506,7 @@ function escucharCatalogo() {
 function _pintarEstadoCatalogo() {
   const el = document.getElementById("estadoCatalogoLocal");
   if (!el) return;
-  const n = (window.DATABASE_SW || []).filter(f => f && !f.esPropia && !f.agregadaAdmin).length;
+  const n = (window.DATABASE_SW || []).filter(f => f && !f.esPropia && !f.agregadaAdmin && !f.compartidaDe).length;
   el.textContent = n
     ? "✅ Este aparato tiene " + n.toLocaleString() + " fórmulas de fábrica."
     : "⚠️ Este aparato no tiene catálogo. " + (SYNC.errorCatalogo || "Toca el botón para descargarlo.");
@@ -514,7 +549,7 @@ async function bajarCatalogo(meta) {
     chunks.forEach(ch => { lista = lista.concat(JSON.parse(ch.d)); });
     if (lista.length !== Number(meta.total)) throw new Error("Catálogo incompleto (" + lista.length + "/" + meta.total + ")");
 
-    const propias = (window.DATABASE_SW || []).filter(f => f && (f.esPropia || f.agregadaAdmin));
+    const propias = (window.DATABASE_SW || []).filter(f => f && (f.esPropia || f.agregadaAdmin || f.compartidaDe));
     window.DATABASE_SW = propias.concat(lista);
     _guardarOriginal("fc_conv_db", window.DATABASE_SW);
     if (eq && typeof eq === "object") {
@@ -543,7 +578,7 @@ async function bajarCatalogo(meta) {
 // Solo admin: sube el catálogo de fábrica (todo lo que NO es fórmula propia)
 async function subirCatalogoNube() {
   if (typeof esAdminActual === "function" && !esAdminActual()) return alert("Solo el administrador puede subir el catálogo.");
-  const lista = (window.DATABASE_SW || []).filter(f => f && !f.esPropia && !f.agregadaAdmin);
+  const lista = (window.DATABASE_SW || []).filter(f => f && !f.esPropia && !f.agregadaAdmin && !f.compartidaDe);
   if (!lista.length) return alert("No hay catálogo de fábrica cargado en este aparato. Impórtalo primero (Cargar Catálogo desde Archivo).");
 
   const porMarca = {};

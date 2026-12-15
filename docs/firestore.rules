@@ -69,6 +69,12 @@ service cloud.firestore {
       allow write: if admin();
     }
 
+    // Fórmulas propias que una sucursal comparte con todas: cualquier usuario activo lee y escribe
+    match /formulasCompartidas/{id} {
+      allow read: if activo();
+      allow write: if activo();
+    }
+
     // ===== Datos de SHAGÚN (siguen en las colecciones de siempre) =====
     match /clientes/{id}        { allow read: if veSuc('shagun'); allow write: if escribeSuc('shagun'); }
     match /formulasPropias/{id} { allow read: if veSuc('shagun'); allow write: if escribeSuc('shagun'); }

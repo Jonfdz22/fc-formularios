@@ -110,6 +110,7 @@ async function recuperarRespaldoLocal() {
   await recuperar('fc_hist_prep', v => { window.HISTORIAL_PREP = v; });
   await recuperar('fc_formulas_propias', v => { window.FORMULAS_PROPIAS = v; });
   await recuperar('fc_formulas_agregadas', v => { window.FORMULAS_AGREGADAS = v; });
+  await recuperar('fc_formulas_compartidas', v => { window.FORMULAS_COMPARTIDAS = v; });
   if (changed) {
     ['actualizarResumenDB', 'aplicarFiltrosHistorial', 'actualizarDashboard', 'llenarDatalistComparar'].forEach(fn => {
       try { if (typeof window[fn] === 'function') window[fn](); } catch (e) {}
@@ -677,7 +678,7 @@ function restaurarRespaldo(event) {
           idbSet(clave, data[clave]).catch(console.warn);
         });
         // Los datos restaurados NO se suben solos a la nube: el admin usa "Subir mis datos a la nube"
-        ["clientes", "propias", "historial", "agregadas"].forEach(k => localStorage.removeItem("fc_sync_known_" + k));
+        ["clientes", "propias", "historial", "agregadas", "compartidas"].forEach(k => localStorage.removeItem("fc_sync_known_" + k));
         alert("✅ Respaldo restaurado con éxito. La página se recargará.");
         location.reload();
       }

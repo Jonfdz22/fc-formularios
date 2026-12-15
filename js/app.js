@@ -18,6 +18,9 @@ window.FORMULAS_AGREGADAS.forEach(fa => {
   if (!window.DATABASE_SW.some(x => x && x.id && x.id === fa.id)) window.DATABASE_SW.push(fa);
 });
 
+window.FORMULAS_COMPARTIDAS = leerJSONSeguro("fc_formulas_compartidas", []);
+if (!Array.isArray(window.FORMULAS_COMPARTIDAS)) window.FORMULAS_COMPARTIDAS = [];
+
 // Unir fórmulas propias a la base de datos al inicio
 window.FORMULAS_PROPIAS.forEach(fp => {
   if (!fp) return;

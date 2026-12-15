@@ -103,9 +103,9 @@ function estActualizarVistaPrevia() {
     : `No hay registros en este periodo.`;
 }
 
-function _estRegistros(desde, hasta) {
+function _estRegistros(desde, hasta, fuente) {
   const out = [];
-  (window.HISTORIAL_PREP || []).forEach(h => {
+  (fuente || window.HISTORIAL_PREP || []).forEach(h => {
     const ts = h.timestamp || 0;
     if ((desde || hasta) && !ts) return;
     if (desde && ts < desde.getTime()) return;
@@ -115,6 +115,37 @@ function _estRegistros(desde, hasta) {
   return out;
 }
 
+/* ---------- de dónde salen los datos (esta sucursal, otra o todas) ---------- */
+async function _estHistorialDeNube(sid) {
+  const snap = await fcCol("historial", sid).get({ source: "server" });
+  const out = [];
+  snap.forEach(d => { const x = d.data(); if (!x || x.borrado || !x.d) return; try { const it = JSON.parse(x.d); it.id = d.id; out.push(it); } catch (e) {} });
+  return out;
+}
+
+/** Devuelve { fuente, sucursalId, multi, sucursalTexto } según lo elegido en el selector. */
+async function _estElegirDatos(aviso) {
+  const sel = (document.getElementById("estSucursal") || {}).value || "";
+  const actual = (typeof sucursalTrabajo === "function") ? sucursalTrabajo() : "shagun";
+  const nom = id => (typeof nombreSucursal === "function" ? nombreSucursal(id) : id);
+  if (!sel || sel === actual) return { fuente: window.HISTORIAL_PREP || [], sucursalId: actual, multi: false, sucursalTexto: nom(actual) };
+  if (!navigator.onLine) throw new Error("Para ver otra sucursal se necesita internet.");
+  if (sel !== "TODAS") {
+    if (aviso) aviso.textContent = "⏳ Leyendo datos de " + nom(sel) + "…";
+    return { fuente: await _estHistorialDeNube(sel), sucursalId: sel, multi: false, sucursalTexto: nom(sel) };
+  }
+  const todas = [];
+  const ids = (typeof listaSucursales === "function" ? listaSucursales() : []).map(x => x.id);
+  for (const id of ids) {
+    if (aviso) aviso.textContent = "⏳ Leyendo " + nom(id) + "…";
+    let lista;
+    if (id === actual) lista = (window.HISTORIAL_PREP || []).slice();
+    else { try { lista = await _estHistorialDeNube(id); } catch (e) { lista = []; } }
+    lista.forEach(h => todas.push(Object.assign({}, h, { sucursalId: id })));
+  }
+  return { fuente: todas, sucursalId: "", multi: true, sucursalTexto: "Todas las sucursales" };
+}
+
 /* ---------- cálculo de todas las estadísticas ---------- */
 function _estAcum(mapa, clave, campos) {
   let o = mapa.get(clave);
@@ -122,8 +153,9 @@ function _estAcum(mapa, clave, campos) {
   return o;
 }
 
-function calcularEstadisticas(desde, hasta) {
-  const regs = _estRegistros(desde, hasta);
+function calcularEstadisticas(desde, hasta, opc = {}) {
+  const fuente = opc.fuente || null;
+  const regs = _estRegistros(desde, hasta, fuente);
   const esLineaProd = (typeof lineaDeProducto === "function") ? lineaDeProducto : () => "TODAS";
   const R = []; // registros normalizados
 
@@ -134,7 +166,7 @@ function calcularEstadisticas(desde, hasta) {
     const lt = _estLitros(h.tamano);
     const linea = esLineaProd(h.producto);
     R.push({
-      h, tipo, f, envases,
+      h, tipo, f, envases, sucursal: h.sucursalId || opc.sucursalId || "",
       litros: tipo === "preparacion" ? lt * envases : 0,
       lt,
       usuario: (h.usuario || "Sin operador").toString().trim() || "Sin operador",
@@ -288,13 +320,26 @@ function calcularEstadisticas(desde, hasta) {
   if (desde && hasta) {
     const dur = hasta.getTime() - desde.getTime();
     const dA = new Date(desde.getTime() - dur - 1000), hA = new Date(desde.getTime() - 1000);
-    const rA = _estRegistros(dA, hA);
+    const rA = _estRegistros(dA, hA, fuente);
     let pA = 0, lA = 0;
     rA.forEach(h => { if (h.tipo !== "conversion" && h.tipo !== "ajuste") { const e = Math.max(1, parseInt(h.cantidad, 10) || 1); pA++; lA += _estLitros(h.tamano) * e; } });
     anterior = { prep: pA, litros: lA, conv: rA.filter(h => h.tipo === "conversion").length, ajustes: rA.filter(h => h.tipo === "ajuste").length, desde: dA, hasta: hA };
   }
 
-  return { desde, hasta, R, prep, conv, ajus, resumen, anterior, operadores, clientes: clientesTodos, marcas, lineas, productos, bases, tamanos, colores, tintas: tintasTabla, porDia, porSemana, porMes, calor, porDow, porHora };
+  // ----- comparativo entre sucursales (solo cuando hay datos de varias) -----
+  const sucMap = new Map();
+  R.forEach(r => {
+    const o = _estAcum(sucMap, r.sucursal || "—", () => ({ prep: 0, envases: 0, litros: 0, conv: 0, ajustes: 0, clientes: new Set(), colores: new Map(), operadores: new Map() }));
+    if (r.tipo === "preparacion") {
+      o.prep++; o.envases += r.envases; o.litros += r.litros;
+      const cn = (r.h.codigo || "S/C") + " " + (r.h.nombre || ""); o.colores.set(cn, (o.colores.get(cn) || 0) + 1);
+      o.operadores.set(r.usuario, (o.operadores.get(r.usuario) || 0) + 1);
+    } else if (r.tipo === "conversion") o.conv++; else o.ajustes++;
+    if (r.conCliente) o.clientes.add(r.cliente);
+  });
+  const sucursales = Array.from(sucMap.values()).map(o => Object.assign(o, { nombre: (typeof nombreSucursal === "function" && o.clave !== "—") ? nombreSucursal(o.clave) : o.clave, nClientes: o.clientes.size, colorTop: tope(o.colores), operadorTop: tope(o.operadores) })).sort((a, b) => b.prep - a.prep);
+
+  return { desde, hasta, sucursales, multi: !!opc.multi, sucursalTexto: opc.sucursalTexto || "", R, prep, conv, ajus, resumen, anterior, operadores, clientes: clientesTodos, marcas, lineas, productos, bases, tamanos, colores, tintas: tintasTabla, porDia, porSemana, porMes, calor, porDow, porHora };
 }
 
 /* ==========================================================================
@@ -465,9 +510,9 @@ function _estDescargar(blob, nombre) {
   setTimeout(() => { URL.revokeObjectURL(a.href); a.remove(); }, 4000);
 }
 
-function _estNombreArchivo(ext, desde, hasta) {
+function _estNombreArchivo(ext, desde, hasta, suc) {
   const rango = (desde || hasta) ? "_" + (desde ? _estISO(desde) : "inicio") + "_a_" + (hasta ? _estISO(hasta) : "hoy") : "_historial-completo";
-  return "Estadisticas_RELMA" + rango + "." + ext;
+  return "Estadisticas_RELMA" + (suc ? "_" + String(suc).normalize("NFD").replace(/[^A-Za-z0-9]+/g, "-") : "") + rango + "." + ext;
 }
 
 function _estTextoPeriodo(d, h) {
@@ -506,6 +551,8 @@ function _estGraficas(E) {
     tamanos: grafDona("Preparaciones por tamaño", E.tamanos.map(t => _estNombreTamano(t.clave)), E.tamanos.map(t => t.prep), { centro: "preparaciones" }),
     colores: grafBarrasH("Colores más pedidos (top 15)", co.map(c => c.codigo + " " + _estCorta(c.nombre, 18)), co.map(c => c.prep), { color: EST_PALETA[5] }),
     tintas: grafBarrasH("Tintas más consumidas (onzas, top 15)", tr.map(t => t.tinta), tr.map(t => t.oz), { color: EST_PALETA[4], dec: 1, unidad: "oz" }),
+    sucPrep: E.multi ? grafBarrasH("Preparaciones por sucursal", E.sucursales.map(o => o.nombre), E.sucursales.map(o => o.prep), { color: EST_PALETA[0] }) : null,
+    sucLitros: E.multi ? grafBarrasH("Litros por sucursal", E.sucursales.map(o => o.nombre), E.sucursales.map(o => o.litros), { color: EST_PALETA[2], dec: 1, unidad: "L" }) : null,
     dow: grafBarras("Preparaciones por día de la semana", E.porDow.map(d => d.nombre.slice(0, 3)), E.porDow.map(d => d.prep), { color: EST_PALETA[7] }),
     hora: grafBarras("Preparaciones por hora del día", E.porHora.filter(h => h.hora >= 6 && h.hora <= 21).map(h => _estPad(h.hora) + "h"), E.porHora.filter(h => h.hora >= 6 && h.hora <= 21).map(h => h.prep), { color: EST_PALETA[8] })
   };
@@ -521,12 +568,13 @@ async function descargarExcelEstadisticas() {
   try {
     if (aviso) aviso.textContent = "⏳ Preparando el Excel…";
     await _estLibExcel();
-    const E = calcularEstadisticas(desde, hasta);
+    const datos = await _estElegirDatos(aviso);
+    const E = calcularEstadisticas(desde, hasta, { fuente: datos.fuente, sucursalId: datos.sucursalId, multi: datos.multi, sucursalTexto: datos.sucursalTexto });
     if (!E.R.length) { if (aviso) aviso.textContent = "No hay registros en ese periodo."; return; }
     const G = _estGraficas(E);
     const wb = new ExcelJS.Workbook();
     wb.creator = "FC Formularios · RELMA"; wb.created = new Date();
-    const periodo = _estTextoPeriodo(desde, hasta);
+    const periodo = (E.sucursalTexto ? E.sucursalTexto + " · " : "") + _estTextoPeriodo(desde, hasta);
 
     const ESTILO = {
       titulo: { font: { name: "Calibri", size: 20, bold: true, color: { argb: "FF0B5C8A" } } },
@@ -579,7 +627,7 @@ async function descargarExcelEstadisticas() {
     /* ---------- 1. RESUMEN ---------- */
     {
       const ws = wb.addWorksheet("Resumen", { properties: { tabColor: { argb: "FF0B5C8A" } } });
-      encabezado(ws, "Estadísticas RELMA · Sherwin-Williams Sahagún");
+      encabezado(ws, "Estadísticas RELMA · " + (E.sucursalTexto || "Sherwin-Williams"));
       anchos(ws, [36, 3, 36, 3, 36, 3]);
       const r = E.resumen, ant = E.anterior;
       const kpis = [
@@ -628,6 +676,20 @@ async function descargarExcelEstadisticas() {
       fila += destacados.length + 2;
       poner(ws, "tiempoPrep", 0, fila, 560);
       poner(ws, "tipos", 3, fila, 560);
+    }
+
+    /* ---------- 1b. COMPARATIVO DE SUCURSALES ---------- */
+    if (E.multi) {
+      const ws = wb.addWorksheet("Sucursales", { properties: { tabColor: { argb: "FF0B5C8A" } } });
+      encabezado(ws, "Comparativo entre sucursales");
+      anchos(ws, [22, 14, 12, 12, 12, 12, 12, 12, 30, 20]);
+      const tp = E.resumen.prep || 1;
+      const filas = E.sucursales.map(o => [o.nombre, o.prep, o.envases, o.litros, o.conv, o.ajustes, o.nClientes, _estPct(o.prep, tp), o.colorTop, o.operadorTop]);
+      const fin = tabla(ws, 4, [{ t: "Sucursal", al: "left" }, { t: "Preparaciones", fmt: "0" }, { t: "Envases", fmt: "0" }, { t: "Litros", fmt: "#,##0.0" }, { t: "Conversiones", fmt: "0" }, { t: "Ajustes", fmt: "0" }, { t: "Clientes", fmt: "0" }, { t: "% del total", fmt: "0.0%" }, { t: "Color más preparado", al: "left" }, { t: "Operador con más", al: "left" }], filas,
+        { total: ["Total", E.resumen.prep, E.resumen.envases, E.resumen.litros, E.resumen.conv, E.resumen.ajustes, E.resumen.clientes, 1, "", ""] });
+      poner(ws, "sucPrep", 0, fin, 620); poner(ws, "sucLitros", 4, fin, 620);
+      ws.getCell("A" + (fin + 17)).value = "Nota: de las sucursales que no son la que tienes abierta, se leen los datos guardados en la nube.";
+      ws.getCell("A" + (fin + 17)).font = { italic: true, size: 10, color: { argb: "FF64748B" } };
     }
 
     /* ---------- 2. POR PERIODO ---------- */
@@ -785,17 +847,17 @@ async function descargarExcelEstadisticas() {
       ws.views = [{ state: "frozen", ySplit: 3, showGridLines: false }];
       ws.getCell("A1").value = "Detalle de todos los registros del periodo"; ws.getCell("A1").style = ESTILO.titulo;
       ws.getCell("A2").value = periodo + " · " + E.R.length + " registros. Usa los filtros de las columnas."; ws.getCell("A2").style = ESTILO.sub;
-      const cols = [["Ticket", 12], ["Tipo", 14], ["Fecha", 12], ["Hora", 8], ["Operador", 16], ["Cliente", 28], ["Marca", 18], ["Código", 12], ["Color", 26], ["Producto", 24], ["Línea", 18], ["Base de color", 14], ["Tamaño", 14], ["Litros", 9], ["Envases", 9], ["Emerald", 9], ["Fórmula", 60], ["Comentarios", 40]];
+      const cols = [["Sucursal", 16], ["Ticket", 12], ["Tipo", 14], ["Fecha", 12], ["Hora", 8], ["Operador", 16], ["Cliente", 28], ["Marca", 18], ["Código", 12], ["Color", 26], ["Producto", 24], ["Línea", 18], ["Base de color", 14], ["Tamaño", 14], ["Litros", 9], ["Envases", 9], ["Emerald", 9], ["Fórmula", 60], ["Comentarios", 40]];
       const hr = ws.getRow(3);
       cols.forEach((c, i) => { const cel = hr.getCell(i + 1); cel.value = c[0]; cel.style = ESTILO.th; ws.getColumn(i + 1).width = c[1]; });
       hr.height = 26;
       const lista = E.R.slice().sort((a, b) => (b.h.timestamp || 0) - (a.h.timestamp || 0));
       lista.forEach((r, i) => {
         const h = r.h, row = ws.getRow(4 + i);
-        const v = [h.contador || "", r.tipo === "preparacion" ? "Preparación" : r.tipo === "conversion" ? "Conversión" : "Ajuste", r.f || "", r.f ? _estPad(r.f.getHours()) + ":" + _estPad(r.f.getMinutes()) : "", r.usuario, r.conCliente ? r.cliente : "", r.marca, h.codigo || "", h.nombre || "", r.producto, r.linea, h.base || "", h.tamano || "", r.litros || null, r.envases || null, h.esEmerald ? "Sí" : "", h.formula || "", h.comentarios || ""];
+        const v = [(typeof nombreSucursal === "function" && r.sucursal) ? nombreSucursal(r.sucursal) : "", h.contador || "", r.tipo === "preparacion" ? "Preparación" : r.tipo === "conversion" ? "Conversión" : "Ajuste", r.f || "", r.f ? _estPad(r.f.getHours()) + ":" + _estPad(r.f.getMinutes()) : "", r.usuario, r.conCliente ? r.cliente : "", r.marca, h.codigo || "", h.nombre || "", r.producto, r.linea, h.base || "", h.tamano || "", r.litros || null, r.envases || null, h.esEmerald ? "Sí" : "", h.formula || "", h.comentarios || ""];
         v.forEach((val, ci) => {
           const cel = row.getCell(ci + 1); cel.value = val; cel.font = { name: "Calibri", size: 10 };
-          if (ci === 2) cel.numFmt = "dd/mm/yyyy"; if (ci === 13) cel.numFmt = "#,##0.0";
+          if (ci === 3) cel.numFmt = "dd/mm/yyyy"; if (ci === 14) cel.numFmt = "#,##0.0";
           if (i % 2) cel.fill = { type: "pattern", pattern: "solid", fgColor: { argb: "FFF8FAFC" } };
         });
       });
@@ -807,7 +869,7 @@ async function descargarExcelEstadisticas() {
 
     if (aviso) aviso.textContent = "⏳ Generando archivo…";
     const buf = await wb.xlsx.writeBuffer();
-    _estDescargar(new Blob([buf], { type: "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" }), _estNombreArchivo("xlsx", desde, hasta));
+    _estDescargar(new Blob([buf], { type: "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" }), _estNombreArchivo("xlsx", desde, hasta, E.sucursalTexto));
     if (aviso) aviso.textContent = "✅ Excel listo (" + E.R.length + " registros).";
   } catch (e) {
     console.error(e);
@@ -834,7 +896,8 @@ async function descargarPDFEstadisticas() {
   try {
     if (aviso) aviso.textContent = "⏳ Preparando el PDF…";
     await _estLibPDF();
-    const E = calcularEstadisticas(desde, hasta);
+    const datos = await _estElegirDatos(aviso);
+    const E = calcularEstadisticas(desde, hasta, { fuente: datos.fuente, sucursalId: datos.sucursalId, multi: datos.multi, sucursalTexto: datos.sucursalTexto });
     if (!E.R.length) { if (aviso) aviso.textContent = "No hay registros en ese periodo."; return; }
     const G = _estGraficas(E);
     const logo = await _estImagenADataURL("icons/icon-192.png");
@@ -879,7 +942,7 @@ async function descargarPDFEstadisticas() {
     doc.setFillColor(...AZUL); doc.rect(0, 0, PW, 260, "F");
     if (logo) doc.addImage(logo, "PNG", M, 60, 70, 70);
     doc.setTextColor(255, 255, 255); doc.setFont("helvetica", "bold"); doc.setFontSize(30); doc.text("Reporte de estadísticas", M, 185);
-    doc.setFont("helvetica", "normal"); doc.setFontSize(15); doc.text("RELMA · Sherwin-Williams Sahagún", M, 212);
+    doc.setFont("helvetica", "normal"); doc.setFontSize(15); doc.text("RELMA · " + (E.sucursalTexto || "Sherwin-Williams"), M, 212);
     doc.setFontSize(11); doc.text(periodo + "   |   Generado el " + _estFechaHora(new Date()), M, 236);
     const r = E.resumen, ant = E.anterior;
     const tarjetas = [
@@ -911,6 +974,14 @@ async function descargarPDFEstadisticas() {
       body: [["Operador con más preparaciones", r.operadorTop], ["Cliente con más preparaciones", r.clienteTop], ["Color más pedido", r.colorTop], ["Producto más preparado", r.productoTop],
         ["Tinta más consumida", r.tintaTop], ["Día / hora de más movimiento", r.diaSemanaPico + "  ·  " + r.horaPico]]
     });
+
+    /* --- Comparativo de sucursales --- */
+    if (E.multi) {
+      nuevaPagina("Comparativo de sucursales");
+      imagen(G.sucPrep, 0.85); imagen(G.sucLitros, 0.85);
+      tablaPDF(["Sucursal", "Preps.", "Envases", "Litros", "Conv.", "Ajustes", "Clientes"],
+        E.sucursales.map(o => [o.nombre, o.prep, o.envases, _estNum(o.litros, 1), o.conv, o.ajustes, o.nClientes]));
+    }
 
     /* --- Tiempo --- */
     nuevaPagina("Movimiento en el tiempo");
@@ -959,7 +1030,7 @@ async function descargarPDFEstadisticas() {
     }
 
     if (aviso) aviso.textContent = "⏳ Generando archivo…";
-    _estDescargar(doc.output("blob"), _estNombreArchivo("pdf", desde, hasta));
+    _estDescargar(doc.output("blob"), _estNombreArchivo("pdf", desde, hasta, E.sucursalTexto));
     if (aviso) aviso.textContent = "✅ PDF listo (" + n + " páginas).";
   } catch (e) {
     console.error(e);
@@ -970,7 +1041,18 @@ async function descargarPDFEstadisticas() {
 }
 
 /* ---------- arranque de la sección en Config ---------- */
+function estLlenarSucursales() {
+  const sel = document.getElementById("estSucursal");
+  if (!sel || typeof listaSucursales !== "function") return;
+  const actual = sucursalTrabajo(), previo = sel.value;
+  sel.innerHTML = `<option value="">Esta sucursal (${nombreSucursal(actual)})</option>` +
+    listaSucursales().filter(x => x.id !== actual).map(x => `<option value="${x.id}">${x.nombre}</option>`).join("") +
+    `<option value="TODAS">📊 Todas las sucursales (comparativo)</option>`;
+  if (previo) sel.value = previo;
+}
+
 function estInicializar() {
+  estLlenarSucursales();
   if (!document.getElementById("estRapidos")) return;
   if (!document.getElementById("estDesde").value && !document.getElementById("estHasta").value) estPeriodoRapido("mes");
 }

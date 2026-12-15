@@ -713,6 +713,9 @@
         <summary>📊 Estadísticas y Reportes (Excel / PDF)</summary>
         <div class="config-content">
           <p class="small-note" style="margin-top:0;">Descarga un reporte profesional con <b>todas</b> las estadísticas del historial: totales, gráficas por día/semana/mes, operadores, clientes, marcas, productos, tamaños, colores más pedidos, consumo de tintas y horarios de más movimiento.</p>
+          <label style="display:block; margin:8px 0;">🏬 Sucursal:
+            <select id="estSucursal" onfocus="estLlenarSucursales()" style="padding:8px;"><option value="">Esta sucursal</option></select>
+          </label>
           <div class="est-rapidos" id="estRapidos">
             <button type="button" class="est-chip" data-k="hoy" onclick="estPeriodoRapido('hoy')">Hoy</button>
             <button type="button" class="est-chip" data-k="semana" onclick="estPeriodoRapido('semana')">Esta semana</button>
@@ -1006,26 +1009,26 @@
   <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore-compat.js"></script>
 
     <!-- Módulos de la Aplicación -->
-  <script src="js/firebase-config.js?v=42"></script>
-  <script src="js/constants.js?v=42"></script>
-  <script src="js/colores-rgb-data.js?v=42"></script>
-  <script src="js/rgb-model.js?v=42"></script>
-  <script src="js/color-math.js?v=42"></script>
-  <script src="js/paginas-sw.js?v=42"></script>
-  <script src="js/datos-service.js?v=42"></script>
-  <script src="js/storage-service.js?v=42"></script>
-  <script src="js/clients-service.js?v=42"></script>
-  <script src="js/mixer-service.js?v=42"></script>
-  <script src="js/dymo-service.js?v=42"></script>
-  <script src="js/pdf-service.js?v=42"></script>
-  <script src="js/catalog-service.js?v=42"></script>
-  <script src="js/app.js?v=42"></script>
-  <script src="js/auth-service.js?v=42"></script>
-  <script src="js/sync-service.js?v=42"></script>
-  <script src="js/cola-impresion.js?v=42"></script>
-  <script src="js/wakelock-service.js?v=42"></script>
-  <script src="js/actualizar-service.js?v=42"></script>
-  <script src="js/foto-color.js?v=42"></script>
-  <script src="js/estadisticas-service.js?v=42"></script>
+  <script src="js/firebase-config.js?v=43"></script>
+  <script src="js/constants.js?v=43"></script>
+  <script src="js/colores-rgb-data.js?v=43"></script>
+  <script src="js/rgb-model.js?v=43"></script>
+  <script src="js/color-math.js?v=43"></script>
+  <script src="js/paginas-sw.js?v=43"></script>
+  <script src="js/datos-service.js?v=43"></script>
+  <script src="js/storage-service.js?v=43"></script>
+  <script src="js/clients-service.js?v=43"></script>
+  <script src="js/mixer-service.js?v=43"></script>
+  <script src="js/dymo-service.js?v=43"></script>
+  <script src="js/pdf-service.js?v=43"></script>
+  <script src="js/catalog-service.js?v=43"></script>
+  <script src="js/app.js?v=43"></script>
+  <script src="js/auth-service.js?v=43"></script>
+  <script src="js/sync-service.js?v=43"></script>
+  <script src="js/cola-impresion.js?v=43"></script>
+  <script src="js/wakelock-service.js?v=43"></script>
+  <script src="js/actualizar-service.js?v=43"></script>
+  <script src="js/foto-color.js?v=43"></script>
+  <script src="js/estadisticas-service.js?v=43"></script>
 </body>
 </html>

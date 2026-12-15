@@ -108,15 +108,18 @@ function renderGestorCatalogo() {
     const rowsHtml = visibles.map(({ f, i }) => {
       const cliBadge = f.cliente ? `<span style="background:rgba(56,189,248,0.18); color:var(--primario); padding:2px 6px; border-radius:4px; font-size:0.7rem;">👤 ${safe(f.cliente)}</span>` : '';
       const maqBadge = f.maquina ? ` · Máq ${f.maquina}` : '';
+      const compBadge = f.compartidaDe ? `<span style="background:#0ea5e9; color:white; padding:2px 6px; border-radius:4px; font-size:0.65rem; font-weight:bold;">🔗 COMPARTIDA · ${safe(typeof nombreSucursal === 'function' ? nombreSucursal(f.compartidaDe) : f.compartidaDe)}</span>` : (f.esPropia && f.compartida ? '<span style="background:#0ea5e9; color:white; padding:2px 6px; border-radius:4px; font-size:0.65rem; font-weight:bold;">🔗 COMPARTIDA</span>' : '');
+      const accionesHtml = f.compartidaDe
+        ? (typeof esAdminActual === 'function' && esAdminActual() ? `<button class="btn peligro" onclick="quitarCompartidaAdmin('${safe(f.id)}')">🗑️ Quitar</button>` : '')
+        : `${f.esPropia ? `<button class="btn secundario" onclick="alternarCompartirPropia(${i})">${f.compartida ? '🔗 Dejar de compartir' : '🔗 Compartir'}</button>` : ''}<button class="btn secundario" onclick="editarFormulaCatalogo(${i})">✏️ Editar</button><button class="btn peligro" onclick="eliminarFormulaCatalogo(${i})">🗑️</button>`;
       return `
         <div class="manage-row">
           <div class="manage-row-main">
-            <div class="manage-row-title">${safe(f.codigo)} — ${safe(f.nombre)} ${f.esPropia ? '<span style="background:#a855f7; color:white; padding:2px 6px; border-radius:4px; font-size:0.65rem; font-weight:bold;">PROPIA</span>' : ''} ${cliBadge}</div>
+            <div class="manage-row-title">${safe(f.codigo)} — ${safe(f.nombre)} ${compBadge} ${f.esPropia ? '<span style="background:#a855f7; color:white; padding:2px 6px; border-radius:4px; font-size:0.65rem; font-weight:bold;">PROPIA</span>' : ''} ${cliBadge}</div>
             <div class="manage-row-meta">${safe(f.marca || 'SHERWIN WILLIAMS')} · ${safe(f.tipo_pintura || f.linea || 'BASE AGUA')} · Base ${safe(f.base_color || f.base || 'EXTRA WHITE')}${maqBadge} · ${(f.colorantes || []).length} tintas</div>
           </div>
           <div class="manage-row-actions">
-            <button class="btn secundario" onclick="editarFormulaCatalogo(${i})">✏️ Editar</button>
-            <button class="btn peligro" onclick="eliminarFormulaCatalogo(${i})">🗑️</button>
+            ${accionesHtml}
           </div>
         </div>
       `;
@@ -144,6 +147,7 @@ function renderGestorCatalogo() {
 function editarFormulaCatalogo(i) {
   if (i !== null) {
     const fx = window.DATABASE_SW[i];
+    if (fx && fx.compartidaDe) { alert("🔗 Esta fórmula la compartió otra sucursal. Solo esa sucursal puede modificarla.\n\nSi necesitas una variante, usa \"🧬 Usar como base\"."); return; }
     if (fx && fx.esPropia) { abrirEditarFormulaPropia(fx); return; }
     if (fx && !fx.esPropia) {
       if (!esAdminParaFabrica()) {
@@ -298,10 +302,12 @@ function guardarEditorFormula() {
 function eliminarFormulaCatalogo(i) {
   const f = window.DATABASE_SW[i];
   if (!f) return;
+  if (f.compartidaDe) return alert('🔗 Esta fórmula la compartió otra sucursal. Solo el administrador puede quitarla.');
   if (!f.esPropia && !esAdminParaFabrica()) return alert('🔒 Las fórmulas de fábrica solo las puede eliminar el administrador.');
   if (!confirm(`¿Eliminar ${f.codigo} — ${f.nombre} de ${f.marca || 'Sherwin Williams'}? Esta acción no se puede deshacer.`)) return;
 
   window.DATABASE_SW.splice(i, 1);
+  if (f.esPropia && f.compartida) { _quitarCopiaCompartida(f.id); }
   guardarEnStorage('fc_conv_db', window.DATABASE_SW);
   if (typeof actualizarResumenDB === 'function') actualizarResumenDB();
   if (typeof llenarDatalistComparar === 'function') llenarDatalistComparar();
@@ -356,6 +362,73 @@ function abrirNuevaFormulaPropia(clientePreseleccionado = "") {
   const modal = document.getElementById("modalNuevaFormula");
   if (modal) modal.style.display = "flex";
   if (elNom) elNom.focus();
+}
+
+/* ==================== COMPARTIR FÓRMULAS PROPIAS ENTRE SUCURSALES ==================== */
+
+function _copiaParaCompartir(f) {
+  const c = JSON.parse(JSON.stringify(f));
+  c.id = "cp_" + f.id;
+  c.idOrigen = f.id;
+  c.esPropia = false;
+  delete c.compartida; delete c.cliente; delete c.clienteId;      // el cliente es privado de la sucursal
+  c.compartidaDe = (typeof sucursalTrabajo === "function") ? sucursalTrabajo() : "";
+  c.compartidaPor = (typeof FC_AUTH !== "undefined" && FC_AUTH.perfil && FC_AUTH.perfil.nombre) || "";
+  return c;
+}
+
+function _quitarCopiaCompartida(idOrigen) {
+  const antes = (window.FORMULAS_COMPARTIDAS || []).length;
+  window.FORMULAS_COMPARTIDAS = (window.FORMULAS_COMPARTIDAS || []).filter(x => !(x && x.idOrigen === idOrigen));
+  if (window.FORMULAS_COMPARTIDAS.length !== antes) guardarEnStorage("fc_formulas_compartidas", window.FORMULAS_COMPARTIDAS);
+  if (typeof reconciliarCompartidas === "function") reconciliarCompartidas();
+}
+
+function alternarCompartirPropia(i) {
+  const f = (window.DATABASE_SW || [])[i];
+  if (!f || !f.esPropia) return;
+  if (f.compartida) {
+    if (!confirm(`¿Dejar de compartir ${f.codigo} — ${f.nombre}?\n\nLas otras sucursales ya no la verán. La tuya se queda.`)) return;
+    _quitarCopiaCompartida(f.id);
+    f.compartida = false;
+  } else {
+    if (!confirm(`¿Compartir ${f.codigo} — ${f.nombre} con TODAS las sucursales?\n\nLa verán y podrán usarla (no se comparte el nombre del cliente). Solo tu sucursal podrá modificarla.`)) return;
+    if (!Array.isArray(window.FORMULAS_COMPARTIDAS)) window.FORMULAS_COMPARTIDAS = [];
+    const copia = _copiaParaCompartir(f);
+    window.FORMULAS_COMPARTIDAS = window.FORMULAS_COMPARTIDAS.filter(x => !(x && x.idOrigen === f.id));
+    window.FORMULAS_COMPARTIDAS.unshift(copia);
+    guardarEnStorage("fc_formulas_compartidas", window.FORMULAS_COMPARTIDAS);
+    f.compartida = true;
+  }
+  guardarEnStorage("fc_formulas_propias", window.FORMULAS_PROPIAS);
+  guardarEnStorage("fc_conv_db", window.DATABASE_SW);
+  renderGestorCatalogo();
+  if (typeof mostrarToast === "function") mostrarToast(f.compartida ? "🔗 Fórmula compartida con todas las sucursales" : "Dejó de compartirse");
+}
+
+// Si una propia compartida se edita, la copia compartida se actualiza sola
+function refrescarCompartidasDePropias() {
+  let cambio = false;
+  (window.FORMULAS_PROPIAS || []).forEach(f => {
+    if (!f || !f.compartida) return;
+    const nueva = _copiaParaCompartir(f);
+    const i = (window.FORMULAS_COMPARTIDAS || []).findIndex(x => x && x.idOrigen === f.id);
+    if (i < 0) { window.FORMULAS_COMPARTIDAS.unshift(nueva); cambio = true; }
+    else if (JSON.stringify(window.FORMULAS_COMPARTIDAS[i]) !== JSON.stringify(nueva)) { window.FORMULAS_COMPARTIDAS[i] = nueva; cambio = true; }
+  });
+  if (cambio) guardarEnStorage("fc_formulas_compartidas", window.FORMULAS_COMPARTIDAS);
+}
+
+function quitarCompartidaAdmin(id) {
+  if (!(typeof esAdminActual === "function" && esAdminActual())) return;
+  const f = (window.FORMULAS_COMPARTIDAS || []).find(x => x && x.id === id);
+  if (!f) return;
+  if (!confirm(`¿Quitar ${f.codigo} — ${f.nombre} (de ${f.compartidaDe}) de las fórmulas compartidas para TODAS las sucursales?`)) return;
+  window.FORMULAS_COMPARTIDAS = window.FORMULAS_COMPARTIDAS.filter(x => x.id !== id);
+  guardarEnStorage("fc_formulas_compartidas", window.FORMULAS_COMPARTIDAS);
+  reconciliarCompartidas();
+  renderGestorCatalogo();
+  if (typeof actualizarResumenDB === "function") actualizarResumenDB();
 }
 
 /* ==================== FÓRMULAS FALTANTES AGREGADAS AL CATÁLOGO (solo admin) ==================== */
@@ -894,6 +967,7 @@ function guardarFormulaPropia() {
   if (typeof actualizarDashboard === 'function') actualizarDashboard();
   if (typeof renderizarListaClientes === 'function') renderizarListaClientes();
   if (typeof renderAgregadasCatalogo === 'function') renderAgregadasCatalogo();
+  try { refrescarCompartidasDePropias(); } catch (e) {}
 }
 
 /* ==================== AJUSTES DE TINTE SOBRE TICKETS ==================== */
