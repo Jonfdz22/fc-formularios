@@ -546,6 +546,7 @@ function _escucharConfig() {
     FC_AUTH.config.minutosPC = Number(d.minutosPC) > 0 ? Number(d.minutosPC) : MINUTOS_PC_DEFECTO;
     FC_AUTH.config.sucursales = Array.isArray(d.sucursales) && d.sucursales.length ? d.sucursales : null;
     try { localStorage.setItem("fc_sucursales_cache", JSON.stringify(listaSucursales())); } catch (e) {}
+    if (typeof etqConfigDeNube === "function") etqConfigDeNube(d.etiquetas || {});
     if (document.getElementById("panelUsuarios")) renderPanelUsuarios();
   }, err => console.warn("Config:", err && err.code));
 }

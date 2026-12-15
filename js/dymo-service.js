@@ -35,6 +35,9 @@ mobileQuery.addEventListener?.('change', actualizarVistaMovil);
 /**
  * Genera el XML compatible con DYMO LabelWriter 450 (Etiqueta 4in x 2.31in).
  */
+/** Logo RELMA de fábrica (PNG en base64); se usa en la etiqueta si no subes otro. */
+const FC_LOGO_DEFECTO = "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";
+
 function generarDymoXml(etiqueta) {
   const customTemplate = localStorage.getItem("fc_custom_template");
   if (customTemplate) return customTemplate;
@@ -44,7 +47,7 @@ function generarDymoXml(etiqueta) {
   const szColor = localStorage.getItem("fc_size_color") || "13";
 
   const logoGuardado = (localStorage.getItem("fc_logo_base64") || "").replace(/^data:image\/[^;]+;base64,/i, "");
-  const defaultLogo = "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";
+  const defaultLogo = FC_LOGO_DEFECTO;
   const logoLimpio = (logoGuardado || defaultLogo).replace(/[\n\r\s]+/g, "");
 
   return `<?xml version="1.0" encoding="utf-8"?>
@@ -357,6 +360,21 @@ async function _esperarDymo() {
  * No toca pantallas ni historial (lo usan la impresión local y la cola remota).
  */
 async function _imprimirEnDymo(etq, cantidad) {
+  // Si hay un diseño nuevo elegido en Ajustes se intenta con ese; si la DYMO no lo acepta,
+  // sale con la etiqueta clásica de siempre (nunca se queda sin imprimir).
+  const nuevo = (typeof etqDisenoNuevo === "function") ? etqDisenoNuevo() : null;
+  if (nuevo) {
+    try { await _imprimirEnDymoVariantes(etq, cantidad, nuevo); return; }
+    catch (e) {
+      if (/No hay impresoras/i.test(String((e && e.message) || e))) throw e;
+      console.warn("DYMO: el diseño nuevo no se pudo imprimir, se usa el clásico", e);
+      if (typeof mostrarToast === "function") mostrarToast("⚠️ El diseño nuevo no salió; se imprimió el clásico");
+    }
+  }
+  return _imprimirEnDymoVariantes(etq, cantidad, null);
+}
+
+async function _imprimirEnDymoVariantes(etq, cantidad, disenoCfg) {
   // Cada versión del software DYMO instalada en la PC acepta una forma distinta de la etiqueta
   // (A = estándar de DYMO, B = corta, C = la original). Se prueban en orden, se recuerda la que
   // funcionó en este aparato y, si ninguna sirve, se muestran todos los errores juntos.
@@ -368,7 +386,7 @@ async function _imprimirEnDymo(etq, cantidad) {
   const errores = [];
   for (const variante of orden) {
     try {
-      await _imprimirEnDymoXml(etq, cantidad, variante);
+      await _imprimirEnDymoXml(etq, cantidad, variante, disenoCfg);
       try { localStorage.setItem("fc_dymo_xml2", variante); } catch (err) {}
       return;
     } catch (e) {
@@ -382,8 +400,8 @@ async function _imprimirEnDymo(etq, cantidad) {
   throw new Error(errores.join("\n\n"));
 }
 
-async function _imprimirEnDymoXml(etq, cantidad, variante) {
-  let labelXml = generarDymoXml(etq);
+async function _imprimirEnDymoXml(etq, cantidad, variante, disenoCfg) {
+  let labelXml = disenoCfg ? await etqGenerarXml(etq, disenoCfg) : generarDymoXml(etq);
   const tagOriginal = "<UseFullFontHeightForHeadline>False</UseFullFontHeightForHeadline>";
   if (variante === "A") {
     labelXml = labelXml.split(tagOriginal).join("<UseFullFontHeight>True</UseFullFontHeight><Verticalized>False</Verticalized>");
