@@ -13,7 +13,7 @@
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" type="image/png" sizes="192x192" href="icons/icon-192.png">
 <link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
-<link rel="stylesheet" href="app.css?v=25">
+<link rel="stylesheet" href="app.css?v=26">
 </head>
 <body>
 <!-- PANTALLA DE ENTRADA (usuarios). La controla js/auth-service.js -->
@@ -23,7 +23,7 @@
   <div class="header-app">
     <div class="marca-movil"><b>RELMA</b> FC Formularios</div>
     <button class="tema-movil" onclick="toggleTema()">Tema <span>claro</span><span>oscuro</span></button>
-    <div class="header-brand"><h2>🧪 FC Formularios</h2><button type="button" id="chipVersion" class="version-chip" onclick="revisarActualizacion()" title="Toca para buscar una versión nueva">RELMA · v1.37.1</button></div>
+    <div class="header-brand"><h2>🧪 FC Formularios</h2><button type="button" id="chipVersion" class="version-chip" onclick="revisarActualizacion()" title="Toca para buscar una versión nueva">RELMA · v1.38</button></div>
     <div class="header-actions">
       <span id="estadoConexion" class="status-chip">● Listo</span>
       <button id="chipOperador" class="chip-operador" style="display:none;" onclick="clicChipOperador()" title="Operador actual en la PC TIENDA"></button>
@@ -523,21 +523,36 @@
           <button class="btn" onclick="buscarPorRGB()" style="width: 100%; height: 50px; font-size: 1.1rem;">🔍 Buscar Similares</button>
         </label>
       </div>
+      <a class="small-note" href="docs/tarjeta-rgb.pdf" target="_blank" rel="noopener">Descargar tarjeta de calibración · PDF</a>
       <div class="foto-color-barra">
+        <button class="btn" id="btnVivo">Cámara en vivo</button>
         <button type="button" class="btn secundario" onclick="abrirCamaraColor()">📷 Tomar foto</button>
         <button type="button" class="btn secundario" onclick="abrirGaleriaColor()">🖼️ Elegir imagen</button>
         <button type="button" class="btn secundario" id="btnGoteroPantalla" onclick="usarGoteroPantalla()" hidden>💧 Gotero de pantalla</button>
         <input type="file" id="fotoArchivoCamara" accept="image/*" capture="environment" hidden>
         <input type="file" id="fotoArchivoGaleria" accept="image/*" hidden>
       </div>
+      <section id="camaraRGB" hidden>
+        <div><video id="videoRGB" muted playsinline></video></div>
+        <p id="lecturaRGB">Centra el color en el recuadro.</p>
+        <button class="btn" id="capturarRGB">Capturar y medir</button>
+        <button class="btn secundario" id="pararRGB">Cerrar cámara</button>
+      </section>
       <div id="fotoZona" class="foto-zona" hidden>
-        <p class="small-note" style="margin:0 0 8px;">👆 Toca o arrastra sobre la foto: aparece una lupa. Al soltar se toma ese color y se buscan los más parecidos.</p>
+        <p class="small-note" style="margin:0 0 8px;">👆 Toca o arrastra sobre la foto: aparece una lupa. Para calibrar, toca primero el blanco y después el gris de referencia de la misma foto. También puedes usar un código conocido.</p>
         <div class="foto-calib">
           <button type="button" class="btn secundario btn-sm" id="btnCalibrarBlanco" onclick="calibrarBlancoFoto()">⚪ Calibrar con blanco</button>
+          <button class="btn secundario btn-sm" id="btnGris">2 · Gris neutro</button>
           <button type="button" class="btn secundario btn-sm" id="btnCalibrarMuestra" onclick="calibrarMuestraFoto()">🎯 Calibrar con un código</button>
           <span id="fotoCalibEstado" class="foto-calib-estado" hidden></span>
           <button type="button" class="btn secundario btn-sm" onclick="quitarCalibracionFoto()" title="Quitar la corrección">↺</button>
         </div>
+        <div class="foto-calib">
+          <label><input type="checkbox" id="tripleRGB" checked> Tres puntos</label>
+          <button class="btn secundario btn-sm" id="repetirRGB">Repetir medición</button>
+        </div>
+          <button type="button" class="btn secundario btn-sm" onclick="cerrarFotoColor()" style="margin-left:auto;">✖ Quitar foto</button>
+        <p role="status" id="calidadRGB"></p>
         <div class="foto-lienzo-caja">
           <canvas id="fotoLienzo"></canvas>
           <canvas id="fotoLupa" width="120" height="120" hidden></canvas>
@@ -545,9 +560,9 @@
         <div id="fotoMuestra" class="foto-muestra" hidden>
           <span class="foto-muestra-color"></span>
           <span>Color tomado: <b class="foto-muestra-hex"></b></span>
-          <button type="button" class="btn secundario btn-sm" onclick="cerrarFotoColor()" style="margin-left:auto;">✖ Quitar foto</button>
+
         </div>
-        <p class="small-note" style="margin-bottom:0;">💡 Para un color más fiel: luz natural y sin flash. <b>Lo mejor:</b> toca <b>⚪ Calibrar con blanco</b> y una franja o papel blanco de la foto; luego <b>🎯 Calibrar con un código</b>, toca un cuadro cercano cuyo código conozcas y escríbelo. Después toca el color que buscas.</p>
+        <p class="small-note" style="margin-bottom:0;">Usa luz difusa y evita el flash. La uniformidad indica consistencia, no exactitud. Compara con el abanico físico antes de preparar.</p>
       </div>
       <div id="resultadosRGB" style="margin-top: 20px;"></div>
     </div>
@@ -1068,11 +1083,11 @@
   <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore-compat.js"></script>
 
     <!-- Módulos de la Aplicación -->
-  <script src="js/firebase-config.js?v=53"></script>
+  <script src="js/firebase-config.js?v=54"></script>
   <script src="js/constants.js?v=50"></script>
   <script src="js/colores-rgb-data.js?v=50"></script>
   <script src="js/rgb-model.js?v=50"></script>
-  <script src="js/color-math.js?v=50"></script>
+  <script src="js/color-math.js?v=54"></script>
   <script src="js/paginas-sw.js?v=50"></script>
   <script src="js/datos-service.js?v=50"></script>
   <script src="js/storage-service.js?v=50"></script>
@@ -1083,14 +1098,14 @@
   <script src="js/dymo-service.js?v=51"></script>
   <script src="js/pdf-service.js?v=50"></script>
   <script src="js/catalog-service.js?v=52"></script>
-  <script src="js/app.js?v=53"></script>
+  <script src="js/app.js?v=54"></script>
   <script src="js/ajustes.js?v=50"></script>
   <script src="js/auth-service.js?v=53"></script>
   <script src="js/sync-service.js?v=53"></script>
   <script src="js/cola-impresion.js?v=50"></script>
   <script src="js/wakelock-service.js?v=50"></script>
   <script src="js/actualizar-service.js?v=50"></script>
-  <script src="js/foto-color.js?v=50"></script>
+  <script src="js/foto-color.js?v=54"></script>
   <script src="js/estadisticas-service.js?v=50"></script>
 </body>
 </html>

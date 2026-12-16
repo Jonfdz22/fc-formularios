@@ -2175,3 +2175,14 @@ button.version-chip { background: transparent; color: inherit; font-family: inhe
 .seguimiento-tintes article {margin-top:12px;padding:12px 15px;background:var(--fondo-suave);border-left:3px solid var(--primario);border-radius:6px;line-height:1.6}
 .seguimiento-tintes article > b {color:var(--primario)}
 .seguimiento-tintes pre {white-space:pre-wrap;overflow-wrap:anywhere;margin:8px 0;font:bold 14px/1.5 monospace}
+
+#camaraRGB {max-width:500px;margin:14px auto}
+#camaraRGB div {position:relative}
+#videoRGB {display:block;width:100%;border-radius:12px}
+#camaraRGB div::after {content:"";position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);width:10%;aspect-ratio:1;border:2px solid white;outline:1px solid black}
+#lecturaRGB,#calidadRGB {padding:8px;margin:8px 0;font-weight:bold}
+.comparacionRGB {display:flex;flex-direction:column;gap:7px;padding:11px;border:1px solid var(--borde);border-radius:14px;overflow-wrap:anywhere}
+.comparacionRGB div {height:85px;border:1px solid var(--borde);border-radius:8px}
+.comparacionRGB button {margin-top:auto;white-space:normal}
+#resultadosRGB summary {cursor:pointer;color:var(--primario);padding:14px 0}
+#resultadosRGB .small-note {margin:10px 0}

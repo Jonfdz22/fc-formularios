@@ -2,7 +2,7 @@
    BUSCAR RGB CON FOTO
    - Toma una foto (cámara) o elige una imagen de la galería.
    - Toca o arrastra sobre la foto: aparece una lupa; al soltar, toma el color de ese punto
-     (promedio de una zona pequeña para evitar granos o brillos) y busca los más parecidos.
+     (mediana de una zona para evitar granos o brillos) y busca los más parecidos.
    - En PC con Chrome/Edge también hay "Gotero de pantalla" para tomar un color de cualquier parte de la pantalla.
    ========================================================================== */
 (function () {
@@ -17,21 +17,30 @@
 
   async function cargarImagen(archivo) {
     if (!archivo) return;
+    const turno = ++solicitud;
     let fuente;
     try { fuente = await createImageBitmap(archivo, { imageOrientation: "from-image" }); }
     catch (e) {
       fuente = await new Promise((ok, mal) => {
         const img = new Image();
-        img.onload = () => ok(img); img.onerror = mal;
-        img.src = URL.createObjectURL(archivo);
+        const url = URL.createObjectURL(archivo);
+        img.onload = () => { URL.revokeObjectURL(url); ok(img); };
+        img.onerror = e => { URL.revokeObjectURL(url); mal(e); };
+        img.src = url;
       }).catch(() => null);
     }
+    if (turno !== solicitud) { fuente?.close?.(); return; }
     if (!fuente) return alert("No pude abrir esa imagen. Prueba con otra foto.");
     const w0 = fuente.width || fuente.naturalWidth, h0 = fuente.height || fuente.naturalHeight;
     const k = Math.min(1, MAX_LADO / Math.max(w0, h0));
     lienzo.width = Math.round(w0 * k); lienzo.height = Math.round(h0 * k);
     ctx.drawImage(fuente, 0, 0, lienzo.width, lienzo.height);
     if (fuente.close) try { fuente.close(); } catch (e) {}
+    mostrarFoto();
+  }
+
+  function mostrarFoto() {
+    reiniciarPuntos();
     imagenLista = true; ultimoPunto = null; ultimoCrudo = null;
     calib = { blanco: null, muestra: null }; modoCalibrar = false; pintarCalibracion();
     $("fotoZona").hidden = false;
@@ -46,15 +55,98 @@
     return { x: Math.max(0, Math.min(lienzo.width - 1, x)), y: Math.max(0, Math.min(lienzo.height - 1, y)), cx: ev.clientX - r.left, cy: ev.clientY - r.top, w: r.width };
   }
 
-  // Promedio de una zona pequeña alrededor del punto
-  function colorEn(x, y) {
-    const rad = Math.max(2, Math.round(Math.min(lienzo.width, lienzo.height) * 0.008));
-    const x0 = Math.max(0, Math.round(x) - rad), y0 = Math.max(0, Math.round(y) - rad);
-    const w = Math.min(lienzo.width - x0, rad * 2 + 1), h = Math.min(lienzo.height - y0, rad * 2 + 1);
-    const d = ctx.getImageData(x0, y0, w, h).data;
-    let r = 0, g = 0, b = 0, n = 0;
-    for (let i = 0; i < d.length; i += 4) { r += d[i]; g += d[i + 1]; b += d[i + 2]; n++; }
-    return aHex(r / n, g / n, b / n);
+  // La mediana evita que unos cuantos píxeles de reflejo cambien el tono.
+  const mediana = valores => valores.sort((a,b) => a-b)[Math.floor(valores.length/2)];
+  function analizarZona(contexto, x, y, radio) {
+    const {width, height} = contexto.canvas;
+    const x0 = Math.max(0,Math.round(x)-radio), y0 = Math.max(0,Math.round(y)-radio);
+    const d = contexto.getImageData(x0,y0,Math.min(width-x0,2*radio+1),Math.min(height-y0,2*radio+1)).data;
+    const canales = [[],[],[]];
+    let blancos = 0, negros = 0;
+    for (let i=0; i<d.length; i+=4) {
+      if (d[i+3]<245) continue;
+      if (Math.min(d[i],d[i+1],d[i+2]) >= 250) blancos++;
+      if (Math.max(d[i],d[i+1],d[i+2]) <= 6) negros++;
+      for (let j=0;j<3;j++) canales[j].push(d[i+j]);
+    }
+    const n = canales[0].length;
+    if (!n) return {aviso:"Zona transparente. Elige otra."};
+    const hex = aHex(...canales.map(mediana));
+    const dispersion = Math.max(...canales.map(c => c[Math.floor(n*.9)]-c[Math.floor(n*.1)]));
+    const aviso = blancos/n > .12 ? "Posible reflejo o sobreexposición" :
+      negros/n > .12 ? "Posible sombra o falta de luz" :
+      dispersion > 32 ? "Zona irregular. Evita bordes y sombras" : "";
+    return {hex,aviso};
+  }
+
+  let puntos = [], avisos = [];
+  function reiniciarPuntos() {
+    puntos = []; avisos = []; ultimoCrudo = null;
+    $("fotoMuestra").hidden = true;
+    $("resultadosRGB").replaceChildren();
+    $("calidadRGB").textContent = $("tripleRGB").checked ? "Toca tres puntos del mismo color." : "Toca el color que buscas.";
+  }
+  function medir({hex,aviso}) {
+    const triple = $("tripleRGB").checked;
+    if (!triple || puntos.length === 3) reiniciarPuntos();
+    puntos.push(aRGB(hex));
+    if (aviso) avisos.push(aviso);
+    const listo = !triple || puntos.length === 3;
+    const centro = aHex(...[0,1,2].map(i => mediana(puntos.map(p => p[i]))));
+    if (triple && listo && puntos.some(p => deltaE00(rgbLab(aHex(...p)),rgbLab(centro)) > 5))
+      avisos.push("Los puntos difieren. Repite con luz uniforme");
+    $("calidadRGB").textContent = puntos.length + (triple ? "/3 · " : "/1 · ") +
+      (avisos.length ? "⚠ " + [...new Set(avisos)].join(" · ") : "Zona uniforme") +
+      (listo ? "" : " · Toca otro punto");
+    if (listo) aplicarColor(centro);
+  }
+
+  let flujo, intervalo, solicitud = 0;
+  function pararCamara() {
+    solicitud++;
+    clearInterval(intervalo);
+    flujo?.getTracks().forEach(t => t.stop());
+    flujo = null;
+    $("videoRGB").srcObject = null;
+    $("camaraRGB").hidden = true;
+  }
+  async function iniciarCamara() {
+    pararCamara();
+    const turno = solicitud;
+    const video = $("videoRGB");
+    try {
+      const stream = await navigator.mediaDevices.getUserMedia({audio:false,video:{facingMode:{ideal:"environment"}}});
+      if (turno !== solicitud) { stream.getTracks().forEach(t=>t.stop()); return; }
+      flujo = stream;
+      video.srcObject = flujo;
+      $("camaraRGB").hidden = false;
+      await video.play();
+      if (turno !== solicitud) return;
+      const mini = document.createElement("canvas");
+      mini.width = mini.height = 31;
+      const c = mini.getContext("2d",{willReadFrequently:true});
+      intervalo = setInterval(() => {
+        const w = video.videoWidth, h = video.videoHeight, lado = w*.1;
+        if (!w || video.readyState < 2) return;
+        c.drawImage(video,(w-lado)/2,(h-lado)/2,lado,lado,0,0,31,31);
+        const {hex,aviso} = analizarZona(c,15,15,15);
+        $("lecturaRGB").textContent = hex + " · " + (aviso || "Zona uniforme");
+        $("lecturaRGB").style.borderLeft = "28px solid " + hex;
+      },250);
+    } catch {
+      if (turno !== solicitud) return;
+      pararCamara();
+      alert("No se pudo abrir la cámara en vivo. Revisa los permisos o usa Tomar foto o Elegir imagen.");
+    }
+  }
+  function capturar() {
+    const v = $("videoRGB");
+    if (!v.videoWidth || v.readyState < 2) return;
+    const k = Math.min(1,MAX_LADO/Math.max(v.videoWidth,v.videoHeight));
+    lienzo.width = Math.round(v.videoWidth*k); lienzo.height = Math.round(v.videoHeight*k);
+    ctx.drawImage(v,0,0,lienzo.width,lienzo.height);
+    pararCamara();
+    mostrarFoto();
   }
 
   function dibujarLupa(p) {
@@ -87,6 +179,10 @@
   function parametrosCalibracion() {
     const { blanco, muestra } = calib;
     const lim = (v, lo, hi) => Math.max(lo, Math.min(hi, v));
+    if (muestra?.gris && blanco) {
+      const potencia = blanco.map((v,i) => Math.log(128/BLANCO_PAPEL)/Math.log(muestra.raw[i]/v));
+      return {potencia};
+    }
     const objB = aLineal(BLANCO_PAPEL);
     if (blanco && muestra) {
       const xw = blanco.map(aLineal), xr = muestra.raw.map(aLineal), yr = muestra.verdad.map(aLineal);
@@ -101,6 +197,7 @@
   function corregir(hex) {
     const p = parametrosCalibracion();
     if (!p) return hex;
+    if (p.potencia) return aHex(...aRGB(hex).map((v,i) => BLANCO_PAPEL * (v/calib.blanco[i])**p.potencia[i]));
     const c = aRGB(hex).map((v, i) => deLineal(aLineal(v) * p.a[i] + p.b[i]));
     return aHex(c[0], c[1], c[2]);
   }
@@ -123,6 +220,7 @@
     const est = $("fotoCalibEstado"), btn = $("btnCalibrarBlanco"), btn2 = $("btnCalibrarMuestra");
     if (btn) { btn.classList.toggle("activo", modoCalibrar === "blanco"); btn.textContent = modoCalibrar === "blanco" ? "👆 Toca una zona BLANCA…" : "⚪ Calibrar con blanco"; }
     if (btn2) { btn2.classList.toggle("activo", modoCalibrar === "muestra"); btn2.textContent = modoCalibrar === "muestra" ? "👆 Toca un cuadro que conozcas…" : "🎯 Calibrar con un código"; }
+    $("btnGris").textContent = modoCalibrar === "gris" ? "Toca el gris de referencia" : "2 · Gris neutro";
     if (est) {
       const partes = [];
       if (calib.blanco) partes.push("blanco");
@@ -164,6 +262,27 @@
   function iniciar() {
     lienzo = $("fotoLienzo"); lupa = $("fotoLupa");
     if (!lienzo || !lupa) return;
+    $("btnVivo").onclick = iniciarCamara;
+    $("capturarRGB").onclick = capturar;
+    $("pararRGB").onclick = pararCamara;
+    new MutationObserver(() => {
+      if ($("pantallaAcceso").style.display === "flex") {
+        pararCamara();
+        window.cerrarFotoColor();
+        reiniciarPuntos();
+      }
+    }).observe($("pantallaAcceso"),{attributes:true,attributeFilter:["style"]});
+    $("tripleRGB").onchange = reiniciarPuntos;
+    $("repetirRGB").onclick = reiniciarPuntos;
+    $("btnGris").onclick = () => {
+      if (!calib.blanco) return alert("Primero calibra el blanco de la misma foto.");
+      modoCalibrar = modoCalibrar === "gris" ? false : "gris";
+      pintarCalibracion();
+    };
+    window.addEventListener("pagehide",pararCamara);
+    document.addEventListener("visibilitychange",()=>{ if(document.hidden) pararCamara(); });
+    new MutationObserver(()=>{ if (!$("tab-rgb").classList.contains("activo")) pararCamara(); })
+      .observe($("tab-rgb"),{attributes:true,attributeFilter:["class"]});
     ctx = lienzo.getContext("2d", { willReadFrequently: true });
     lupaCtx = lupa.getContext("2d");
 
@@ -191,13 +310,25 @@
       if (!tocando) return;
       tocando = false; lupa.hidden = true;
       if (ev.type === "pointercancel" || !ultimoPunto) return;
-      const crudo = colorEn(ultimoPunto.x, ultimoPunto.y);
+      const zona = analizarZona(ctx,ultimoPunto.x,ultimoPunto.y,Math.max(2,Math.round(Math.min(lienzo.width,lienzo.height)*.014)));
+      const crudo = zona.hex;
+      if (!crudo) return alert(zona.aviso);
+      if (modoCalibrar === "gris") {
+        const raw = aRGB(crudo);
+        if (zona.aviso || raw.some((v,i)=> v/calib.blanco[i] < .27 || v/calib.blanco[i] > .78) ||
+            Math.max(...raw)-Math.min(...raw)>60) return alert("Elige el centro del gris neutro sin reflejos.");
+        calib.muestra = {gris:true, raw, codigo:"gris"};
+        modoCalibrar = false; pintarCalibracion();
+        if (ultimoCrudo) aplicarColor(ultimoCrudo);
+        return;
+      }
       if (modoCalibrar === "blanco") {
         const [r, g, b] = aRGB(crudo);
-        if (Math.max(r, g, b) < 90 || Math.min(r, g, b) < 60) {
-          alert("Esa zona no parece blanca (es muy oscura o de color). Toca una franja o papel blanco de la foto.");
+        if (Math.min(r,g,b) < 135 || Math.max(r,g,b)-Math.min(r,g,b)>65 || Math.max(r,g,b) === 255) {
+          alert("Blanco oscuro, teñido o sobreexpuesto. Toca una franja o papel blanco de la foto.");
           return;
         }
+        if (calib.muestra?.gris) calib.muestra = null;
         calib.blanco = [r, g, b];
         modoCalibrar = false; pintarCalibracion();
         if (ultimoCrudo) aplicarColor(ultimoCrudo);   // corrige también el último color que ya habías tomado
@@ -213,7 +344,7 @@
         if (ultimoCrudo) aplicarColor(ultimoCrudo);
         return;
       }
-      aplicarColor(crudo);
+      medir(zona);
     };
     lienzo.addEventListener("pointerup", soltar);
     lienzo.addEventListener("pointercancel", soltar);
@@ -224,13 +355,13 @@
     }
   }
 
-  window.abrirCamaraColor = () => $("fotoArchivoCamara")?.click();
-  window.abrirGaleriaColor = () => $("fotoArchivoGaleria")?.click();
-  window.cerrarFotoColor = () => { $("fotoZona").hidden = true; imagenLista = false; calib = { blanco: null, muestra: null }; modoCalibrar = false; ultimoCrudo = null; };
+  window.abrirCamaraColor = () => { pararCamara(); $("fotoArchivoCamara").click(); };
+  window.abrirGaleriaColor = () => { pararCamara(); $("fotoArchivoGaleria").click(); };
+  window.cerrarFotoColor = () => { lienzo.width = 1; lupaCtx.clearRect(0,0,lupa.width,lupa.height); $("fotoZona").hidden = true; imagenLista = false; calib = { blanco: null, muestra: null }; modoCalibrar = false; ultimoCrudo = null; };
   window.usarGoteroPantalla = async () => {
     try {
       const r = await new EyeDropper().open();
-      aplicarColor(r.sRGBHex);
+      window.cerrarFotoColor(); aplicarColor(r.sRGBHex);
     } catch (e) { /* canceló con Esc */ }
   };
 

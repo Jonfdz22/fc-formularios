@@ -2,21 +2,22 @@
    FC FORMULARIOS V4 — SERVICE WORKER (PWA OFFLINE CACHE)
    ========================================================================== */
 
-const CACHE = 'fc-formularios-v4-shell-57';
+const CACHE = 'fc-formularios-v4-shell-58';
 const CORE = [
   './',
   './index.html',
-  './app.css?v=25',
+  './app.css?v=26',
+  './docs/tarjeta-rgb.pdf',
   './manifest.webmanifest',
   './dymo.connect.framework.js',
-  './js/firebase-config.js?v=53',
+  './js/firebase-config.js?v=54',
   './js/ajustes.js?v=50',
   './js/auth-service.js?v=53',
   './js/sync-service.js?v=53',
   './js/cola-impresion.js?v=50',
   './js/wakelock-service.js?v=50',
   './js/actualizar-service.js?v=50',
-  './js/foto-color.js?v=50',
+  './js/foto-color.js?v=54',
   './js/estadisticas-service.js?v=50',
   './js/vendor/qrcode.js?v=1',
   './js/vendor/exceljs.bare.min.js?v=1',
@@ -25,7 +26,7 @@ const CORE = [
   './js/constants.js?v=50',
   './js/colores-rgb-data.js?v=50',
   './js/rgb-model.js?v=50',
-  './js/color-math.js?v=50',
+  './js/color-math.js?v=54',
   './js/paginas-sw.js?v=50',
   './js/datos-service.js?v=50',
   './js/storage-service.js?v=50',
@@ -35,7 +36,7 @@ const CORE = [
   './js/dymo-service.js?v=51',
   './js/pdf-service.js?v=50',
   './js/catalog-service.js?v=52',
-  './js/app.js?v=53',
+  './js/app.js?v=54',
   './icons/icon-192.png',
   './icons/icon-512.png',
   './icons/apple-touch-icon.png'

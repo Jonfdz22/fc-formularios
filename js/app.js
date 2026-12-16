@@ -1300,7 +1300,7 @@ function buscarPorRGB() {
     if (!tono.esReal && !/^≈/.test(tono.etiqueta)) return;
     const lab = rgbLab(tono.hex);
     if (!lab) return;
-    const d = Math.sqrt((target.L - lab.L) ** 2 + (target.a - lab.a) ** 2 + (target.b - lab.b) ** 2);
+    const d = deltaE00(target,lab);
     rows.push({ f, d, hex: tono.hex, est: !tono.esReal });
   });
 
@@ -1317,7 +1317,7 @@ function buscarPorRGB() {
             <b>${safe(x.f.nombre)}</b>
             <strong>${safe(x.f.codigo)}</strong>
             <small>${safe(x.f.marca || '')} · ${safe(String(x.f.tipo_pintura || '').replace('BASE ', ''))}</small>
-            <span>${x.est ? '≈ estimado · ' : ''}ΔE ${x.d.toFixed(1)} · ${x.d < 2 ? 'Muy cercano' : (x.d < 5 ? 'Cercano' : (x.d < 10 ? 'Diferencia visible' : 'Diferente'))}</span>
+            <span>${x.est ? '≈ estimado · ' : ''}ΔE00 ${x.d.toFixed(1)} · ${x.d < 2 ? 'Muy cercano' : (x.d < 5 ? 'Cercano' : (x.d < 10 ? 'Diferencia visible' : 'Diferente'))}</span>
           </div>`;
   };
   // Sin repetir el mismo código+base (agua y solvente traen el mismo color)
@@ -1325,7 +1325,7 @@ function buscarPorRGB() {
     const vistos = new Set();
     return lista.filter(x => { const k = (x.f.marca || '') + '|' + x.f.codigo; if (vistos.has(k)) return false; vistos.add(k); return true; });
   };
-  const nota = '<p class="small-note">Ordenados por diferencia de color (ΔE): menor = más parecido. Los de Comex y Berel son colores estimados con sus tintas.</p>';
+  const nota = '<p class="small-note">Ordenados por diferencia de color (ΔE00): menor = más parecido. Los de Comex y Berel son colores estimados con sus tintas.</p>';
   if (brand === 'TODAS') {
     // Cada marca por separado para que los de Sherwin (color oficial) no queden enterrados
     const grupos = [['SHERWIN WILLIAMS', 'Sherwin-Williams', 15], ['COMEX', 'Comex', 9], ['BEREL', 'Berel', 9]];
@@ -1336,6 +1336,35 @@ function buscarPorRGB() {
   } else {
     cont.innerHTML = nota + `<div class="rgb-results">${unicos(rows).slice(0, 30).map(tarjeta).join('')}</div>`;
   }
+  const mejores = unicos(rows).slice(0,5);
+  cont.innerHTML = `<h4>Colores más cercanos · ${safe(hex.toUpperCase())}</h4>
+    <p class="small-note">Izquierda, muestra tomada. Derecha, catálogo. Cuanto menor sea ΔE00, más cercanos son los tonos. Los estimados se calculan a partir de las tintas.</p>
+    <div class="rgb-results">${mejores.map(x=>`<article class="comparacionRGB">
+      <div style="background:linear-gradient(90deg,${hex} 50%,#${x.hex} 50%)"></div>
+      <b>${safe(x.f.codigo)} · ${safe(x.f.nombre)}</b>
+      <small>${safe(x.f.marca || "SHERWIN WILLIAMS")} · #${x.hex}</small>
+      <small>${x.est ? "Estimado" : x.f.rgb_manual ? "RGB manual" : "RGB de catálogo"} · ΔE00 ${x.d.toFixed(1)}</small>
+      <button class="btn secundario btn-sm">Este es el color correcto</button>
+    </article>`).join("")}</div>
+    <p class="small-note" role="status">La confirmación se guarda solo en este dispositivo. No modifica las fórmulas.</p>
+    <details><summary>Más coincidencias por marca</summary>${cont.innerHTML}</details>`;
+  const clave = "fc_rgb_revision_" + FC_AUTH.user?.uid + "_" + sucursalDestino();
+  const estado = cont.querySelector('[role=status]');
+  cont.querySelectorAll(".comparacionRGB button").forEach((btn,i) => {
+    btn.onclick = () => {
+      try {
+        const datos = JSON.parse(localStorage.getItem(clave) || "[]");
+        const x = mejores[i];
+        datos.push({fecha:Date.now(),hex,codigo:x.f.codigo,marca:x.f.marca,referencia:x.hex,delta:x.d,puesto:i+1});
+        const ultimos = datos.slice(-100);
+        localStorage.setItem(clave,JSON.stringify(ultimos));
+        estado.textContent = "Guardado · " + x.f.codigo + ". En " + ultimos.filter(d=>d.puesto===1).length +
+          " de " + ultimos.length + " confirmaciones de este dispositivo elegiste la primera opción.";
+        cont.querySelectorAll(".comparacionRGB button").forEach(b=>b.disabled=true);
+      } catch { estado.textContent = "No se pudo guardar en este dispositivo."; }
+    };
+  });
+
 }
 
 function mostrarSucursalHistorial() {

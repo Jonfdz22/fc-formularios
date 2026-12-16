@@ -377,3 +377,31 @@ function ozCubeta(f, c) {
   }
   return c.oz_cubeta;
 }
+
+// CIEDE2000, condiciones de referencia kL = kC = kH = 1.
+function deltaE00(p, q) {
+  const rad = Math.PI / 180;
+  const cos = grados => Math.cos(grados * rad);
+  const factor = c => Math.sqrt(c ** 7 / (c ** 7 + 25 ** 7));
+  const c0 = (Math.hypot(p.a,p.b) + Math.hypot(q.a,q.b)) / 2;
+  const g = (1 - factor(c0)) / 2;
+  function polar({a,b}) {
+    const x = a * (1 + g);
+    return [Math.hypot(x,b), (Math.atan2(b,x) / rad + 360) % 360];
+  }
+  const [c1,h1] = polar(p), [c2,h2] = polar(q);
+  const c = (c1 + c2) / 2, l = (p.L + q.L) / 2;
+  const suma = h1 + h2;
+  let dh = h2 - h1, h = suma / 2;
+  if (!c1 || !c2) { dh = 0; h = suma; }
+  else if (Math.abs(dh) > 180) {
+    dh += dh > 0 ? -360 : 360;
+    h += suma < 360 ? 180 : -180;
+  }
+  const t = 1 - .17*cos(h-30) + .24*cos(2*h) + .32*cos(3*h+6) - .20*cos(4*h-63);
+  const dl = (q.L-p.L) / (1 + .015*(l-50)**2 / Math.sqrt(20+(l-50)**2));
+  const dc = (c2-c1) / (1 + .045*c);
+  const dH = 2*Math.sqrt(c1*c2)*Math.sin(dh*rad/2) / (1 + .015*c*t);
+  const rt = -2*factor(c)*Math.sin(60*rad*Math.exp(-(((h-275)/25)**2)));
+  return Math.sqrt(dl*dl + dc*dc + dH*dH + rt*dc*dH);
+}
