@@ -383,64 +383,51 @@ async function importarJSONLocal(event) {
 
 /* ==================== COPIAS DE SEGURIDAD & EXPORTACIÓN ==================== */
 
-let directorioDriveHandle = null;
-
-async function guardarHandleDrive(handle) {
-  try {
-    const db = await new Promise((resolve, reject) => {
-      const req = indexedDB.open('FC_Formularios_DB', 2);
-      req.onupgradeneeded = (e) => {
-        const d = e.target.result;
-        if (!d.objectStoreNames.contains('keyval')) d.createObjectStore('keyval');
-        if (!d.objectStoreNames.contains('handles')) d.createObjectStore('handles');
-      };
-      req.onsuccess = () => resolve(req.result);
-      req.onerror = () => reject(req.error);
-    });
-    const tx = db.transaction('handles', 'readwrite');
-    tx.objectStore('handles').put(handle, 'directorio_drive');
-    await new Promise((resolve, reject) => {
-      tx.oncomplete = resolve;
-      tx.onerror = reject;
-    });
-  } catch (e) {
-    console.warn('Error al guardar handle de Google Drive en IndexedDB:', e);
-  }
+// La versión 2 podía quedar creada sin almacén si la primera operación era una lectura.
+async function abrirDriveLocal() {
+  return new Promise((resolve, reject) => {
+    const req = indexedDB.open("FC_Formularios_DB", 3);
+    req.onupgradeneeded = () => {
+      for (const nombre of ["handles","keyval"]) {
+        if (!req.result.objectStoreNames.contains(nombre)) req.result.createObjectStore(nombre);
+      }
+    };
+    req.onsuccess = () => resolve(req.result);
+    req.onerror = () => reject(req.error);
+    req.onblocked = () => reject(Error("Cierra las otras pestañas de FC Formularios y vuelve a intentar."));
+  });
 }
 
-async function obtenerHandleDrive() {
+async function carpetaDrive(handle) {
+  if (!esAdminActual()) throw Error("Acceso reservado a administración");
+  const clave = "drive:" + FC_AUTH.user.uid + ":" + sucursalTrabajo();
+  const db = await abrirDriveLocal();
   try {
-    const db = await new Promise((resolve, reject) => {
-      const req = indexedDB.open('FC_Formularios_DB', 2);
-      req.onsuccess = () => resolve(req.result);
-      req.onerror = () => reject(req.error);
+    return await new Promise((resolve,reject) => {
+      const tx = db.transaction("handles", handle ? "readwrite" : "readonly");
+      const store = tx.objectStore("handles");
+      const req = handle ? store.put(handle, clave) : store.get(clave);
+      tx.oncomplete = () => resolve(req.result);
+      tx.onabort = () => reject(tx.error);
     });
-    if (!db.objectStoreNames.contains('handles')) return null;
-    const tx = db.transaction('handles', 'readonly');
-    const store = tx.objectStore('handles');
-    const handle = await new Promise((resolve) => {
-      const req = store.get('directorio_drive');
-      req.onsuccess = () => resolve(req.result);
-      req.onerror = () => resolve(null);
-    });
-    return handle || null;
-  } catch (e) {
-    return null;
-  }
+  } finally { db.close(); }
 }
+function obtenerHandleDrive() { return carpetaDrive(); }
 
 async function seleccionarCarpetaGoogleDrive() {
+  if (!esAdminActual()) return;
   if (!window.showDirectoryPicker) {
     alert("Tu navegador no soporta selección directa de carpetas en disco. Puedes usar '⬇️ Descargar Respaldo JSON' y guardarlo directamente en tu carpeta de Google Drive.");
     return;
   }
   try {
-    directorioDriveHandle = await window.showDirectoryPicker();
-    await guardarHandleDrive(directorioDriveHandle);
+    const directorioDriveHandle = await window.showDirectoryPicker({mode:"readwrite"});
+    await carpetaDrive(directorioDriveHandle);
     const nombre = directorioDriveHandle.name;
     const infoEl = document.getElementById("infoCarpetaDrive");
     if (infoEl) infoEl.textContent = `📁 Carpeta vinculada: ${nombre}`;
-    mostrarToast(`✅ Carpeta de Google Drive vinculada: ${nombre}`);
+    mostrarToast("Carpeta vinculada en este navegador");
+    return directorioDriveHandle;
   } catch (err) {
     if (err.name !== "AbortError") {
       alert("No se pudo acceder a la carpeta: " + err.message);
@@ -449,14 +436,11 @@ async function seleccionarCarpetaGoogleDrive() {
 }
 
 async function respaldarEnGoogleDrive() {
-  if (!directorioDriveHandle) {
-    directorioDriveHandle = await obtenerHandleDrive();
-  }
-  if (!directorioDriveHandle) {
-    return seleccionarCarpetaGoogleDrive();
-  }
-
+  if (!esAdminActual()) return;
+  const sid = sucursalTrabajo(), uid = FC_AUTH.user.uid;
   try {
+    const directorioDriveHandle = await obtenerHandleDrive() || await seleccionarCarpetaGoogleDrive();
+    if (!directorioDriveHandle) return;
     // Verificar permisos
     const permisos = await directorioDriveHandle.queryPermission({ mode: 'readwrite' });
     if (permisos !== 'granted') {
@@ -464,7 +448,9 @@ async function respaldarEnGoogleDrive() {
       if (req !== 'granted') throw new Error("Permiso denegado para escribir en la carpeta de Google Drive.");
     }
 
-    const respaldo = {};
+    if (!esAdminActual() || uid !== FC_AUTH.user.uid || sid !== sucursalTrabajo() ||
+        (localStorage.getItem("fc_data_sucursal") || "shagun") !== sid) throw Error("Espera a que termine de cargar tu sucursal.");
+    const respaldo = { sucursalId: sid };
     const claves = [
       "fc_conv_db", "fc_hist_prep", "fc_contador", "fc_tema", "fc_tab_order",
       "fc_logo_base64", "fc_size_contador", "fc_size_producto", "fc_size_color",
@@ -476,17 +462,27 @@ async function respaldarEnGoogleDrive() {
       if (valor !== null) respaldo[clave] = valor;
     });
 
+    // En dispositivos con poco espacio el catálogo puede estar solo en IndexedDB.
+    if (!respaldo.fc_conv_db) {
+      const catalogo = await idbGet("fc_conv_db");
+      if (catalogo) respaldo.fc_conv_db = typeof catalogo === "string" ? catalogo : JSON.stringify(catalogo);
+    }
+    for (const [k,v] of Object.entries({fc_hist_prep:window.HISTORIAL_PREP,
+      fc_formulas_propias:window.FORMULAS_PROPIAS, fc_clientes:window.CLIENTES})) {
+      if (Array.isArray(v) && (v.length || !respaldo[k])) respaldo[k] = JSON.stringify(v);
+    }
     const ahora = new Date();
     const p = (n) => String(n).padStart(2, "0");
-    const nombreArchivo = `RELMA_Respaldo_${ahora.getFullYear()}-${p(ahora.getMonth()+1)}-${p(ahora.getDate())}_${p(ahora.getHours())}-${p(ahora.getMinutes())}.json`;
+    const nombreArchivo = `RELMA_Respaldo_${sid}_${ahora.getFullYear()}-${p(ahora.getMonth()+1)}-${p(ahora.getDate())}_${p(ahora.getHours())}-${p(ahora.getMinutes())}-${p(ahora.getSeconds())}_${crypto.randomUUID()}.json`;
 
     const fileHandle = await directorioDriveHandle.getFileHandle(nombreArchivo, { create: true });
     const writable = await fileHandle.createWritable();
-    await writable.write(JSON.stringify(respaldo, null, 2));
+    const contenido = JSON.stringify(respaldo);
+    await writable.write(contenido);
     await writable.close();
 
-    mostrarToast(`☁️ Respaldo guardado en Google Drive: ${nombreArchivo}`);
-    alert(`✅ Respaldo guardado con éxito en Google Drive:\n\n${nombreArchivo}`);
+    if (await (await fileHandle.getFile()).text() !== contenido) throw Error("La copia en disco no coincide.");
+    alert("Copia local verificada. Confirma la subida en Drive para escritorio.\n" + nombreArchivo);
   } catch (err) {
     console.error("Error al respaldar en Drive:", err);
     alert("Error al escribir el respaldo en la carpeta: " + err.message);
@@ -494,6 +490,7 @@ async function respaldarEnGoogleDrive() {
 }
 
 function descargarRespaldo() {
+  if (!esAdminActual()) return;
   const respaldo = {};
   const claves = [
     "fc_conv_db", "fc_hist_prep", "fc_contador", "fc_tema", "fc_tab_order",
@@ -516,6 +513,7 @@ function descargarRespaldo() {
 }
 
 function restaurarRespaldo(event) {
+  if (!esAdminActual()) return;
   const file = event.target.files[0];
   if (!file) return;
 

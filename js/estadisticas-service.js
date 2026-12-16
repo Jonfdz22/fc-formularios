@@ -125,9 +125,12 @@ async function _estHistorialDeNube(sid) {
 
 /** Devuelve { fuente, sucursalId, multi, sucursalTexto } según lo elegido en el selector. */
 async function _estElegirDatos(aviso) {
+  if (!puedeAjustar("reportes")) throw Error("Sin permiso para reportes");
+  if ((localStorage.getItem("fc_data_sucursal") || "shagun") !== sucursalTrabajo()) throw Error("Espera a que cargue la sucursal.");
   const sel = (document.getElementById("estSucursal") || {}).value || "";
   const actual = (typeof sucursalTrabajo === "function") ? sucursalTrabajo() : "shagun";
   const nom = id => (typeof nombreSucursal === "function" ? nombreSucursal(id) : id);
+  if (sel && sel !== actual && !esAdminActual()) throw Error("Solo puedes consultar tu sucursal");
   if (!sel || sel === actual) return { fuente: window.HISTORIAL_PREP || [], sucursalId: actual, multi: false, sucursalTexto: nom(actual) };
   if (!navigator.onLine) throw new Error("Para ver otra sucursal se necesita internet.");
   if (sel !== "TODAS") {
@@ -1044,6 +1047,7 @@ async function descargarPDFEstadisticas() {
 function estLlenarSucursales() {
   const sel = document.getElementById("estSucursal");
   if (!sel || typeof listaSucursales !== "function") return;
+  if (!esAdminActual()) { sel.replaceChildren(new Option("Esta sucursal", "")); return; }
   const actual = sucursalTrabajo(), previo = sel.value;
   sel.innerHTML = `<option value="">Esta sucursal (${nombreSucursal(actual)})</option>` +
     listaSucursales().filter(x => x.id !== actual).map(x => `<option value="${x.id}">${x.nombre}</option>`).join("") +

@@ -94,6 +94,7 @@ function _religarClientes() {
 /* ==================== INTERFAZ ==================== */
 
 function datosAbrir(modo) {
+  if (!esAdminActual()) return;
   ["importar", "exportar", "respaldo"].forEach(m => {
     const b = document.getElementById("datosBtn-" + m);
     if (b) b.classList.toggle("activo", m === modo);
@@ -123,11 +124,11 @@ function datosAbrir(modo) {
         <button class="btn exito" onclick="descargarRespaldo()">⬇️ Descargar respaldo total (.json)</button>
         <button class="btn secundario" onclick="datosAbrir('importar'); datosImportarTipo('respaldo')">⬆️ Restaurar un respaldo</button>
       </div>
-      <h4 class="config-sub">☁️ Respaldo en Google Drive (unidad G:)</h4>
-      <p class="small-note" style="margin-top:0;">Vincula una carpeta una sola vez y guarda copias en un clic.</p>
+      <h4 class="config-sub">☁️ Respaldo en Google Drive para escritorio</h4>
+      <p class="small-note" style="margin-top:0;">En Chrome o Edge, vincula una carpeta privada dentro de Drive para escritorio. La copia se verifica en disco. Confirma la subida en Drive. Si tu navegador no admite carpetas, descarga el JSON arriba.</p>
       <div id="infoCarpetaDrive" style="font-size:0.88rem; font-weight:bold; margin-bottom:10px;">📁 Sin carpeta de Drive vinculada aún</div>
       <div class="fila">
-        <button class="btn" type="button" onclick="seleccionarCarpetaGoogleDrive()">📁 Vincular carpeta en G:</button>
+        <button class="btn" type="button" onclick="seleccionarCarpetaGoogleDrive()">📁 Vincular carpeta</button>
         <button class="btn exito" type="button" onclick="respaldarEnGoogleDrive()">☁️ Guardar respaldo en Drive ahora</button>
       </div>`;
     try { if (typeof obtenerHandleDrive === "function") obtenerHandleDrive().then(h => { const el = document.getElementById("infoCarpetaDrive"); if (el && h) el.textContent = "📁 Carpeta vinculada: " + h.name; }); } catch (e) {}
@@ -143,6 +144,7 @@ const _DATOS_TIPOS = {
 };
 
 function datosImportarTipo(tipo) {
+  if (!esAdminActual()) return;
   const t = _DATOS_TIPOS[tipo];
   const area = document.getElementById("datosArea");
   if (!t || !area) return;
@@ -173,6 +175,7 @@ function _mostrarResumen(html, confirmable) {
 }
 
 async function datosLeerArchivo(tipo, ev) {
+  if (!esAdminActual()) return;
   const file = ev.target.files && ev.target.files[0];
   if (!file) return;
   try {
@@ -198,6 +201,7 @@ function _resumenHTML(a, nombre) {
 }
 
 function datosConfirmar() {
+  if (!esAdminActual()) return;
   const p = window._datosPend;
   if (!p) return;
   const modo = _modoDatos();
@@ -465,6 +469,7 @@ function _analizarEquivalencias(texto) {
 
 function _analizarRespaldo(texto, nombre) {
   const d = JSON.parse(texto);
+  if (d.sucursalId && d.sucursalId !== sucursalTrabajo()) throw Error("Selecciona la sucursal de origen antes de restaurar esta copia.");
   const esRelma = Array.isArray(d.clientes) || Array.isArray(d.formulas) || Array.isArray(d.historial) || (d.data && (d.data.clientes || d.data.formulas));
   const leer = k => { const v = d[k]; if (v == null) return null; try { return typeof v === "string" ? JSON.parse(v) : v; } catch (e) { return null; } };
   if (esRelma) {
@@ -498,7 +503,7 @@ function _analizarRespaldo(texto, nombre) {
     lineas: partes,
     aplicar(modo) {
       if (modo === "reemplazar") {
-        Object.keys(d).forEach(clave => { const v = typeof d[clave] === "string" ? d[clave] : JSON.stringify(d[clave]); localStorage.setItem(clave, v); idbSet(clave, v).catch(console.warn); });
+        Object.keys(d).filter(clave => clave !== "sucursalId").forEach(clave => { const v = typeof d[clave] === "string" ? d[clave] : JSON.stringify(d[clave]); localStorage.setItem(clave, v); idbSet(clave, v).catch(console.warn); });
         ["clientes", "propias", "historial"].forEach(k => localStorage.removeItem("fc_sync_known_" + k));
         setTimeout(() => location.reload(), 600);
         return "Respaldo restaurado. La página se recargará sola.";
@@ -524,6 +529,7 @@ const _ANALIZADORES = {
 /* ==================== EXPORTAR ==================== */
 
 function datosExportarTipo(tipo) {
+  if (!esAdminActual()) return;
   const area = document.getElementById("datosArea");
   if (!area) return;
   const volver = `<button class="btn secundario btn-sm" onclick="datosAbrir('exportar')">← Volver</button>`;
@@ -560,12 +566,14 @@ function datosExportarTipo(tipo) {
 }
 
 function datosExportarHistorial(formato) {
+  if (!esAdminActual()) return;
   if (!(window.HISTORIAL_PREP || []).length) return alert("No hay historial para exportar.");
   if (formato === "csv") return exportarExcel();
   _descargarTexto(`Historial_FC_${_hoyISO()}.json`, JSON.stringify(window.HISTORIAL_PREP, null, 2));
 }
 
 function datosExportarClientes(formato) {
+  if (!esAdminActual()) return;
   const l = window.CLIENTES || [];
   if (!l.length) return alert("No hay clientes para exportar.");
   if (formato === "json") return _descargarTexto(`Clientes_FC_${_hoyISO()}.json`, JSON.stringify(l, null, 2));
@@ -576,6 +584,7 @@ function datosExportarClientes(formato) {
 }
 
 function datosExportarEquivalencias() {
+  if (!esAdminActual()) return;
   if (!Object.keys(DB_EQUIVALENCIAS || {}).length) return alert("No hay equivalencias para exportar.");
   _descargarTexto(`Equivalencias_Emerald_${_hoyISO()}.json`, JSON.stringify(DB_EQUIVALENCIAS, null, 2));
 }

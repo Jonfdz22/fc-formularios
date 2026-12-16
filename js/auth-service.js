@@ -17,7 +17,7 @@ const PESTANAS_CONTROLABLES = [
   ["tab-comp", "⚖️ Comparar"],
   ["tab-rgb", "🎯 Buscar RGB"],
   ["tab-hist", "📋 Historial"],
-  ["tab-config", "⚙️ Configuración"]
+  ["tab-config", "📚 Gestor de catálogo en Ajustes"]
 ];
 const PESTANAS_DEFECTO = PESTANAS_CONTROLABLES.map(p => p[0]).filter(id => id !== "tab-config");
 const MINUTOS_PC_DEFECTO = 5;
@@ -506,6 +506,15 @@ function _iniciarSesion(user) {
 
 function _procesarPerfil(perfil) {
   FC_AUTH.perfil = perfil;
+  if (perfil.estado !== "activo") {
+    for (const k of ["unsubUsuarios", "unsubConfig"]) {
+      FC_AUTH[k]?.();
+      FC_AUTH[k] = null;
+    }
+    FC_AUTH.usuarios = [];
+    if (typeof detenerSync === "function") detenerSync();
+    _aplicarPermisos();
+  }
   if (perfil.estado === "pendiente") return vistaPendiente();
   if (perfil.estado !== "activo") { _limpiarOperador(); return vistaInactivo(perfil.estado); }
 
@@ -518,7 +527,15 @@ function _procesarPerfil(perfil) {
   if (typeof iniciarSync === "function") iniciarSync();
   _aplicarPermisos();
   _pintarEncabezado();
-  if (!FC_AUTH.unsubUsuarios) _escucharUsuarios();
+  // El directorio completo solo es necesario para administración y selección por PIN.
+  if (perfil.esAdmin || perfil.esPC) {
+    if (!FC_AUTH.unsubUsuarios) _escucharUsuarios();
+  } else {
+    FC_AUTH.unsubUsuarios?.();
+    FC_AUTH.unsubUsuarios = null;
+    FC_AUTH.usuarios = [perfil];
+    _llenarDatalistOperadores();
+  }
   if (!FC_AUTH.unsubConfig) _escucharConfig();
 
   if (perfil.esPC) {
@@ -571,7 +588,7 @@ function _tabPermitida(id) {
   if (id === "tab-inicio") return true;
   const p = FC_AUTH.perfil;
   if (!p || p.estado !== "activo") return false;
-  if (p.esAdmin) return true;
+  if (p.esAdmin || id === "tab-config") return true;
   return Array.isArray(p.pestanas) && p.pestanas.includes(id);
 }
 
@@ -585,6 +602,7 @@ function _aplicarPermisos() {
     if (t === "tab-inicio") return;
     b.style.display = _tabPermitida(t) ? "" : "none";
   });
+  actualizarAjustes();
   const activo = document.querySelector(".tab-btn.activo");
   if (activo && activo.style.display === "none" && typeof irATab === "function") irATab("tab-inicio");
 }
@@ -922,6 +940,10 @@ function renderPanelUsuarios() {
         <div class="usr-pestanas">${listaSucursales().filter(x => x.id !== sucursalDe(u)).map(x => `<label class="usr-check"><input type="checkbox" ${(u.sucursalesVer || []).includes(x.id) ? "checked" : ""} onchange="cambiarSucursalVerUsuario('${u.uid}', '${x.id}', this.checked)"> ${_esc(x.nombre)}</label>`).join("")}</div>`}
         <div class="usr-sub">Pestañas que puede ver ${u.esAdmin ? "<em>(el admin ve todas)</em>" : ""}:</div>
         <div class="usr-pestanas">${pest}</div>
+        ${u.esAdmin ? "" : `<div class="usr-sub">Encargado · permisos individuales de su sucursal</div>
+        <div class="usr-pestanas">${Object.entries(permisosAjustes).map(([k,t]) =>
+          `<label class="usr-check"><input type="checkbox" ${u.ajustes?.includes(k) ? "checked" : ""}
+           onchange="_actualizarUsuario('${u.uid}', {ajustes: firebase.firestore.FieldValue[this.checked ? 'arrayUnion' : 'arrayRemove']('${k}')}, 'Permisos actualizados')"> ${t}</label>`).join("")}</div>`}
         <div class="usr-sub">Permisos:</div>
         <label class="usr-check"><input type="checkbox" ${u.esAdmin ? "checked" : ""} ${principal ? "disabled" : ""}
           onchange="cambiarAdminUsuario('${u.uid}', this.checked, this)"> 🛡️ Es administrador</label>
@@ -1061,6 +1083,7 @@ function aprobarUsuario(uid) {
   if (!suc && !(u0 && u0.sucursal)) return alert("Elige la sucursal de este usuario antes de aprobar.");
   _actualizarUsuario(uid, {
     sucursal: suc || u0.sucursal,
+    ...(u0?.estado === "pendiente" ? { ajustes: [], sucursalesVer: [], pestanas: PESTANAS_DEFECTO.slice() } : {}),
     estado: "activo",
     aprobadoPor: _nombreAdmin(),
     fechaAprobacion: firebase.firestore.FieldValue.serverTimestamp()
@@ -1157,6 +1180,7 @@ async function guardarMinutosPC() {
     FC_AUTH.user = user;
     if (!user) {
       FC_AUTH.perfil = null;
+      actualizarAjustes();
       FC_AUTH.usuarios = [];
       _detenerEscuchas();
       document.body.classList.remove("es-admin");

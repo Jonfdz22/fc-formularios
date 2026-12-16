@@ -11,7 +11,7 @@ const ETQ_W = 1200, ETQ_H = 694;
 const ETQ_URL_APP = "https://jonfdz22.github.io/fc-formularios/";
 
 const ETQ_DISENOS = {
-  actual: { nombre: "Actual (la de siempre)", desc: "Sin cambios. Los datos de abajo no le aplican." },
+  actual: { nombre: "Actual (clásica o plantilla de esta PC)", desc: "Sin cambios. Los datos de abajo no le aplican." },
   A: { nombre: "A · Limpia y ordenada", desc: "Ticket en recuadro, color grande, tamaño y base en cajitas." },
   B: { nombre: "B · Color protagonista", desc: "Banda negra con el código del color gigante (más tinta negra)." },
   C: { nombre: "C · Fórmula en tabla", desc: "Cada tinta en su cuadrito, fácil de leer al mezclar." },
@@ -51,12 +51,11 @@ function etqLeerTodo() {
 function _etqCompletar(o) {
   o = o || {};
   const campos = {}; ETQ_CAMPOS.forEach(c => { campos[c.k] = (o.campos && c.k in o.campos) ? !!o.campos[c.k] : c.s; });
-  return { diseno: ETQ_DISENOS[o.diseno] ? o.diseno : "actual", campos, textos: Object.assign({}, ETQ_TEXTOS_DEF, o.textos || {}) };
+  return { logo: o.logo || "", diseno: ETQ_DISENOS[o.diseno] ? o.diseno : "actual", campos, textos: Object.assign({}, ETQ_TEXTOS_DEF, o.textos || {}) };
 }
 
 /** Configuración que le toca a una sucursal (la suya si la personalizaron, si no la general). */
 function etqResolver(sid) {
-  if (window.ETQ_CFG_FORZADA) return _etqCompletar(window.ETQ_CFG_FORZADA);
   const g = etqLeerTodo();
   return _etqCompletar((g.suc && sid && g.suc[sid]) || g.pred);
 }
@@ -361,7 +360,28 @@ function _cargarImg(src) {
   if (_imgCache[src]) return _imgCache[src];
   return (_imgCache[src] = new Promise(res => { const i = new Image(); i.onload = () => res(i); i.onerror = () => res(null); i.src = src; }));
 }
-async function _logoActual() {
+async function etqLogo(input) {
+  const file = input.files[0], borrador = _etqBorrador;
+  if (!file || !puedeAjustar("etiquetas")) return;
+  try {
+    if (!["image/png","image/jpeg"].includes(file.type) || file.size > 3000000) throw Error("Elige un PNG o JPG de hasta 3 MB.");
+    const img = await createImageBitmap(file);
+    const cv = document.createElement("canvas");
+    const escala = Math.min(300 / img.width, 130 / img.height, 1);
+    cv.width = Math.max(1, Math.round(img.width * escala));
+    cv.height = Math.max(1, Math.round(img.height * escala));
+    const ctx = cv.getContext("2d");
+    ctx.fillStyle = "white"; ctx.fillRect(0,0,cv.width,cv.height);
+    ctx.drawImage(img,0,0,cv.width,cv.height);
+    img.close();
+    const logo = cv.toDataURL("image/jpeg", 0.8);
+    if (logo.length > 24000) throw Error("El logo es demasiado complejo. Usa una imagen más sencilla.");
+    if (borrador === _etqBorrador) { borrador.cfg.logo = logo; etqRenderPanel(); }
+  } catch (err) { alert(err.message); }
+}
+
+async function _logoActual(logo) {
+  if (logo && /^data:image\/jpeg;base64,/.test(logo)) return _cargarImg(logo);
   let g = ""; try { g = localStorage.getItem("fc_logo_base64") || ""; } catch (e) {}
   const src = g ? (/^data:/i.test(g) ? g : "data:image/png;base64," + g) : "data:image/png;base64," + (typeof FC_LOGO_DEFECTO === "string" ? FC_LOGO_DEFECTO : "");
   return _cargarImg(src);
@@ -371,7 +391,7 @@ async function etqDibujar(canvas, d, cfg) {
   canvas.width = ETQ_W; canvas.height = ETQ_H;
   const ctx = canvas.getContext("2d");
   ctx.fillStyle = "#fff"; ctx.fillRect(0, 0, ETQ_W, ETQ_H);
-  const im = { logo: cfg.campos.logo ? await _logoActual() : null, qr: (cfg.campos.qr && d.ticket) ? _qrCanvas(d) : null };
+  const im = { logo: cfg.campos.logo ? await _logoActual(cfg.logo) : null, qr: (cfg.campos.qr && d.ticket) ? _qrCanvas(d) : null };
   ({ A: _dA, B: _dB, C: _dC, D: _dD }[cfg.diseno] || _dA)(ctx, d, cfg, im);
 }
 
@@ -381,11 +401,27 @@ function _binarizar(canvas) {
   ctx.putImageData(id, 0, 0);
 }
 
-/** ¿Hay que usar un diseño nuevo en esta PC? (si hay plantilla propia o diseño "actual", no) */
-function etqDisenoNuevo() {
-  try { if (localStorage.getItem("fc_custom_template")) return null; } catch (e) {}
-  const cfg = etqResolver(_etqSucActual());
+/** La plantilla local solo se aplica al diseño Actual, en generarDymoXml. */
+function etqDisenoNuevo(cfg = etqResolver(_etqSucActual())) {
   return cfg.diseno === "actual" ? null : cfg;
+}
+
+async function etqVistaImpresion(etq) {
+  const vista = document.getElementById("preview-etiqueta");
+  const cfg = etqDisenoNuevo();
+  vista.querySelector("canvas")?.remove();
+  vista.classList.toggle("con-diseno", !!cfg);
+  if (!cfg) return;
+  const canvas = document.createElement("canvas");
+  vista.appendChild(canvas);
+  await etqDibujar(canvas, etqDatos(etq), cfg);
+}
+
+function etqAbrirVista() {
+  document.getElementById("modalEtiqueta").style.display = "flex";
+  etqVistaImpresion(window.etiquetaTemporal).catch(e => {
+    alert("No se pudo mostrar el diseño elegido: " + e.message);
+  });
 }
 
 /** Margen (en twips, 1440 = 1") que la DYMO no imprime al inicio de la etiqueta. Se guarda por PC. */
@@ -393,7 +429,7 @@ function etqMargenInicio() {
   let v = NaN; try { v = parseInt(localStorage.getItem("fc_etq_margen"), 10); } catch (e) {}
   return isFinite(v) ? Math.max(0, Math.min(1000, v)) : 450;
 }
-function etqGuardarMargen(v) { try { localStorage.setItem("fc_etq_margen", String(Math.max(0, Math.min(1000, parseInt(v, 10) || 0)))); } catch (e) {} }
+function etqGuardarMargen(v) { if (!puedeAjustar("impresora")) return; try { localStorage.setItem("fc_etq_margen", String(Math.max(0, Math.min(1000, parseInt(v, 10) || 0)))); } catch (e) {} }
 
 /** XML de DYMO con la etiqueta completa como una sola imagen (blanco y negro, 300 ppp). */
 async function etqGenerarXml(etq, cfg) {
@@ -443,10 +479,11 @@ function _etqAmbitos() {
   const g = etqLeerTodo();
   const l = [{ id: "pred", t: "Todas las sucursales (predeterminada)" }];
   (typeof listaSucursales === "function" ? listaSucursales() : []).forEach(s => l.push({ id: s.id, t: s.nombre + ((g.suc && g.suc[s.id]) ? " ✏️ personalizada" : "") }));
-  return l;
+  return esAdminActual() ? l : l.filter(x => x.id === sucursalActual());
 }
 
 function etqElegirAmbito(id) {
+  if (!puedeAjustar("etiquetas") || (!esAdminActual() && id !== sucursalActual())) return;
   const g = etqLeerTodo();
   const base = id === "pred" ? g.pred : ((g.suc && g.suc[id]) || g.pred);
   _etqBorrador = { ambito: id, cfg: _etqCompletar(base) };
@@ -455,7 +492,8 @@ function etqElegirAmbito(id) {
 
 function etqRenderPanel() {
   const p = document.getElementById("etqPanel"); if (!p) return;
-  if (!_etqBorrador) { const suc = _etqSucActual(), g = etqLeerTodo(); _etqBorrador = { ambito: (g.suc && g.suc[suc]) ? suc : "pred", cfg: _etqCompletar((g.suc && g.suc[suc]) || g.pred) }; }
+  if (!puedeAjustar("etiquetas")) return;
+  if (!_etqBorrador) { const suc = _etqSucActual(), g = etqLeerTodo(); _etqBorrador = { ambito: (!esAdminActual() || (g.suc && g.suc[suc])) ? suc : "pred", cfg: _etqCompletar((g.suc && g.suc[suc]) || g.pred) }; }
   const b = _etqBorrador, cfg = b.cfg, esNuevo = cfg.diseno !== "actual";
   const esc = s => String(s).replace(/&/g, "&amp;").replace(/"/g, "&quot;").replace(/</g, "&lt;");
   p.innerHTML = `
@@ -470,6 +508,9 @@ function etqRenderPanel() {
         <div style="margin:0; font-size:.78rem; color:#444;">${esc(ETQ_DISENOS[k].desc)}</div></div>`).join("")}
     </div>
     <div style="${esNuevo ? "" : "opacity:.45; pointer-events:none;"}">
+      <label>Logo para diseños A–D · ${cfg.logo ? "Personalizado" : "Predeterminado"}
+        <input type="file" accept="image/png,image/jpeg" onchange="etqLogo(this)"></label>
+      ${cfg.logo ? '<button class="btn secundario" onclick="_etqBorrador.cfg.logo=String();etqRenderPanel()">Restablecer logo</button>' : ""}
       <h4 style="margin:12px 0 4px;">Qué datos se imprimen</h4>
       <div style="display:grid; grid-template-columns:repeat(auto-fit,minmax(250px,1fr)); gap:2px 12px;">
         ${ETQ_CAMPOS.map(c => `<label style="flex-direction:row; align-items:center; gap:8px; cursor:pointer;"><input type="checkbox" ${cfg.campos[c.k] ? "checked" : ""} onchange="etqCambiarCampo('${c.k}',this.checked)"> ${esc(c.t)}</label>`).join("")}
@@ -484,10 +525,6 @@ function etqRenderPanel() {
     </div>
     <h4 style="margin:12px 0 4px;">Vista previa (con datos de ejemplo)</h4>
     ${esNuevo ? `<canvas id="etqGrande" style="width:100%; max-width:640px; display:block; border:2px solid var(--borde); border-radius:22px;"></canvas>` : `<p class="small-note">Con la etiqueta actual no hay vista previa; es la de siempre.</p>`}
-    <label style="margin-top:12px;">Margen de seguridad al inicio de la etiqueta (solo esta PC):
-      <input type="number" min="0" max="1000" step="50" value="${etqMargenInicio()}" onchange="etqGuardarMargen(this.value)" style="max-width:140px;">
-    </label>
-    <p class="small-note">Si al imprimir sale cortado el borde izquierdo, sube este número (de 50 en 50) e imprime otra prueba. Si sobra espacio en blanco, bájalo. Normal: 450.</p>
     <div style="display:flex; gap:8px; flex-wrap:wrap; margin-top:12px;">
       <button class="btn exito" onclick="etqGuardar()">💾 Guardar</button>
       ${b.ambito !== "pred" ? `<button class="btn secundario" onclick="etqQuitarPersonalizada()">↩️ Usar la de "todas"</button>` : ""}
@@ -508,43 +545,65 @@ function etqElegirDiseno(k) { if (!_etqBorrador) return; _etqBorrador.cfg.diseno
 function etqCambiarCampo(k, v) { _etqBorrador.cfg.campos[k] = !!v; etqPintar(); }
 function etqCambiarTexto(k, v) { _etqBorrador.cfg.textos[k] = v; etqPintar(); }
 
-async function _etqSubir(todo) {
-  try { localStorage.setItem(ETQ_KEY, JSON.stringify(todo)); } catch (e) {}
+async function _etqSubir(id, cfg) {
+  if (!puedeAjustar("etiquetas") || (!esAdminActual() && id !== sucursalActual())) throw Error("Sin permiso para esta sucursal");
   const ref = fcDb.collection("config").doc("general");
-  try { await ref.update({ etiquetas: todo }); }
-  catch (e) { if (e && e.code === "not-found") await ref.set({ etiquetas: todo }, { merge: true }); else throw e; }
+  // Una sola ruta por guardado. No sobrescribir preferencias concurrentes de otras tiendas.
+  const ruta = id === "pred" ? ["etiquetas","pred"] : ["etiquetas","suc",id];
+  const valor = cfg || firebase.firestore.FieldValue.delete();
+  const campo = new firebase.firestore.FieldPath(...ruta);
+  if (!cfg) return ref.update(campo, valor);
+  const datos = id === "pred" ? {pred: cfg} : {suc:{[id]:cfg}};
+  return ref.set({etiquetas:datos}, {mergeFields:[campo]});
 }
 
 async function etqGuardar() {
-  if (!esAdminActual()) return;
+  if (!puedeAjustar("etiquetas") || !_etqBorrador) return;
   const g = etqLeerTodo(), b = _etqBorrador, est = document.getElementById("etqEstado");
-  if (b.ambito === "pred") g.pred = b.cfg; else { g.suc = g.suc || {}; g.suc[b.ambito] = b.cfg; }
-  try { await _etqSubir(g); if (est) est.textContent = "✅ Guardado. Las PCs lo toman en unos segundos."; if (typeof mostrarToast === "function") mostrarToast("✅ Etiqueta guardada"); }
-  catch (e) { if (est) est.textContent = "❌ No se pudo guardar en la nube: " + ((e && e.code) || e); }
+  const actual = b.ambito === "pred" ? g.pred : g.suc?.[b.ambito];
+  if (actual && JSON.stringify(_etqCompletar(actual)) === JSON.stringify(b.cfg)) {
+    if (est) est.textContent = "Este diseño ya está guardado.";
+    return;
+  }
+
+  if (est) est.textContent = "Guardando en la nube…";
+  let mensaje;
+  try {
+    await _etqSubir(b.ambito, b.cfg);
+    if (!puedeAjustar("etiquetas")) return;
+    const excepciones = b.ambito === "pred" && Object.keys(g.suc || {}).length;
+    mensaje = excepciones
+      ? "✅ Guardado. Las sucursales personalizadas conservan su diseño. Para aplicar el general, selecciona la sucursal y pulsa «Usar la de todas»."
+      : "✅ Guardado. Las PCs lo toman en unos segundos.";
+    if (typeof mostrarToast === "function") mostrarToast("✅ Etiqueta guardada");
+  } catch (e) {
+    mensaje = "❌ No se pudo guardar en la nube: " + ((e && e.code) || e);
+  }
   etqRenderPanel();
+  const estado = document.getElementById("etqEstado");
+  if (estado) estado.textContent = mensaje;
 }
 
 async function etqQuitarPersonalizada() {
-  if (!esAdminActual() || !_etqBorrador || _etqBorrador.ambito === "pred") return;
-  const g = etqLeerTodo(); if (g.suc) delete g.suc[_etqBorrador.ambito];
-  try { await _etqSubir(g); } catch (e) { alert("No se pudo guardar: " + ((e && e.code) || e)); }
-  etqElegirAmbito("pred");
+  const id = _etqBorrador?.ambito;
+  if (!id || id === "pred") return;
+  try { await _etqSubir(id, null); etqElegirAmbito(esAdminActual() ? "pred" : id); }
+  catch (e) { alert("No se pudo guardar: " + (e.code || e.message)); }
 }
 
 async function etqImprimirPrueba() {
   const est = document.getElementById("etqEstado"); if (!_etqBorrador) return;
   if (!(await _esperarDymo())) { if (est) est.textContent = "⚠️ Esta PC no tiene DYMO Connect abierto. La prueba se imprime desde la PC de la tienda."; return; }
-  window.ETQ_CFG_FORZADA = _etqBorrador.cfg;
-  try { await _imprimirEnDymo(Object.assign({}, ETQ_MUESTRA, { timestamp: Date.now() }), 1); if (est) est.textContent = "✅ Prueba enviada a la DYMO."; }
+  try { await _imprimirEnDymo(Object.assign({}, ETQ_MUESTRA, { timestamp: Date.now() }), 1, etqDisenoNuevo(_etqBorrador.cfg)); if (est) est.textContent = "✅ Prueba enviada a la DYMO."; }
   catch (e) { if (est) est.textContent = "❌ " + e.message; }
-  finally { window.ETQ_CFG_FORZADA = null; }
 }
 
 /** Cuando llega una configuración nueva de la nube */
 function etqConfigDeNube(obj) {
   try { localStorage.setItem(ETQ_KEY, JSON.stringify(obj || {})); } catch (e) {}
+  if (!_etqEditando()) _etqBorrador = null;
   const det = document.getElementById("grpEtiquetas");
-  if (det && det.open && !_etqEditando()) { _etqBorrador = null; etqRenderPanel(); }
+  if (det && det.open && !_etqBorrador) etqRenderPanel();
 }
 function _etqEditando() { const a = document.activeElement; return !!(a && a.closest && a.closest("#etqPanel")); }
 

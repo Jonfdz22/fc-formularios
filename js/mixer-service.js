@@ -480,8 +480,7 @@ async function imprimirTicketIgualacion() {
     elFormula.style.display = "block";
   }
 
-  const modal = document.getElementById("modalEtiqueta");
-  if (modal) modal.style.display = "flex";
+  etqAbrirVista();
 
   // El historial se registra solo cuando de verdad se imprime (igual que en Preparar)
   if (typeof actualizarVistaMovil === "function") actualizarVistaMovil();

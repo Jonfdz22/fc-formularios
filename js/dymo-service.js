@@ -359,18 +359,9 @@ async function _esperarDymo() {
  * Arma la etiqueta y la manda a la DYMO. Lanza un error si no se puede.
  * No toca pantallas ni historial (lo usan la impresión local y la cola remota).
  */
-async function _imprimirEnDymo(etq, cantidad) {
-  // Si hay un diseño nuevo elegido en Ajustes se intenta con ese; si la DYMO no lo acepta,
-  // sale con la etiqueta clásica de siempre (nunca se queda sin imprimir).
-  const nuevo = (typeof etqDisenoNuevo === "function") ? etqDisenoNuevo() : null;
-  if (nuevo) {
-    try { await _imprimirEnDymoVariantes(etq, cantidad, nuevo); return; }
-    catch (e) {
-      if (/No hay impresoras/i.test(String((e && e.message) || e))) throw e;
-      console.warn("DYMO: el diseño nuevo no se pudo imprimir, se usa el clásico", e);
-      if (typeof mostrarToast === "function") mostrarToast("⚠️ El diseño nuevo no salió; se imprimió el clásico");
-    }
-  }
+async function _imprimirEnDymo(etq, cantidad, cfg = etqDisenoNuevo()) {
+  // Los diseños de imagen no tienen las variantes XML de los objetos de texto.
+  if (cfg) return _imprimirEnDymoXml(etq, cantidad, null, cfg);
   return _imprimirEnDymoVariantes(etq, cantidad, null);
 }
 
@@ -521,7 +512,13 @@ async function dispararDYMOOriginal() {
 /**
  * Fallback a ventana de impresión estándar del navegador.
  */
-function usarImpresionNormal() {
+async function usarImpresionNormal() {
+  try {
+    await etqVistaImpresion(window.etiquetaTemporal);
+  } catch (e) {
+    alert("No se pudo preparar el diseño elegido: " + e.message);
+    return;
+  }
   if (!window.etiquetaTemporal.esReimpresion) {
     if (window.etiquetaTemporal.tipo === "ajuste") {
       if (typeof guardarAjusteEnHistorial === 'function') guardarAjusteEnHistorial(window.etiquetaTemporal);
@@ -609,8 +606,7 @@ function reimprimirDesdeHistorial(index) {
 
   const cantInput = document.getElementById("cantEtiquetas");
   if (cantInput) cantInput.value = 1;
-  const modal = document.getElementById("modalEtiqueta");
-  if (modal) modal.style.display = "flex";
+  etqAbrirVista();
 }
 
 /* ==================== CONFIGURACIÓN DE PLANTILLA Y LOGO ==================== */
@@ -648,7 +644,7 @@ function guardarTemplate(event) {
   const reader = new FileReader();
   reader.onload = function(e) {
     localStorage.setItem("fc_custom_template", e.target.result);
-    alert("✅ Plantilla guardada correctamente. Se usará en la próxima impresión.");
+    alert("✅ Plantilla guardada. Se usará con el diseño Actual. Los diseños A, B, C y D tienen prioridad.");
   };
   reader.readAsText(file);
 }

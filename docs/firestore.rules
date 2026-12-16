@@ -20,15 +20,18 @@ service cloud.firestore {
 
     // Perfiles de usuario
     match /usuarios/{uid} {
-      allow read: if (logueado() && request.auth.uid == uid) || activo();
+      allow read: if (logueado() && request.auth.uid == uid) || admin() || esPC();
       allow create: if logueado() && request.auth.uid == uid
         && request.resource.data.correo == request.auth.token.email
+        && !request.resource.data.keys().hasAny(['uid'])
         && (
           (correoPrincipal() && request.resource.data.esAdminPrincipal == true)
           || (request.resource.data.estado == 'pendiente'
               && request.resource.data.esAdmin == false
               && request.resource.data.esAdminPrincipal == false
-              && request.resource.data.esPC == false)
+              && request.resource.data.esPC == false
+              && request.resource.data.get('ajustes', []) == []
+              && request.resource.data.get('sucursalesVer', []) == [])
         );
       allow update: if admin()
         && request.resource.data.esAdminPrincipal == resource.data.esAdminPrincipal
@@ -51,8 +54,43 @@ service cloud.firestore {
       allow delete: if logueado() && (resource.data.uid == request.auth.uid || admin());
     }
 
+    // Preferencias privadas sin datos de usuarios ni permisos.
+    match /preferencias/{uid} {
+      allow read: if activo() && request.auth.uid == uid;
+      allow create, update: if activo() && request.auth.uid == uid
+        && request.resource.data.keys().hasOnly(['modo','estilo','orden'])
+        && request.resource.data.modo in ['light','dark','auto']
+        && request.resource.data.estilo in ['clasico','moderno']
+        && request.resource.data.orden is list && request.resource.data.orden.size() <= 16
+        && request.resource.data.orden.hasOnly(['tab-inicio','tab-prep','tab-clientes','tab-igualar',
+          'tab-emerald','tab-conv','tab-comp','tab-rgb','tab-hist','tab-config']);
+    }
+
+    function soloEtiquetaLocal(antes, despues) {
+      let previo = antes.get('etiquetas', {});
+      let nuevo = despues.etiquetas;
+      let suc = nuevo.suc;
+      let sid = miSuc();
+      let cfg = suc.get(sid, {});
+      return 'etiquetas' in miPerfil().get('ajustes', [])
+        && despues.diff(antes).affectedKeys().hasOnly(['etiquetas'])
+        && nuevo.diff(previo).affectedKeys().hasOnly(['suc'])
+        && suc.diff(previo.get('suc', {})).affectedKeys().hasOnly([sid])
+        && (!(sid in suc) || (
+          cfg.keys().hasOnly(['diseno','campos','textos','logo'])
+          && cfg.diseno in ['actual','A','B','C','D']
+          && cfg.get('logo','') is string && cfg.get('logo','').size() <= 24000
+          && cfg.campos is map && cfg.campos.size() <= 15
+          && cfg.textos.keys().hasOnly(['direccion','telefono','servicio'])
+          && cfg.textos.direccion is string && cfg.textos.direccion.size() <= 300
+          && cfg.textos.telefono is string && cfg.textos.telefono.size() <= 120
+          && cfg.textos.servicio is string && cfg.textos.servicio.size() <= 200));
+    }
+
     // Ajustes generales (minutos de la PC, lista de sucursales, etc.)
     match /config/{doc} {
+      allow create: if doc == 'general' && activo() && soloEtiquetaLocal({}, request.resource.data);
+      allow update: if doc == 'general' && activo() && soloEtiquetaLocal(resource.data, request.resource.data);
       allow read: if activo();
       allow write: if admin();
     }

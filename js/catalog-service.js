@@ -1041,8 +1041,7 @@ function confirmarAjuste() {
   }
 
   cerrarModalAjuste();
-  const modalEt = document.getElementById("modalEtiqueta");
-  if (modalEt) modalEt.style.display = "flex";
+  etqAbrirVista();
 }
 
 function guardarAjusteEnHistorial(registroAjuste) {

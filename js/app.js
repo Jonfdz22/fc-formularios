@@ -78,8 +78,8 @@ if (localStorage.getItem("fc_tema") === "light") {
 }
 
 function toggleTema() {
-  document.body.classList.toggle("light-mode");
-  localStorage.setItem("fc_tema", document.body.classList.contains("light-mode") ? "light" : "dark");
+  document.getElementById("modoColor").value = document.body.classList.contains("light-mode") ? "dark" : "light";
+  guardarVista();
 }
 
 /* ==================== PESTAÑAS Y NAVEGACIÓN ==================== */
@@ -91,6 +91,8 @@ function cambiarTab(id, btn) {
   const target = document.getElementById(id);
   if (target) target.classList.add("activo");
   if (btn) btn.classList.add("activo");
+  document.body.classList.remove("mas-abierto");
+  document.querySelectorAll("[data-ir]").forEach(b => b.classList.toggle("seleccion", b.dataset.ir === id));
 
   if (id === 'tab-hist') {
     inicializarFiltrosHistorial();
@@ -98,6 +100,8 @@ function cambiarTab(id, btn) {
   } else if (id === 'tab-comp') {
     llenarDatalistComparar();
   } else if (id === 'tab-config') {
+    actualizarAjustes();
+    if (!puedeAjustar("catalogo")) return;
     actualizarResumenDB();
     renderGestorCatalogo(); if (typeof renderAgregadasCatalogo === "function") renderAgregadasCatalogo();
   } else if (id === 'tab-inicio') {
@@ -117,8 +121,8 @@ function irATab(id) {
 }
 
 function guardarOrdenPestañas() {
-  const orden = Array.from(document.querySelectorAll('.tab-btn')).map(t => t.dataset.target);
-  localStorage.setItem('fc_tab_order', JSON.stringify(orden));
+
+  guardarVista();
 }
 
 function cargarOrdenPestañas() {
@@ -717,8 +721,7 @@ async function prepararEImprimir(index, prefix = "") {
     }
   }
 
-  const modal = document.getElementById("modalEtiqueta");
-  if (modal) modal.style.display = "flex";
+  etqAbrirVista();
 }
 
 /* ==================== CONVERTIDOR ==================== */
@@ -875,8 +878,7 @@ async function generarEtiquetaDirectoDesdeConversor() {
     elFormula.style.display = "block";
   }
 
-  const modal = document.getElementById("modalEtiqueta");
-  if (modal) modal.style.display = "flex";
+  etqAbrirVista();
 }
 
 function guardarEnHistorialConv() {
@@ -1779,16 +1781,6 @@ document.addEventListener("DOMContentLoaded", () => {
       dlTintas.innerHTML = TINTAS_VALIDAS.map(t => `<option value="${safe(t)}">`).join("");
     }
   } catch (e) {}
-  if (typeof obtenerHandleDrive === "function") {
-    obtenerHandleDrive().then(handle => {
-      if (handle) {
-        directorioDriveHandle = handle;
-        const infoEl = document.getElementById("infoCarpetaDrive");
-        if (infoEl) infoEl.textContent = `📁 Carpeta Drive: ${handle.name}`;
-      }
-    }).catch(() => {});
-  }
-
   // Escuchar inputs con debounce para fluidez en teclados móviles
   document.getElementById('prepBuscar')?.addEventListener('input', buscarParaPrepararDebounced);
   try { const chk = document.getElementById('prepCodigoExacto'); if (chk && localStorage.getItem('fc_prep_exacto') === '1') chk.checked = true; } catch (e) {}

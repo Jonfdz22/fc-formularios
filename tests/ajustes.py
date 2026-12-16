@@ -1,0 +1,103 @@
+"""Desde la raíz, ejecutar python3 tests/ajustes.py con Playwright y Chromium."""
+import shutil
+from pathlib import Path
+from urllib.parse import urlparse
+
+from playwright.sync_api import sync_playwright
+
+
+def servir(ruta):
+    url = urlparse(ruta.request.url)
+    archivo = Path(url.path.lstrip("/") or "index.html")
+    if url.hostname == "localhost" and archivo.is_file() and Path.cwd() in archivo.resolve().parents:
+        ruta.fulfill(path=archivo)
+    else:
+        ruta.abort()
+
+
+with sync_playwright() as pw:
+    browser = pw.chromium.launch(executable_path=shutil.which("chromium"))
+    page = browser.new_page(service_workers="block")
+    errores = []
+    page.on("pageerror", lambda error: errores.append(str(error)))
+    page.on("dialog", lambda dialog: dialog.dismiss())
+    page.route("**/*", servir)
+    page.goto("http://localhost/")
+    page.evaluate("""async () => {
+      const verificar = (v, caso) => { if (!v) throw Error(caso); };
+      window.firebase = {firestore: {
+        FieldPath: class { constructor(...path) { this.path = path; } },
+        FieldValue: {delete: () => null}
+      }};
+      const prefs = {}, writes = [];
+      fcDb = {collection: name => ({doc: id => ({
+        onSnapshot(opts, fn) {
+          fn({data: () => prefs[id], metadata: {}});
+          return () => {};
+        },
+        async set(v, opts) {
+          if (name === 'preferencias') prefs[id] = v;
+          else writes.push(opts.mergeFields[0].path.join('.'));
+        }
+      })})};
+      window.actualizarColaImpresion = () => {};
+      function login(uid, opts={}) {
+        FC_AUTH.user = {uid};
+        FC_AUTH.perfil = {uid, nombre:uid, estado:'activo', sucursal:'shagun', pestanas:['tab-prep'], ...opts};
+        _ocultarOverlay();
+        _aplicarPermisos();
+        irATab('tab-config');
+      }
+      const visibles = () => Array.from(document.querySelectorAll('.config-group')).filter(d => d.offsetWidth);
+      login('uno');
+      verificar(visibles().length === 2, 'ajustes personales');
+      for (const estilo of ['clasico', 'moderno']) {
+        for (const modo of ['light','dark','auto']) {
+          estiloVista.value = estilo;
+          modoColor.value = modo;
+          guardarVista();
+          verificar(prefs.uno.estilo === estilo && prefs.uno.modo === modo, 'apariencia');
+        }
+      }
+      login('dos', {ajustes:['etiquetas','reportes','impresora']});
+      verificar(!document.body.classList.contains('moderno'), 'cuentas separadas');
+      verificar(visibles().length === 5, 'encargado');
+      etqRenderPanel();
+      etqElegirDiseno('B');
+      await etqGuardar();
+      verificar(writes.join() === 'etiquetas.suc.shagun', 'etiqueta de sucursal');
+      for (const id of ['pred','otra']) {
+        try { await _etqSubir(id, {}); } catch {}
+      }
+      verificar(writes.length === 1, 'bloqueo de otras tiendas');
+      estLlenarSucursales();
+      verificar(estSucursal.options.length === 1, 'reportes locales');
+      login('admin', {esAdmin:true});
+      verificar(visibles().length === 9, 'administrador');
+      // Sistema de archivos temporal del contexto aislado de Chromium.
+      const dir = await navigator.storage.getDirectory();
+      await carpetaDrive(dir);
+      verificar((await obtenerHandleDrive()).kind === 'directory', 'persistencia de carpeta');
+      window.CLIENTES = [{nombre:'Demo'}];
+      await respaldarEnGoogleDrive();
+      let n = 0;
+      for await (const [key, entry] of dir.entries()) {
+        if (!key.endsWith('.json')) continue;
+        const d = JSON.parse(await (await entry.getFile()).text());
+        if (JSON.parse(d.fc_clientes)[0].nombre === 'Demo' && d.sucursalId === 'shagun') n++;
+      }
+      verificar(n === 1, 'respaldo verificado');
+      login('uno');
+      verificar(document.body.classList.contains('moderno'), 'recuperar tema');
+    }""")
+    for width in (390, 1280):
+        page.set_viewport_size({"width": width, "height": 844})
+        for scheme in ("light", "dark"):
+            page.emulate_media(color_scheme=scheme)
+            page.wait_for_function("light => document.body.classList.contains('light-mode') === light",
+                                   arg=scheme == "light", timeout=2000)
+            assert page.evaluate("document.documentElement.scrollWidth") <= width
+            assert page.locator("#barraMovil").is_visible() == (width == 390)
+    assert not errores, errores
+    browser.close()
+    print("OK · permisos, etiquetas, respaldo y apariencia")

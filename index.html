@@ -13,7 +13,7 @@
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" type="image/png" sizes="192x192" href="icons/icon-192.png">
 <link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
-<link rel="stylesheet" href="app.css?v=21">
+<link rel="stylesheet" href="app.css?v=23">
 </head>
 <body>
 <!-- PANTALLA DE ENTRADA (usuarios). La controla js/auth-service.js -->
@@ -21,7 +21,7 @@
 
 <div class="contenedor">
   <div class="header-app">
-    <div class="header-brand"><h2>🧪 FC Formularios</h2><button type="button" id="chipVersion" class="version-chip" onclick="revisarActualizacion()" title="Toca para buscar una versión nueva">RELMA · v1.25</button></div>
+    <div class="header-brand"><h2>🧪 FC Formularios</h2><button type="button" id="chipVersion" class="version-chip" onclick="revisarActualizacion()" title="Toca para buscar una versión nueva">RELMA · v1.37</button></div>
     <div class="header-actions">
       <span id="estadoConexion" class="status-chip">● Listo</span>
       <button id="chipOperador" class="chip-operador" style="display:none;" onclick="clicChipOperador()" title="Operador actual en la PC TIENDA"></button>
@@ -31,6 +31,13 @@
     </div>
   </div>
 
+  <nav id="barraMovil" aria-label="Navegación rápida">
+    <button data-ir="tab-inicio" onclick="irATab('tab-inicio')">Inicio</button>
+    <button data-ir="tab-prep" onclick="irATab('tab-prep')">Preparar</button>
+    <button data-ir="tab-clientes" onclick="irATab('tab-clientes')">Clientes</button>
+    <button data-ir="tab-hist" onclick="irATab('tab-hist')">Historial</button>
+    <button onclick="document.body.classList.toggle('mas-abierto')">Más</button>
+  </nav>
   <div class="tabs" id="tabsContainer">
     <button class="tab-btn activo" draggable="false" data-target="tab-inicio" onclick="cambiarTab('tab-inicio', this)">🏠 Inicio</button>
     <button class="tab-btn" draggable="true" data-target="tab-prep" onclick="cambiarTab('tab-prep', this)">🎨 Preparar</button>
@@ -77,7 +84,7 @@
         <button class="quick-action" onclick="irATab('tab-comp')"><span>⚖️</span><b>Comparar</b><small>Detectar diferencias</small></button>
         <button class="quick-action" onclick="irATab('tab-rgb')"><span>🎯</span><b>Buscar RGB</b><small>Encontrar tonos cercanos</small></button>
         <button class="quick-action" onclick="irATab('tab-hist')"><span>📋</span><b>Historial</b><small>Consultar tickets</small></button>
-        <button class="quick-action" onclick="irATab('tab-config')"><span>⚙️</span><b>Configuración</b><small>Catálogo y ajustes</small></button>
+        <button class="quick-action" onclick="irATab('tab-config')"><span>⚙️</span><b>Configuración</b><small>Preferencias y ajustes</small></button>
       </div></div>
       <div class="panel"><h3>🧭 Estado del sistema</h3><div id="dashboardEstado" class="system-list"></div><p class="small-note">Clientes, fórmulas propias e historial se sincronizan en la nube entre todos los aparatos. Sin internet la app sigue funcionando y se actualiza sola al volver la conexión.</p></div>
     </div>
@@ -642,22 +649,42 @@
       <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:10px; margin-bottom:15px;">
         <h3 style="margin:0;">⚙️ Configuración</h3>
         <div style="display:flex; gap:8px; flex-wrap:wrap;">
-          <button class="btn exito btn-sm" onclick="abrirNuevaFormulaPropia()">➕ Capturar Fórmula Propia</button>
+          <button class="btn exito btn-sm" data-ajuste="catalogo" hidden onclick="abrirNuevaFormulaPropia()">➕ Capturar Fórmula Propia</button>
           <button class="btn secundario btn-sm" id="btnInstalarApp" onclick="instalarAplicacion()">📲 Instalar / Ayuda</button>
         </div>
       </div>
 
-      <!-- 1. USUARIOS Y PERMISOS (solo admin) -->
-      <details class="config-group solo-admin" open>
+      <!-- Preferencias personales y permisos de gestión -->
+      <details class="config-group" open>
+        <summary id="tipoCuenta">Mis preferencias</summary>
+        <div class="config-content">
+          <div class="fila">
+            <label>Estilo<select id="estiloVista" onchange="guardarVista()"><option value="clasico">Clásico</option><option value="moderno">Moderno</option></select></label>
+            <label>Color<select id="modoColor" onchange="guardarVista()"><option value="dark">Oscuro</option><option value="light">Claro</option><option value="auto">Automático (sistema)</option></select></label>
+          </div>
+          <p class="small-note">El estilo, el color y el orden de pestañas se guardan en tu cuenta. En PC puedes arrastrar las pestañas.</p>
+          <p id="estadoVista" role="status" style="margin:12px 0"></p>
+          <button class="btn secundario" id="pinPersonal" onclick="cambiarMiPIN()">Cambiar mi PIN</button>
+          <p>Conexión de datos · <b id="estadoNube">Sin conectar</b></p>
+        </div>
+      </details>
+      <details class="config-group" data-ajuste="impresora" hidden>
+        <summary>Impresora · Solo este equipo</summary>
+        <div class="config-content"><label>Margen inicial DYMO (normal 450)
+          <input type="number" id="margenLocal" min="0" max="1000" step="50" onchange="etqGuardarMargen(this.value);this.value=etqMargenInicio()"></label>
+          <p class="small-note">Si se corta el borde izquierdo, aumenta el margen de 50 en 50.</p>
+        </div>
+      </details>
+      <details class="config-group solo-admin">
         <summary>👥 Usuarios y Permisos</summary>
         <div id="panelUsuarios" class="panel-usuarios"></div>
       </details>
 
       <!-- 2. NUBE (solo admin) -->
-      <details class="config-group solo-admin" open>
+      <details class="config-group solo-admin">
         <summary>☁️ Nube: catálogo y datos compartidos</summary>
         <div class="config-content">
-          <p class="small-note" style="margin-top:0;">Estado: <b id="estadoNube">sin conectar</b></p>
+
           <p class="small-note">1) Carga el catálogo completo en el bloque "Importar, exportar y respaldos" y súbelo aquí. 2) Sube los datos de este aparato (clientes, fórmulas propias, historial). Los demás aparatos los reciben solos.</p>
           <div class="fila">
             <button class="btn exito" onclick="subirCatalogoNube()">⬆️ Subir catálogo de fábrica a la nube</button>
@@ -667,7 +694,7 @@
       </details>
 
       <!-- 3. CATÁLOGO Y FÓRMULAS PROPIAS (todos: ver y buscar) -->
-      <details class="config-group" open>
+      <details class="config-group" data-ajuste="catalogo" hidden>
         <summary>📚 Catálogo y Fórmulas Propias</summary>
         <div class="config-content">
           <p class="small-note" id="estadoCatalogoLocal" style="margin-top:0;"></p>
@@ -709,7 +736,7 @@
       </details>
 
       <!-- 4b. ESTADÍSTICAS Y REPORTES (solo administrador) -->
-      <details class="config-group solo-admin">
+      <details class="config-group" data-ajuste="reportes" hidden>
         <summary>📊 Estadísticas y Reportes (Excel / PDF)</summary>
         <div class="config-content">
           <p class="small-note" style="margin-top:0;">Descarga un reporte profesional con <b>todas</b> las estadísticas del historial: totales, gráficas por día/semana/mes, operadores, clientes, marcas, productos, tamaños, colores más pedidos, consumo de tintas y horarios de más movimiento.</p>
@@ -739,7 +766,7 @@
       </details>
 
       <!-- ETIQUETAS (solo admin) -->
-      <details class="config-group solo-admin" id="grpEtiquetas" ontoggle="if(this.open) etqRenderPanel()">
+      <details class="config-group" data-ajuste="etiquetas" hidden id="grpEtiquetas" ontoggle="if(this.open) etqRenderPanel()">
         <summary>🏷️ Etiquetas: diseño y datos que se imprimen</summary>
         <div class="config-content" id="etqPanel"></div>
       </details>
@@ -750,8 +777,8 @@
         <div class="config-content">
           <p class="small-note" style="margin-top:0;">Si se actualizó la app y este aparato no muestra los cambios, presiona este botón.</p>
           <button class="btn secundario" onclick="forzarActualizacion()">🔄 Forzar actualización de la app</button>
-          <p class="small-note">Si la app se queda "cargando", la sincronización se traba o sale un error de Firestore, usa este otro botón. No borra tus datos.</p>
-          <button class="btn secundario" onclick="repararConexionNube()">🧹 Reparar conexión con la nube</button>
+          <p class="small-note solo-admin">Si la app se queda "cargando", la sincronización se traba o sale un error de Firestore, usa este otro botón. No borra tus datos.</p>
+          <button class="btn secundario solo-admin" onclick="repararConexionNube()">🧹 Reparar conexión con la nube</button>
           <label style="flex-direction:row; align-items:center; gap:10px; cursor:pointer; margin-top:10px;">
             <input type="checkbox" id="chkPantallaEncendida" checked onchange="alternarPantallaEncendida(this.checked)"> 📱 Mantener la pantalla encendida mientras preparo
           </label>
@@ -1015,28 +1042,29 @@
   <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore-compat.js"></script>
 
     <!-- Módulos de la Aplicación -->
-  <script src="js/firebase-config.js?v=46"></script>
-  <script src="js/constants.js?v=46"></script>
-  <script src="js/colores-rgb-data.js?v=46"></script>
-  <script src="js/rgb-model.js?v=46"></script>
-  <script src="js/color-math.js?v=46"></script>
-  <script src="js/paginas-sw.js?v=46"></script>
-  <script src="js/datos-service.js?v=46"></script>
-  <script src="js/storage-service.js?v=46"></script>
-  <script src="js/clients-service.js?v=46"></script>
-  <script src="js/mixer-service.js?v=46"></script>
+  <script src="js/firebase-config.js?v=48"></script>
+  <script src="js/constants.js?v=48"></script>
+  <script src="js/colores-rgb-data.js?v=48"></script>
+  <script src="js/rgb-model.js?v=48"></script>
+  <script src="js/color-math.js?v=48"></script>
+  <script src="js/paginas-sw.js?v=48"></script>
+  <script src="js/datos-service.js?v=48"></script>
+  <script src="js/storage-service.js?v=48"></script>
+  <script src="js/clients-service.js?v=48"></script>
+  <script src="js/mixer-service.js?v=48"></script>
   <script src="js/vendor/qrcode.js?v=1"></script>
-  <script src="js/etiqueta-service.js?v=46"></script>
-  <script src="js/dymo-service.js?v=46"></script>
-  <script src="js/pdf-service.js?v=46"></script>
-  <script src="js/catalog-service.js?v=46"></script>
-  <script src="js/app.js?v=46"></script>
-  <script src="js/auth-service.js?v=46"></script>
-  <script src="js/sync-service.js?v=46"></script>
-  <script src="js/cola-impresion.js?v=46"></script>
-  <script src="js/wakelock-service.js?v=46"></script>
-  <script src="js/actualizar-service.js?v=46"></script>
-  <script src="js/foto-color.js?v=46"></script>
-  <script src="js/estadisticas-service.js?v=46"></script>
+  <script src="js/etiqueta-service.js?v=48"></script>
+  <script src="js/dymo-service.js?v=48"></script>
+  <script src="js/pdf-service.js?v=48"></script>
+  <script src="js/catalog-service.js?v=48"></script>
+  <script src="js/app.js?v=48"></script>
+  <script src="js/ajustes.js?v=48"></script>
+  <script src="js/auth-service.js?v=48"></script>
+  <script src="js/sync-service.js?v=48"></script>
+  <script src="js/cola-impresion.js?v=48"></script>
+  <script src="js/wakelock-service.js?v=48"></script>
+  <script src="js/actualizar-service.js?v=48"></script>
+  <script src="js/foto-color.js?v=48"></script>
+  <script src="js/estadisticas-service.js?v=48"></script>
 </body>
 </html>
