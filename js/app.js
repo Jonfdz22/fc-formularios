@@ -357,6 +357,7 @@ function alternarListaProductos(id) {
 }
 
 function limpiarProductoTrasPreparar() {
+  if (window.etiquetaTemporal?.tipo === "preparacion" && !window.etiquetaTemporal.esReimpresion) window.prepTemporal = null;
   ["prepProducto", "convProducto"].forEach(id => { const e = document.getElementById(id); if (e) e.value = ""; });
   document.querySelectorAll(".prod-combo-lista").forEach(l => { l.hidden = true; });
 }
@@ -1615,6 +1616,7 @@ function actualizarDashboard() {
   today.setHours(0, 0, 0, 0);
 
   const hToday = hist.filter(h => h.timestamp && new Date(h.timestamp).toDateString() === today.toDateString() && (!h.tipo || h.tipo === 'preparacion')).length;
+  pintarInicioMovil(hToday);
   const marcas = new Set((window.DATABASE_SW || []).map(f => f.marca || 'SHERWIN WILLIAMS'));
 
   const elTot = document.getElementById('dashTotalFormulas');
@@ -1831,3 +1833,57 @@ document.addEventListener("DOMContentLoaded", () => {
   try { const chkC = document.getElementById('convCodigoExacto'); if (chkC && localStorage.getItem('fc_conv_exacto') === '0') chkC.checked = false; } catch (e) {}
   document.getElementById('inputBuscarSW')?.addEventListener('input', buscarSWDebounced);
 });
+
+function nuevaPreparacionMovil() {
+  if (!_tabPermitida("tab-prep")) return;
+  if (window.prepTemporal?.prefix === "" && !confirm("¿Reemplazar la preparación abierta?")) return;
+  document.getElementById("prepProducto").value = "";
+  document.getElementById("prepBuscar").value = "";
+  buscarParaPreparar();
+  irATab("tab-prep");
+}
+
+function pintarInicioMovil(hoy) {
+  const el = id => document.getElementById(id);
+  if (!el("inicioMovil") || typeof _tabPermitida !== "function" || !FC_AUTH.perfil) return;
+  el("tiendaMovil").textContent = nombreSucursal(sucursalDestino()) + "　/　" + FC_AUTH.perfil.nombre;
+  el("hoyMovil").textContent = hoy;
+  el("nuevaMovil").hidden = !_tabPermitida("tab-prep");
+  const lista = el("trabajosMovil");
+  lista.replaceChildren();
+  function agregar(tab, nombre, info, hex, detalle) {
+    if (!_tabPermitida(tab)) return;
+    const fila = document.createElement("div");
+    fila.innerHTML = '<i></i><div><b></b><small></small></div><button>Retomar →</button>';
+    fila.querySelector("i").style.background = hex ? "#" + hex : "var(--borde)";
+    fila.querySelector("b").textContent = nombre;
+    fila.querySelector("small").textContent = info;
+    fila.querySelector("button").onclick = () => {
+      if (!_tabPermitida(tab)) return;
+      irATab(tab);
+      if (detalle) requestAnimationFrame(() => el(detalle)?.scrollIntoView({block:"center"}));
+    };
+    lista.append(fila);
+  }
+  const prep = window.prepTemporal;
+  if (prep) {
+    const id = prep.prefix + prep.index;
+    const f = (prep.prefix ? window.busquedaEmerald : window.busquedaActual)?.[prep.index];
+    if (f && el("detalle-" + id)) {
+      agregar(prep.prefix ? "tab-emerald" : "tab-prep", f.nombre || f.codigo,
+        [el("cliente-" + id)?.value, prep.cap + " L"].filter(Boolean).join(" · "),
+        obtenerTonoEstimado(f).hex, "detalle-" + id);
+    }
+  }
+  const tam = leerTamanoIgualacion();
+  const colorantes = Object.entries(SESION_IGUALAR.tintas).filter(([,n]) => n > 0)
+    .map(([tinta,n]) => ({tinta, oz_galon: n / 128 * 4 / (tam?.litros || 1)}));
+  if (colorantes.length) {
+    agregar("tab-igualar", el("mezcladorNombreColor").value || "Igualación",
+      [el("mezcladorCliente").value, tam?.texto].filter(Boolean).join(" · "),
+      tam && obtenerTonoEstimado({colorantes, base_color:el("mezcladorBase").value}).hex);
+  }
+  el("pausaMovil").textContent = lista.childElementCount;
+  if (!lista.childElementCount) lista.innerHTML = "<p>Sin preparaciones en pausa.</p>";
+  pintarEnviosMovil();
+}

@@ -463,7 +463,7 @@ async function dispararDYMOOriginal() {
 
   const cantidad = parseInt(document.getElementById("cantEtiquetas")?.value, 10) || 1;
   window.etiquetaTemporal.copias = cantidad;
-  window.etiquetaTemporal.cantidad = numeroEnvases();
+  window.etiquetaTemporal.cantidad = cantidad;
 
   const botonImprimir = document.querySelector('#modalEtiqueta .btn.exito');
   if (botonImprimir) {
@@ -514,6 +514,8 @@ async function dispararDYMOOriginal() {
  * Fallback a ventana de impresión estándar del navegador.
  */
 async function usarImpresionNormal() {
+  cambiarCantEtiquetas(0);
+  window.etiquetaTemporal.cantidad = window.etiquetaTemporal.copias = Number(document.getElementById("cantEtiquetas").value);
   try {
     await etqVistaImpresion(window.etiquetaTemporal);
   } catch (e) {
@@ -536,13 +538,8 @@ async function usarImpresionNormal() {
   }, 250);
 }
 
-function numeroEnvases() {
-  const campo = document.getElementById("envasesPrep");
-  return Math.max(1, Math.floor(Number(campo.value) || 1));
-}
 
 function cerrarModalEtiqueta() {
-  document.getElementById("envasesPrep").value = "1";
   const modal = document.getElementById("modalEtiqueta");
   if (modal) modal.style.display = "none";
   // La cantidad de etiquetas siempre vuelve a 1 para el siguiente color

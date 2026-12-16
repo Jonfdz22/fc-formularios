@@ -120,6 +120,35 @@ with sync_playwright() as pw:
                                    arg=scheme == "light", timeout=2000)
             assert page.evaluate("document.documentElement.scrollWidth") <= width
             assert page.locator("#barraMovil").is_visible() == (width == 390)
+    page.set_viewport_size({"width":390, "height":844})
+    page.evaluate("""async () => {
+      irATab('tab-inicio');
+      const fetchReal = window.fetch;
+      for (const [v, rev, nueva] of [['1.36',99,false],[FC_VERSION,FC_REV+1,true],[FC_VERSION,FC_REV,false]]) {
+        window.fetch = async () => new Response('const FC_VERSION="'+v+'"; const FC_REV='+rev);
+        await revisarActualizacion();
+        if (chipVersion.classList.contains('hay-nueva') !== nueva) throw Error('versión '+v);
+      }
+      window.fetch = fetchReal;
+      window.HISTORIAL_PREP = [];
+      window._esperarDymo = async () => true;
+      let impresas = 0;
+      window._imprimirEnDymo = async (etq,n) => {impresas += n};
+      window.etiquetaTemporal = {tipo:'preparacion', timestamp:Date.now(), contador:'DEMO'};
+      cantEtiquetas.value = 2;
+      await dispararDYMOOriginal();
+      window.etiquetaTemporal = {...HISTORIAL_PREP[0], esReimpresion:true};
+      cantEtiquetas.value = 1;
+      await dispararDYMOOriginal();
+      if (impresas !== 3 || HISTORIAL_PREP.length !== 1 || HISTORIAL_PREP[0].cantidad !== 2)
+        throw Error('cantidad de etiquetas o reimpresión');
+      actualizarDashboard();
+    }""")
+    assert page.locator("#inicioMovil").is_visible()
+    assert page.locator("#hoyMovil").inner_text() == "1"
+    assert page.locator("#envasesPrep").count() == 0
+    page.locator("#nuevaMovil").click()
+    assert page.locator("#tab-prep").is_visible()
     assert not errores, errores
     browser.close()
-    print("OK · permisos, etiquetas, respaldo y apariencia")
+    print("OK · permisos, etiquetas, respaldo, historial, actualización e inicio móvil")

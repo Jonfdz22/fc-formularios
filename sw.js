@@ -2,40 +2,40 @@
    FC FORMULARIOS V4 — SERVICE WORKER (PWA OFFLINE CACHE)
    ========================================================================== */
 
-const CACHE = 'fc-formularios-v4-shell-53';
+const CACHE = 'fc-formularios-v4-shell-54';
 const CORE = [
   './',
   './index.html',
-  './app.css',
+  './app.css?v=24',
   './manifest.webmanifest',
   './dymo.connect.framework.js',
-  './js/firebase-config.js',
-  './js/ajustes.js',
-  './js/auth-service.js',
-  './js/sync-service.js',
-  './js/cola-impresion.js',
-  './js/wakelock-service.js',
-  './js/actualizar-service.js',
-  './js/foto-color.js',
-  './js/estadisticas-service.js',
+  './js/firebase-config.js?v=50',
+  './js/ajustes.js?v=50',
+  './js/auth-service.js?v=50',
+  './js/sync-service.js?v=50',
+  './js/cola-impresion.js?v=50',
+  './js/wakelock-service.js?v=50',
+  './js/actualizar-service.js?v=50',
+  './js/foto-color.js?v=50',
+  './js/estadisticas-service.js?v=50',
   './js/vendor/qrcode.js?v=1',
   './js/vendor/exceljs.bare.min.js?v=1',
   './js/vendor/jspdf.umd.min.js?v=1',
   './js/vendor/jspdf.plugin.autotable.min.js?v=1',
-  './js/constants.js',
-  './js/colores-rgb-data.js',
-  './js/rgb-model.js',
-  './js/color-math.js',
-  './js/paginas-sw.js',
-  './js/datos-service.js',
-  './js/storage-service.js',
-  './js/clients-service.js',
-  './js/mixer-service.js',
-  './js/etiqueta-service.js',
-  './js/dymo-service.js',
-  './js/pdf-service.js',
-  './js/catalog-service.js',
-  './js/app.js',
+  './js/constants.js?v=50',
+  './js/colores-rgb-data.js?v=50',
+  './js/rgb-model.js?v=50',
+  './js/color-math.js?v=50',
+  './js/paginas-sw.js?v=50',
+  './js/datos-service.js?v=50',
+  './js/storage-service.js?v=50',
+  './js/clients-service.js?v=50',
+  './js/mixer-service.js?v=50',
+  './js/etiqueta-service.js?v=50',
+  './js/dymo-service.js?v=50',
+  './js/pdf-service.js?v=50',
+  './js/catalog-service.js?v=50',
+  './js/app.js?v=50',
   './icons/icon-192.png',
   './icons/icon-512.png',
   './icons/apple-touch-icon.png'
@@ -44,7 +44,7 @@ const CORE = [
 self.addEventListener('install', event => {
   event.waitUntil(
     caches.open(CACHE)
-      .then(c => c.addAll(CORE))
+      .then(c => c.addAll(CORE.map(path => new Request(path, {cache:"reload"}))))
       .then(() => self.skipWaiting())
   );
 });

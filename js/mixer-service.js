@@ -57,6 +57,7 @@ function cambiarSesionMezcla() {
   const clave = p?.estado === "activo" ? "fc_igualar_sesion:" + JSON.stringify([sucursalDestino(), FC_AUTH.user.uid]) : null;
   if (clave === claveMezcla) return;
   claveMezcla = clave;
+  window.prepTemporal = null;
   SESION_IGUALAR = {tintas:{}, pasos:[]};
   for (const id of [..._CAMPOS_IGUALAR,"mezcladorTinta","mezcladorCantidad"]) {
     const el = document.getElementById(id);

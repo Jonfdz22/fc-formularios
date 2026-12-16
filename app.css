@@ -1964,7 +1964,7 @@ label.btn.file-button { cursor: pointer; display: inline-flex; align-items: cent
 
 /* Chip de versión: se ve también en el celular y, al tocarlo, busca/instala la versión nueva */
 button.version-chip { background: transparent; color: inherit; font-family: inherit; cursor: pointer; }
-.version-chip.hay-nueva { background: #f59e0b; color: #1c1400; border-color: #f59e0b; animation: latidoVersion 1.6s ease-in-out infinite; }
+.version-chip.hay-nueva { background: #f59e0b; color: #1c1400; border-color: #f59e0b; animation: latidoVersion 1.6s ease-in-out 2; }
 @keyframes latidoVersion { 50% { transform: scale(1.06); } }
 @media (max-width: 420px) { .version-chip { display: inline-block !important; padding: 4px 9px; font-size: 0.7rem; } }
 
@@ -2130,4 +2130,43 @@ button.version-chip { background: transparent; color: inherit; font-family: inhe
   .moderno .stats-grid {grid-template-columns:repeat(2,minmax(0,1fr))}
   .moderno .header-app {padding:10px}
   .moderno .header-actions {flex-wrap:wrap}
+}
+
+#inicioMovil,.marca-movil,.tema-movil {display:none}
+@media screen and (max-width:768px) {
+  body.moderno {padding:0 0 calc(86px + env(safe-area-inset-bottom));font-family:Arial,sans-serif}
+  .moderno .contenedor {background:transparent;border:0;padding:0 15px;box-shadow:none}
+  .moderno .header-app {margin:0 -15px 22px;padding:15px 17px;align-items:center;flex-wrap:wrap;gap:10px;border-radius:0}
+  .moderno .marca-movil {display:flex;align-items:center;gap:10px;font-size:14px}
+  .marca-movil b {font-size:20px}
+  .moderno .tema-movil {display:block;background:#294868;color:white;border:none;border-radius:10px;padding:0 12px;height:43px;font:bold 14px Arial}
+  .moderno:not(.light-mode) .tema-movil span:last-child,.light-mode .tema-movil span:first-child,
+  .moderno .header-brand h2,.moderno .header-actions .btn,.moderno:not(.mas-abierto) .header-actions,
+  .moderno:not(.mas-abierto) .header-brand:not(:has(.hay-nueva)),.moderno #tab-inicio > :not(#inicioMovil) {display:none}
+  .moderno .header-brand {flex-basis:100%}
+  .moderno .version-chip {display:block;color:white}
+  .moderno .version-chip.hay-nueva {color:#201700}
+  .moderno #inicioMovil {display:grid;gap:13px;color:var(--txt);--tinte:#234367}
+  .moderno.light-mode #inicioMovil {--tinte:#e7f1ff}
+  #inicioMovil > small {font:bold 11px Arial;text-transform:uppercase;letter-spacing:1.3px;color:var(--txt-suave);overflow-wrap:anywhere}
+  #inicioMovil h2,#inicioMovil h3 {color:inherit;font:bold 27px Arial;margin:0 0 4px}
+  #inicioMovil h3 {font-size:18px;margin:0}
+  .cifras {display:grid;grid-template-columns:repeat(3,1fr);gap:7px}
+  .cifras > div,#inicioMovil section {background:var(--fondo-suave);border-radius:16px;padding:17px}
+  .cifras > div {text-align:center;padding:13px 0;font:bold clamp(10px,3.15vw,13px) Arial}
+  .cifras strong {display:block;color:var(--primario);font:bold 27px Arial;margin-bottom:5px}
+  .cifras > div:last-child {background:#49341e;color:#ffcc79}
+  .light-mode .cifras > div:last-child {background:#fff0d0;color:#8c4d0a}
+  .cifras > div:last-child strong {color:inherit}
+  #inicioMovil p,#detalleEnvios div {color:var(--txt-suave);font:14px/1.5 Arial;margin:10px 0}
+  #trabajosMovil {margin-top:11px}
+  #trabajosMovil > div {display:flex;align-items:center;gap:11px;padding:17px 0;border-top:1px solid var(--borde)}
+  #trabajosMovil i {flex:0 0 41px;height:46px;border-radius:10px}
+  #trabajosMovil div div {flex:1;overflow-wrap:anywhere}
+  #trabajosMovil small {display:block;color:var(--txt-suave);margin-top:6px;font:bold 13px Arial}
+  #inicioMovil button,#detalleEnvios summary {cursor:pointer;background:var(--tinte);color:var(--primario);font:bold 14px Arial;border:0;border-radius:9px;padding:13px;list-style:none;width:fit-content}
+  #inicioMovil #nuevaMovil {width:100%;background:#1557b4;color:white;font-size:16px;padding:19px 0}
+  #barraMovil svg {display:block;width:23px;margin:0 auto 5px;stroke:currentColor;stroke-width:2;fill:none;stroke-linejoin:round}
+  .moderno #barraMovil button.seleccion {background:none}
+  @media(max-width:360px){.moderno .marca-movil {font-size:12px;gap:5px}.marca-movil b {font-size:16px}.moderno .tema-movil {padding:0 8px;font-size:12px}}
 }

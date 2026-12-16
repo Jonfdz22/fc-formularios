@@ -184,6 +184,8 @@ async function empujar(k, todo = false) {
     // Reservar solo este lote en memoria y persistir al confirmar.
     lote.forEach(o => { if (o.borrar) delete known[o.id]; else known[o.id] = o.hash; });
     try {
+      lotesMovil.set(lote, known);
+      requestAnimationFrame(pintarEnviosMovil);
       await batch.commit();
       if (known === SYNC.known[k] && SYNC.activo) _guardarKnown(k);
     } catch (err) {
@@ -200,6 +202,9 @@ async function empujar(k, todo = false) {
         alert("⚠️ La fórmula agregada al catálogo NO se pudo subir a la nube (" + (err && err.code ? err.code : "error") + ").\n\nSolo se ve en este aparato. Revisa las reglas de Firebase (colección catalogoAgregado) y luego pulsa Config → 🔄 Revisar fórmulas agregadas.");
       }
       throw err;
+    } finally {
+      lotesMovil.delete(lote);
+      requestAnimationFrame(pintarEnviosMovil);
     }
   }
   return { escritos: escribir.length, borrados: borrar.length };
@@ -719,4 +724,39 @@ async function siguienteFolio() {
   const p = (parseInt(localStorage.getItem("fc_folio_prov") || "0", 10) + 1) % 1000;
   localStorage.setItem("fc_folio_prov", p);
   return "No. P" + _codigoAparato() + String(p).padStart(3, "0");
+}
+
+// Usar las mismas huellas locales que empujar(), sin consultas adicionales a Firestore.
+const lotesMovil = new Map();
+function pintarEnviosMovil() {
+  const panel = document.getElementById("inicioMovil");
+  if (!panel?.offsetWidth) return;
+  const activo = SYNC.activo && SYNC.sucursal === sucursalDestino();
+  const detalle = document.getElementById("detalleEnvios");
+  const grupos = {clientes:"Clientes", propias:"Fórmulas propias", agregadas:"Catálogo",
+    compartidas:"Compartidas", historial:"Historial"};
+  let total = 0;
+  const lineas = [];
+  if (activo) for (const [k,c] of Object.entries(SYNC_COLS)) {
+    const known = SYNC.known[k] || {};
+    const ids = new Set();
+    const espera = new Set();
+    for (const it of c.get() || []) {
+      if (!it?.id) continue;
+      ids.add(String(it.id));
+      if (known[it.id] !== _hashItem(it)) espera.add(String(it.id));
+    }
+    for (const id of Object.keys(known)) if (!ids.has(id)) espera.add(id);
+    for (const [lote, origen] of lotesMovil) {
+      if (origen === known) lote.forEach(o => espera.add(o.id));
+    }
+    total += espera.size;
+    if (espera.size) lineas.push((grupos[k] || k) + ": " + espera.size);
+  }
+  document.getElementById("cuentaEnvios").textContent = activo ? total : "—";
+  document.getElementById("resumenEnvios").textContent = !activo ? "Sincronización no disponible" :
+    !navigator.onLine ? "Sin conexión. Se enviarán al reconectar." :
+    total ? total + (total === 1 ? " cambio por confirmar" : " cambios por confirmar") : "Sin cambios locales pendientes.";
+  detalle.hidden = !total;
+  detalle.querySelector("div").textContent = lineas.join(" · ");
 }

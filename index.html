@@ -13,7 +13,7 @@
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" type="image/png" sizes="192x192" href="icons/icon-192.png">
 <link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
-<link rel="stylesheet" href="app.css?v=23">
+<link rel="stylesheet" href="app.css?v=24">
 </head>
 <body>
 <!-- PANTALLA DE ENTRADA (usuarios). La controla js/auth-service.js -->
@@ -21,6 +21,8 @@
 
 <div class="contenedor">
   <div class="header-app">
+    <div class="marca-movil"><b>RELMA</b> FC Formularios</div>
+    <button class="tema-movil" onclick="toggleTema()">Tema <span>claro</span><span>oscuro</span></button>
     <div class="header-brand"><h2>🧪 FC Formularios</h2><button type="button" id="chipVersion" class="version-chip" onclick="revisarActualizacion()" title="Toca para buscar una versión nueva">RELMA · v1.37.1</button></div>
     <div class="header-actions">
       <span id="estadoConexion" class="status-chip">● Listo</span>
@@ -32,11 +34,11 @@
   </div>
 
   <nav id="barraMovil" aria-label="Navegación rápida">
-    <button data-ir="tab-inicio" onclick="irATab('tab-inicio')">Inicio</button>
-    <button data-ir="tab-prep" onclick="irATab('tab-prep')">Preparar</button>
-    <button data-ir="tab-clientes" onclick="irATab('tab-clientes')">Clientes</button>
-    <button data-ir="tab-hist" onclick="irATab('tab-hist')">Historial</button>
-    <button onclick="document.body.classList.toggle('mas-abierto')">Más</button>
+    <button data-ir="tab-inicio" onclick="irATab('tab-inicio')"><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M3 10L12 3L21 10V21H15V14H9V21H3Z"/></svg>Inicio</button>
+    <button data-ir="tab-prep" onclick="irATab('tab-prep')"><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M3 3H21V7H3ZM5 7V21H19V7M10 11H14"/></svg>Preparar</button>
+    <button data-ir="tab-clientes" onclick="irATab('tab-clientes')"><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M8 7A4 4 0 1 0 16 7A4 4 0 1 0 8 7M4 21V19A8 6 0 0 1 20 19V21Z"/></svg>Clientes</button>
+    <button data-ir="tab-hist" onclick="irATab('tab-hist')"><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M3 4V10H9M3 10A9 9 0 1 1 4 16M12 7V12L16 15"/></svg>Historial</button>
+    <button onclick="document.body.classList.toggle('mas-abierto')"><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M4 6H20M4 12H20M4 18H20"/></svg>Más</button>
   </nav>
   <div class="tabs" id="tabsContainer">
     <button class="tab-btn activo" draggable="false" data-target="tab-inicio" onclick="cambiarTab('tab-inicio', this)">🏠 Inicio</button>
@@ -60,6 +62,25 @@
 
   <!-- PANEL PRINCIPAL -->
   <div id="tab-inicio" class="tab-content activo">
+    <section id="inicioMovil">
+      <small id="tiendaMovil"></small>
+      <h2>Trabajo de hoy</h2>
+      <div class="cifras">
+        <div><strong id="hoyMovil">0</strong>Preparaciones</div>
+        <div><strong id="pausaMovil">0</strong>En pausa</div>
+        <div><strong id="cuentaEnvios">—</strong>Por sincronizar</div>
+      </div>
+      <section>
+        <h3>Continuar preparación</h3>
+        <div id="trabajosMovil"></div>
+        <button id="nuevaMovil" onclick="nuevaPreparacionMovil()">＋　Nueva preparación</button>
+      </section>
+      <section>
+        <h3>Envíos pendientes</h3>
+        <p id="resumenEnvios"></p>
+        <details id="detalleEnvios"><summary>Ver pendientes →</summary><div></div></details>
+      </section>
+    </section>
     <div class="welcome-panel">
       <div><span class="eyebrow">CENTRO DE OPERACIONES</span><h2>Bienvenido a FC Formularios</h2><p>Consulta fórmulas, prepara colores y controla tu historial desde un solo lugar.</p></div>
       <div class="welcome-actions">
@@ -1016,7 +1037,6 @@
     <p id="avisoSoloConsulta" class="mobile-view-note" hidden>📱 Desde el celular puedes revisar la etiqueta y mandarla a imprimir en la PC de la tienda.</p>
 
     <div class="label-actions" style="margin-top:20px; display:flex; gap:12px; align-items:center; justify-content:center; flex-wrap:wrap;">
-      <label style="color:white">Envases preparados<input id="envasesPrep" type="number" min="1" step="1" value="1" style="width:80px"></label>
       <div class="cant-etq" style="color:white; font-weight:bold; display:flex; flex-direction:row; align-items:center; gap:10px; min-width:0; flex:none;">
         <span>Cantidad de etiquetas:</span>
         <div class="cant-etq-ctl">
@@ -1044,29 +1064,29 @@
   <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore-compat.js"></script>
 
     <!-- Módulos de la Aplicación -->
-  <script src="js/firebase-config.js?v=49"></script>
-  <script src="js/constants.js?v=49"></script>
-  <script src="js/colores-rgb-data.js?v=49"></script>
-  <script src="js/rgb-model.js?v=49"></script>
-  <script src="js/color-math.js?v=49"></script>
-  <script src="js/paginas-sw.js?v=49"></script>
-  <script src="js/datos-service.js?v=49"></script>
-  <script src="js/storage-service.js?v=49"></script>
-  <script src="js/clients-service.js?v=49"></script>
-  <script src="js/mixer-service.js?v=49"></script>
+  <script src="js/firebase-config.js?v=50"></script>
+  <script src="js/constants.js?v=50"></script>
+  <script src="js/colores-rgb-data.js?v=50"></script>
+  <script src="js/rgb-model.js?v=50"></script>
+  <script src="js/color-math.js?v=50"></script>
+  <script src="js/paginas-sw.js?v=50"></script>
+  <script src="js/datos-service.js?v=50"></script>
+  <script src="js/storage-service.js?v=50"></script>
+  <script src="js/clients-service.js?v=50"></script>
+  <script src="js/mixer-service.js?v=50"></script>
   <script src="js/vendor/qrcode.js?v=1"></script>
-  <script src="js/etiqueta-service.js?v=49"></script>
-  <script src="js/dymo-service.js?v=49"></script>
-  <script src="js/pdf-service.js?v=49"></script>
-  <script src="js/catalog-service.js?v=49"></script>
-  <script src="js/app.js?v=49"></script>
-  <script src="js/ajustes.js?v=49"></script>
-  <script src="js/auth-service.js?v=49"></script>
-  <script src="js/sync-service.js?v=49"></script>
-  <script src="js/cola-impresion.js?v=49"></script>
-  <script src="js/wakelock-service.js?v=49"></script>
-  <script src="js/actualizar-service.js?v=49"></script>
-  <script src="js/foto-color.js?v=49"></script>
-  <script src="js/estadisticas-service.js?v=49"></script>
+  <script src="js/etiqueta-service.js?v=50"></script>
+  <script src="js/dymo-service.js?v=50"></script>
+  <script src="js/pdf-service.js?v=50"></script>
+  <script src="js/catalog-service.js?v=50"></script>
+  <script src="js/app.js?v=50"></script>
+  <script src="js/ajustes.js?v=50"></script>
+  <script src="js/auth-service.js?v=50"></script>
+  <script src="js/sync-service.js?v=50"></script>
+  <script src="js/cola-impresion.js?v=50"></script>
+  <script src="js/wakelock-service.js?v=50"></script>
+  <script src="js/actualizar-service.js?v=50"></script>
+  <script src="js/foto-color.js?v=50"></script>
+  <script src="js/estadisticas-service.js?v=50"></script>
 </body>
 </html>

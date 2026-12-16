@@ -23,10 +23,11 @@
   // Hay versión nueva si el número publicado es distinto, o es el mismo número pero con arreglos más recientes
   function hayNueva(pub) {
     if (!pub) return false;
-    if (pub.v !== versionLocal()) return true;
+    if (pub.v !== versionLocal()) return esMasNueva(pub.v, versionLocal());
     return pub.rev > revLocal();
   }
 
+  function etiquetaVersion(v, rev) { return v + (rev ? " r" + rev : ""); }
   function pintarChip() {
     const chip = document.getElementById("chipVersion");
     if (!chip) return;
@@ -34,7 +35,7 @@
       chip.textContent = "⬆️ Actualizar a v" + versionNueva;
       chip.classList.add("hay-nueva");
     } else {
-      chip.textContent = "RELMA · v" + versionLocal();
+      chip.textContent = "RELMA · v" + etiquetaVersion(versionLocal(), revLocal());
       chip.classList.remove("hay-nueva");
     }
   }
@@ -55,7 +56,7 @@
     ultimaRevision = Date.now();
     try {
       const v = await versionPublicada();
-      versionNueva = hayNueva(v) ? v.v : null;
+      versionNueva = hayNueva(v) ? etiquetaVersion(v.v, v.rev) : null;
       pintarChip();
     } catch (e) { /* sin internet o sin acceso: no pasa nada */ }
   }
@@ -85,11 +86,11 @@
     let v = null;
     try { v = await versionPublicada(); }
     catch (e) { pintarChip(); alert("No pude revisar si hay una versión nueva. Intenta de nuevo en un momento."); return; }
-    versionNueva = hayNueva(v) ? v.v : null;
+    versionNueva = hayNueva(v) ? etiquetaVersion(v.v, v.rev) : null;
     pintarChip();
     if (versionNueva) {
-      if (confirm("🆕 Hay una versión nueva: v" + versionNueva + "\n(Tú tienes la v" + versionLocal() + ")\n\n¿Actualizar ahora? No se borra ningún dato.")) window.forzarActualizacion();
-    } else if (confirm("✅ Ya tienes la última versión (v" + versionLocal() + ").\n\n¿Quieres recargar la app de todos modos?")) {
+      if (confirm("🆕 Hay una versión nueva: v" + versionNueva + "\n(Tú tienes la v" + etiquetaVersion(versionLocal(), revLocal()) + ")\n\n¿Actualizar ahora? No se borra ningún dato.")) window.forzarActualizacion();
+    } else if (confirm("✅ Ya tienes la última versión (v" + etiquetaVersion(versionLocal(), revLocal()) + ").\n\n¿Quieres recargar la app de todos modos?")) {
       window.forzarActualizacion();
     }
   };

@@ -36,6 +36,7 @@ function actualizarAjustes() {
     b.classList.toggle("seleccion", document.getElementById(b.dataset.ir).classList.contains("activo"));
   });
   iniciarApariencia(perfil?.estado === "activo" ? FC_AUTH.user?.uid : null);
+  if (perfil?.estado === "activo" && document.getElementById("tab-inicio").classList.contains("activo")) actualizarDashboard();
 }
 
 const sistemaColor = matchMedia("(prefers-color-scheme: dark)");
@@ -53,7 +54,7 @@ sistemaColor.addEventListener("change", pintarTema);
 
 function aplicarVista(v) {
   document.getElementById("modoColor").value = ["light","dark","auto"].includes(v?.modo) ? v.modo : modoInicial;
-  document.getElementById("estiloVista").value = v?.estilo === "moderno" ? "moderno" : "clasico";
+  document.getElementById("estiloVista").value = (v?.estilo === "moderno" || (!v?.estilo && matchMedia("(max-width:768px)").matches)) ? "moderno" : "clasico";
   const tabs = document.getElementById("tabsContainer");
   tabs.append(...tabsOriginales);
   if (Array.isArray(v?.orden)) {
