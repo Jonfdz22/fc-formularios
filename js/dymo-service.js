@@ -359,7 +359,11 @@ async function _esperarDymo() {
  * Arma la etiqueta y la manda a la DYMO. Lanza un error si no se puede.
  * No toca pantallas ni historial (lo usan la impresión local y la cola remota).
  */
-async function _imprimirEnDymo(etq, cantidad, cfg = etqDisenoNuevo()) {
+async function _imprimirEnDymo(etq, cantidad, cfg) {
+  if (cfg === undefined) {
+    await etqEsperarConfig();
+    cfg = etqDisenoNuevo();
+  }
   // Los diseños de imagen no tienen las variantes XML de los objetos de texto.
   if (cfg) return _imprimirEnDymoXml(etq, cantidad, null, cfg);
   return _imprimirEnDymoVariantes(etq, cantidad, null);

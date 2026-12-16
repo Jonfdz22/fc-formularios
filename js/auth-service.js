@@ -456,6 +456,7 @@ async function cerrarSesion(sinPreguntar = false) {
 /* ==================== SESIÓN Y PERFIL ==================== */
 
 function _detenerEscuchas() {
+  etqConexion = null;
   clearTimeout(FC_AUTH.timerPerfil);
   ["unsubPerfil", "unsubUsuarios", "unsubConfig"].forEach(k => {
     if (FC_AUTH[k]) { try { FC_AUTH[k](); } catch (e) {} FC_AUTH[k] = null; }
@@ -558,14 +559,18 @@ function _escucharUsuarios() {
 }
 
 function _escucharConfig() {
-  FC_AUTH.unsubConfig = fcDb.collection("config").doc("general").onSnapshot(snap => {
+  const conexion = etqIniciarConexion();
+  FC_AUTH.unsubConfig = fcDb.collection("config").doc("general").onSnapshot({includeMetadataChanges:true}, snap => {
+    if (conexion !== etqConexion || snap.metadata.hasPendingWrites) return;
+    if (snap.metadata.fromCache && (!snap.exists || navigator.onLine)) return;
     const d = snap.exists ? snap.data() : {};
     FC_AUTH.config.minutosPC = Number(d.minutosPC) > 0 ? Number(d.minutosPC) : MINUTOS_PC_DEFECTO;
     FC_AUTH.config.sucursales = Array.isArray(d.sucursales) && d.sucursales.length ? d.sucursales : null;
     try { localStorage.setItem("fc_sucursales_cache", JSON.stringify(listaSucursales())); } catch (e) {}
     if (typeof etqConfigDeNube === "function") etqConfigDeNube(d.etiquetas || {});
+    if (!snap.metadata.fromCache) conexion.resolver(true);
     if (document.getElementById("panelUsuarios")) renderPanelUsuarios();
-  }, err => console.warn("Config:", err && err.code));
+  }, err => { conexion.resolver(false); console.warn("Config:", err && err.code); });
 }
 
 function operadoresActivos() {

@@ -44,7 +44,11 @@ const ETQ_TEXTOS_DEF = {
 
 /* ---------- configuración (se guarda en la nube en config/general.etiquetas) ---------- */
 
+// La copia en memoria sigue vigente incluso si el almacenamiento local está lleno.
+let etqEnMemoria = null;
+let etqConexion = null;
 function etqLeerTodo() {
+  if (etqEnMemoria) return etqEnMemoria;
   try { const o = JSON.parse(localStorage.getItem(ETQ_KEY) || "{}"); return (o && typeof o === "object") ? o : {}; } catch (e) { return {}; }
 }
 
@@ -406,7 +410,29 @@ function etqDisenoNuevo(cfg = etqResolver(_etqSucActual())) {
   return cfg.diseno === "actual" ? null : cfg;
 }
 
+// Esperar la primera confirmación de la escucha compartida, sin leer por cada ticket.
+function etqIniciarConexion() {
+  let resolver;
+  const lista = new Promise(resolve => { resolver = resolve; });
+  return etqConexion = { lista, resolver };
+}
+
+async function etqEsperarConfig() {
+  const conexion = etqConexion;
+  if (!conexion || !navigator.onLine) return;
+  let timer;
+  try {
+    const lista = await Promise.race([conexion.lista,
+      new Promise(resolve => { timer = setTimeout(() => resolve(false), 8000); })]);
+    if (!lista || conexion !== etqConexion) {
+      throw Error("No se pudo confirmar la etiqueta de la sucursal. Revisa la conexión y vuelve a intentarlo.");
+    }
+  } finally { clearTimeout(timer); }
+}
+
 async function etqVistaImpresion(etq) {
+  await etqEsperarConfig();
+  if (etq !== window.etiquetaTemporal) throw Error("Cambió la etiqueta seleccionada.");
   const vista = document.getElementById("preview-etiqueta");
   const cfg = etqDisenoNuevo();
   vista.querySelector("canvas")?.remove();
@@ -526,7 +552,8 @@ function etqRenderPanel() {
     <h4 style="margin:12px 0 4px;">Vista previa (con datos de ejemplo)</h4>
     ${esNuevo ? `<canvas id="etqGrande" style="width:100%; max-width:640px; display:block; border:2px solid var(--borde); border-radius:22px;"></canvas>` : `<p class="small-note">Con la etiqueta actual no hay vista previa; es la de siempre.</p>`}
     <div style="display:flex; gap:8px; flex-wrap:wrap; margin-top:12px;">
-      <button class="btn exito" onclick="etqGuardar()">💾 Guardar</button>
+      <button class="btn exito" onclick="etqGuardar()">💾 Guardar en esta selección</button>
+      ${esAdminActual() ? '<button class="btn" onclick="etqAplicarDisenoGlobal()">Aplicar diseño a todas las sucursales</button>' : ""}
       ${b.ambito !== "pred" ? `<button class="btn secundario" onclick="etqQuitarPersonalizada()">↩️ Usar la de "todas"</button>` : ""}
       <button class="btn secundario" onclick="etqImprimirPrueba()">🖨️ Imprimir etiqueta de prueba</button>
     </div>
@@ -557,12 +584,32 @@ async function _etqSubir(id, cfg) {
   return ref.set({etiquetas:datos}, {mergeFields:[campo]});
 }
 
+async function etqAplicarDisenoGlobal() {
+  if (!esAdminActual() || !_etqBorrador) return;
+  const diseno = _etqBorrador.cfg.diseno;
+  if (!confirm("¿Aplicar " + ETQ_DISENOS[diseno].nombre + " a todas las sucursales, incluso las personalizadas? Solo cambia el diseño. Se conservan los logos, textos y campos guardados.")) return;
+  const ref = fcDb.collection("config").doc("general");
+  try {
+    await fcDb.runTransaction(async tx => {
+      const snap = await tx.get(ref);
+      const suc = {};
+      for (const id of Object.keys(snap.data()?.etiquetas?.suc || {})) {
+        suc[id] = {diseno};
+      }
+      const etiquetas = {pred:{diseno}};
+      if (Object.keys(suc).length) etiquetas.suc = suc;
+      tx.set(ref, {etiquetas}, {merge:true});
+    });
+    mostrarToast("✅ Diseño actualizado para todas las sucursales");
+  } catch (e) { alert("No se pudo aplicar el diseño: " + (e.code || e.message)); }
+}
+
 async function etqGuardar() {
   if (!puedeAjustar("etiquetas") || !_etqBorrador) return;
   const g = etqLeerTodo(), b = _etqBorrador, est = document.getElementById("etqEstado");
   const actual = b.ambito === "pred" ? g.pred : g.suc?.[b.ambito];
   if (actual && JSON.stringify(_etqCompletar(actual)) === JSON.stringify(b.cfg)) {
-    if (est) est.textContent = "Este diseño ya está guardado.";
+    if (est) est.textContent = "Este diseño ya está guardado." + (esAdminActual() ? " Para incluir las sucursales personalizadas usa «Aplicar diseño a todas las sucursales»." : "");
     return;
   }
 
@@ -600,6 +647,13 @@ async function etqImprimirPrueba() {
 
 /** Cuando llega una configuración nueva de la nube */
 function etqConfigDeNube(obj) {
+  const anterior = etqEnMemoria;
+  etqEnMemoria = obj || {};
+  const modal = document.getElementById("modalEtiqueta");
+  if (anterior && modal?.offsetWidth && window.etiquetaTemporal &&
+      JSON.stringify(anterior) !== JSON.stringify(etqEnMemoria)) {
+    etqVistaImpresion(window.etiquetaTemporal).catch(e => console.warn("Vista de etiqueta:", e));
+  }
   try { localStorage.setItem(ETQ_KEY, JSON.stringify(obj || {})); } catch (e) {}
   if (!_etqEditando()) _etqBorrador = null;
   const det = document.getElementById("grpEtiquetas");

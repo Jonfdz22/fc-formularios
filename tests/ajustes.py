@@ -74,6 +74,39 @@ with sync_playwright() as pw:
       verificar(estSucursal.options.length === 1, 'reportes locales');
       login('admin', {esAdmin:true});
       verificar(visibles().length === 9, 'administrador');
+      const base = {pred:{diseno:'A'}, suc:{shagun:{diseno:'B',logo:'local'}}};
+      etqConfigDeNube(base);
+      etqElegirAmbito('pred');
+      etqElegirDiseno('C');
+      const confirmar = window.confirm;
+      window.confirm = () => true;
+      let cambio;
+      fcDb.runTransaction = fn => fn({
+        get: async () => ({data: () => ({etiquetas:base})}),
+        set: (_,data,opts) => { if (opts.merge) cambio = data.etiquetas; }
+      });
+      await etqAplicarDisenoGlobal();
+      window.confirm = confirmar;
+      verificar(cambio.pred.diseno === 'C' && cambio.suc.shagun.diseno === 'C' &&
+        !('logo' in cambio.suc.shagun), 'diseño global conserva el logo');
+      login('pc', {esPC:true});
+      verificar(!puedeAjustar('etiquetas'), 'PC sin permisos de edición');
+      const db = fcDb, xml = window._imprimirEnDymoXml;
+      let recibir, impreso;
+      fcDb = {collection: () => ({doc: () => ({onSnapshot: (_,fn) => { recibir=fn; }})})};
+      _escucharConfig();
+      recibir({exists:true, metadata:{fromCache:true}, data:()=>({etiquetas:base})});
+      window._imprimirEnDymoXml = async (_,n,v,cfg) => { impreso = cfg; };
+      const impresion = _imprimirEnDymo({},1);
+      await new Promise(resolve=>setTimeout(resolve,20));
+      verificar(!impreso, 'no imprimir con configuración anterior');
+      Object.assign(base.suc.shagun, cambio.suc.shagun);
+      recibir({exists:true,metadata:{fromCache:false},data:()=>({etiquetas:base})});
+      await impresion;
+      verificar(impreso.diseno === 'C' && impreso.logo === 'local','PC usa el nuevo diseño');
+      fcDb = db;
+      window._imprimirEnDymoXml = xml;
+      login('admin', {esAdmin:true});
       const antigua = {tipo:'igualacion', tamano:'CUBETA (19 LT)'};
       const tinta = {oz_litro:1, oz_cubeta:20};
       verificar(ozCubeta(antigua, tinta) === 19, 'cubeta antigua');
