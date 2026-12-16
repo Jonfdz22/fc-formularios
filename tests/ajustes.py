@@ -100,6 +100,18 @@ with sync_playwright() as pw:
       login('uno');
       verificar(document.body.classList.contains('moderno'), 'recuperar tema');
     }""")
+    page.evaluate('''() => {
+      window.HISTORIAL_PREP = [{contador:'001', usuario:'Ana', cliente:'Demo',
+        marca:'COMEX', tamano:'1 LT', tipo:'preparacion', timestamp:Date.now()}];
+      limpiarFiltrosHistorial();
+    }''')
+    tabla = page.locator('#tablaHistorial')
+    headers = tabla.locator('thead th').all_text_contents()
+    row = tabla.locator('tbody tr').first.locator('td').all_text_contents()
+    assert len(headers) == len(row) == 10
+    registro = dict(zip(headers, row))
+    assert [registro[k] for k in ('Operador', 'Cliente', 'Marca', 'Tipo', 'Tamaño')] == [
+        'Ana', 'Demo', 'COMEX', 'PREP', '1 LT']
     for width in (390, 1280):
         page.set_viewport_size({"width": width, "height": 844})
         for scheme in ("light", "dark"):
