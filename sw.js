@@ -2,17 +2,17 @@
    FC FORMULARIOS V4 — SERVICE WORKER (PWA OFFLINE CACHE)
    ========================================================================== */
 
-const CACHE = 'fc-formularios-v4-shell-56';
+const CACHE = 'fc-formularios-v4-shell-57';
 const CORE = [
   './',
   './index.html',
   './app.css?v=25',
   './manifest.webmanifest',
   './dymo.connect.framework.js',
-  './js/firebase-config.js?v=52',
+  './js/firebase-config.js?v=53',
   './js/ajustes.js?v=50',
-  './js/auth-service.js?v=51',
-  './js/sync-service.js?v=50',
+  './js/auth-service.js?v=53',
+  './js/sync-service.js?v=53',
   './js/cola-impresion.js?v=50',
   './js/wakelock-service.js?v=50',
   './js/actualizar-service.js?v=50',
@@ -35,7 +35,7 @@ const CORE = [
   './js/dymo-service.js?v=51',
   './js/pdf-service.js?v=50',
   './js/catalog-service.js?v=52',
-  './js/app.js?v=52',
+  './js/app.js?v=53',
   './icons/icon-192.png',
   './icons/icon-512.png',
   './icons/apple-touch-icon.png'

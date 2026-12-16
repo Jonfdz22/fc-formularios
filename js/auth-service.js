@@ -569,6 +569,7 @@ function _escucharConfig() {
     try { localStorage.setItem("fc_sucursales_cache", JSON.stringify(listaSucursales())); } catch (e) {}
     if (typeof etqConfigDeNube === "function") etqConfigDeNube(d.etiquetas || {});
     if (!snap.metadata.fromCache) conexion.resolver(true);
+    mostrarSucursalHistorial();
     if (document.getElementById("panelUsuarios")) renderPanelUsuarios();
   }, err => { conexion.resolver(false); console.warn("Config:", err && err.code); });
 }
@@ -608,6 +609,7 @@ function _aplicarPermisos() {
     b.style.display = _tabPermitida(t) ? "" : "none";
   });
   actualizarAjustes();
+  mostrarSucursalHistorial();
   const activo = document.querySelector(".tab-btn.activo");
   if (activo && activo.style.display === "none" && typeof irATab === "function") irATab("tab-inicio");
 }

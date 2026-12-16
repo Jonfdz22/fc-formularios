@@ -390,16 +390,23 @@ async function revisarFormulasAgregadas() {
   if (typeof renderAgregadasCatalogo === "function") renderAgregadasCatalogo();
 }
 
+// Varias colecciones pueden llegar juntas al abrir la app o recuperar la conexión.
+const vistasPendientes = new Set();
 let _timerVistas = null;
 function refrescarVistas(k) {
-  clearTimeout(_timerVistas);
+  vistasPendientes.add(k);
+  if (_timerVistas !== null) return;
   _timerVistas = setTimeout(() => {
+    _timerVistas = null;
+    const cambios = new Set(vistasPendientes);
+    vistasPendientes.clear();
     const t = fn => { try { if (typeof window[fn] === "function") window[fn](); } catch (e) { console.warn(fn, e); } };
-    if (k === "clientes") { t("llenarSelectoresClientes"); t("renderizarListaClientes"); }
-    if (k === "propias") { t("renderGestorCatalogo"); t("actualizarResumenDB"); t("llenarDatalistComparar"); }
-    if (k === "compartidas") { t("renderGestorCatalogo"); t("actualizarResumenDB"); t("llenarDatalistComparar"); }
-    if (k === "agregadas") { t("renderGestorCatalogo"); t("actualizarResumenDB"); t("llenarDatalistComparar"); t("renderAgregadasCatalogo"); }
-    if (k === "historial") { t("inicializarFiltrosHistorial"); t("aplicarFiltrosHistorial"); }
+    if (cambios.has("clientes")) { t("llenarSelectoresClientes"); t("renderizarListaClientes"); }
+    if (cambios.has("historial")) { t("inicializarFiltrosHistorial"); t("aplicarFiltrosHistorial"); }
+    if (["propias", "compartidas", "agregadas"].some(k => cambios.has(k))) {
+      t("renderGestorCatalogo"); t("actualizarResumenDB"); t("llenarDatalistComparar");
+    }
+    if (cambios.has("agregadas")) t("renderAgregadasCatalogo");
     t("actualizarDashboard");
   }, 300);
 }
@@ -504,6 +511,9 @@ async function iniciarSync() {
 }
 
 function detenerSync() {
+  clearTimeout(_timerVistas);
+  _timerVistas = null;
+  vistasPendientes.clear();
   if (typeof detenerColaImpresion === "function") detenerColaImpresion();
   SYNC.unsubs.forEach(u => { try { u(); } catch (e) {} });
   SYNC.unsubs = [];

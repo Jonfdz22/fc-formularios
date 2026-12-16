@@ -1338,7 +1338,16 @@ function buscarPorRGB() {
   }
 }
 
+function mostrarSucursalHistorial() {
+  const sid = sucursalTrabajo();
+  const otra = esAdminActual() && sid !== sucursalActual();
+  document.getElementById("histSucursal").textContent =
+    "Sucursal activa · " + nombreSucursal(sid) + (otra ? " (distinta a la de tu cuenta)" : "");
+  document.getElementById("histCambiarSucursal").hidden = !esAdminActual();
+}
+
 function inicializarFiltrosHistorial() {
+  mostrarSucursalHistorial();
   const selProd = document.getElementById("histFiltroProducto");
   if (!selProd) return;
   const productosUnicos = new Set();
