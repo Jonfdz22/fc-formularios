@@ -182,6 +182,35 @@ with sync_playwright() as pw:
     assert page.locator("#envasesPrep").count() == 0
     page.locator("#nuevaMovil").click()
     assert page.locator("#tab-prep").is_visible()
+    page.evaluate("""async () => {
+      FC_AUTH.perfil.esAdmin = true;
+      _aplicarPermisos();
+      irATab('tab-hist');
+      const original = {id:'h1',contador:'No. 0086',tipo:'preparacion',usuario:'YESI',codigo:'SW6457',
+        nombre:'KIND GREEN',formula:'Negro = 20/64',tamano:'4 LT',base:'EXTRA WHITE',timestamp:10};
+      window.HISTORIAL_PREP = [original];
+      abrirModalAjuste(0);
+      ajusteTintes.value = 'Rojo = 1/64';
+      ajusteComentario.value = 'Más cálido';
+      const vista = window.etqAbrirVista;
+      window.etqAbrirVista = () => {};
+      await confirmarAjuste();
+      window.etqAbrirVista = vista;
+      if (etiquetaTemporal.origenId !== 'h1' || etiquetaTemporal.operadorAjuste !== 'uno')
+        throw Error('Referencia u operador incorrecto');
+      HISTORIAL_PREP.unshift(etiquetaTemporal,
+        {tipo:'ajuste',comentarios:'Origen: No. 00860 | Motivo: No. 0086',formula:'AJENO'},
+        {tipo:'ajuste',timestamp:20,comentarios:'Origen: No. 0086 | Motivo: Prueba',formula:'Ocre = 2/64'});
+      histFiltroTipo.value = 'PREPARACION';
+      aplicarFiltrosHistorial();
+    }""")
+    page.locator('.hist-fila .badge-modificado').click(timeout=2500)
+    detalle = page.locator('.hist-detalle .seguimiento-tintes')
+    assert detalle.is_visible()
+    assert detalle.locator('pre').all_text_contents() == ['Ocre = 2/64', 'ROJO = 1/64']
+    assert 'Más cálido' in detalle.inner_text() and 'sin confirmar' in detalle.inner_text()
+    page.set_viewport_size({"width":1280,"height":844})
+    assert detalle.is_visible()
     assert not errores, errores
     browser.close()
     print("OK · permisos, etiquetas, respaldo, historial, actualización e inicio móvil")

@@ -1441,6 +1441,54 @@ function cambiarPaginaHistorial(dir) {
   }
 }
 
+// Consultar todo el historial local aunque el filtro o la página oculten los ajustes.
+function agruparAjustes(historial) {
+  const porId = new Map(), porFolio = new Map(), grupos = new Map();
+  for (const h of historial) {
+    if (h.tipo === "ajuste") continue;
+    if (h.id) porId.set(h.id, h);
+    const folio = String(h.contador ?? "").trim();
+    if (!folio) continue;
+    if (!porFolio.has(folio)) porFolio.set(folio, []);
+    porFolio.get(folio).push(h);
+  }
+  for (const a of historial) {
+    if (a.tipo !== "ajuste") continue;
+    let origen = porId.get(a.origenId);
+    if (!a.origenId) {
+      const folio = a.origenFolio || /^Origen:\s*([^|]+)/i.exec(a.comentarios || "")?.[1].trim();
+      const candidatos = (porFolio.get(folio) || []).filter(h =>
+        ["codigo","nombre","tamano","base"].every(k => !a[k] || !h[k] || a[k] === h[k]) &&
+        (!a.formula_original || !h.formula || a.formula_original === h.formula));
+      if (candidatos.length === 1) origen = candidatos[0];
+    }
+    if (!origen) continue;
+    if (!grupos.has(origen)) grupos.set(origen, []);
+    grupos.get(origen).push(a);
+  }
+  return grupos;
+}
+
+function seguimientoTintes(ajustes) {
+  if (!ajustes.length) return "";
+  ajustes.sort((a,b) => (a.timestamp || 0) - (b.timestamp || 0));
+  return `<section class="seguimiento-tintes">
+    <strong>Seguimiento de ajustes (${ajustes.length})</strong>
+    ${ajustes.map((a,i) => {
+      const fecha = Number(a.timestamp) ? new Date(Number(a.timestamp)).toLocaleString("es-MX",
+        {dateStyle:"medium",timeStyle:"short"}) : a.fecha || "Sin fecha";
+      const motivo = a.motivo ?? a.comentarios?.match(/\|\s*Motivo:\s*([\s\S]*)/i)?.[1];
+      const operador = a.operadorAjuste || "Operador sin confirmar (registro anterior)";
+      return `<article>
+        <b>Ajuste ${i+1} · ${safe(a.contador)}</b>
+        <div>${safe(fecha)} · ${safe(operador)}</div>
+        <pre>${safe(a.formula || "Sin detalle de tintas").replaceAll(" | ", "\n")}</pre>
+        <div><b>Motivo</b> · ${safe(motivo || "Sin motivo registrado")}</div>
+      </article>`;
+    }).join("")}
+  </section>`;
+}
+
 function renderHistorialPaginado() {
   const tbody = document.getElementById("tbodyHistorial");
   if (!tbody) return;
@@ -1465,6 +1513,7 @@ function renderHistorialPaginado() {
     return;
   }
 
+  const grupos = agruparAjustes(window.HISTORIAL_PREP);
   tbody.innerHTML = datosPagina.map(h => {
     const esConv = h.tipo === "conversion";
     const esAjuste = h.tipo === "ajuste";
@@ -1481,7 +1530,8 @@ function renderHistorialPaginado() {
     const esEmerald = h.esEmerald === true;
     const badgeEmerald = esEmerald ? '<span style="background:#8b5cf6; color:white; padding:2px 6px; border-radius:4px; font-size:0.65rem; font-weight:bold; margin-left:6px;">🌿 EMERALD</span>' : '';
 
-    const tieneAjuste = (window.HISTORIAL_PREP || []).some(ajuste => ajuste.tipo === "ajuste" && ajuste.comentarios && ajuste.comentarios.includes(strContador));
+    const ajustes = grupos.get(h) || [];
+    const tieneAjuste = ajustes.length > 0;
     const badgeModificado = tieneAjuste ? '<span class="badge-modificado">⚠️ MODIFICADO</span>' : '';
     const idFila = `detalle-${Math.random().toString(36).substr(2, 9)}`;
     const idxOriginal = window.HISTORIAL_PREP.indexOf(h);
@@ -1504,12 +1554,12 @@ function renderHistorialPaginado() {
           <div style="display: flex; gap: 20px; flex-wrap: wrap;">
             <div style="flex: 1; min-width: 250px;">
               ${esAjuste && h.formula_original ? `
-                <p style="margin: 0 0 5px 0; font-size: 0.85rem; color: var(--txt-suave);">Fórmula Original del Galón:</p>
+                <p style="margin: 0 0 5px 0; font-size: 0.85rem; color: var(--txt-suave);">Fórmula original:</p>
                 <div style="font-family: monospace; font-size: 0.9rem; background: #111; padding: 10px; border-radius: 5px; color: #94a3b8; margin-bottom: 10px; border: 1px solid #333;">
                   ${safe(h.formula_original).split(" | ").join("<br>")}
                 </div>
               ` : ''}
-              <p style="margin: 0 0 5px 0; font-size: 0.85rem; color: ${esAjuste ? 'var(--exito)' : 'var(--txt-suave)'};">${esAjuste ? 'Ajuste a aplicar:' : 'Fórmula:'}</p>
+              <p style="margin: 0 0 5px 0; font-size: 0.85rem; color: ${esAjuste ? 'var(--exito)' : 'var(--txt-suave)'};">${esAjuste ? 'Ajuste a aplicar:' : tieneAjuste ? 'Fórmula original:' : 'Fórmula:'}</p>
               <div style="font-family: monospace; font-size: 0.9rem; background: #000; padding: 10px; border-radius: 5px; color: #4ade80; font-weight: ${esAjuste ? 'bold' : 'normal'};">
                 ${strFormula ? safe(strFormula).split(" | ").join("<br>") : "No se incluyó fórmula."}
               </div>
@@ -1526,6 +1576,7 @@ function renderHistorialPaginado() {
               </div>
             </div>
           </div>
+          ${seguimientoTintes(ajustes)}
         </td>
       </tr>
     `;

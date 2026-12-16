@@ -2170,3 +2170,8 @@ button.version-chip { background: transparent; color: inherit; font-family: inhe
   .moderno #barraMovil button.seleccion {background:none}
   @media(max-width:360px){.moderno .marca-movil {font-size:12px;gap:5px}.marca-movil b {font-size:16px}.moderno .tema-movil {padding:0 8px;font-size:12px}}
 }
+
+.seguimiento-tintes {margin-top:16px;border-top:1px solid var(--borde);padding-top:14px;overflow-wrap:anywhere;white-space:normal}
+.seguimiento-tintes article {margin-top:12px;padding:12px 15px;background:var(--fondo-suave);border-left:3px solid var(--primario);border-radius:6px;line-height:1.6}
+.seguimiento-tintes article > b {color:var(--primario)}
+.seguimiento-tintes pre {white-space:pre-wrap;overflow-wrap:anywhere;margin:8px 0;font:bold 14px/1.5 monospace}

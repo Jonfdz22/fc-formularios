@@ -3,7 +3,7 @@
    ========================================================================== */
 
 let editIndex = null;
-let ajusteIndiceActual = null;
+let ajusteOrigenActual = null;
 let DB_EQUIVALENCIAS = leerJSONSeguro("fc_equivalencias", {});
 
 /* ==================== EDITOR DE FÓRMULAS EN MODAL ==================== */
@@ -973,7 +973,7 @@ function guardarFormulaPropia() {
 /* ==================== AJUSTES DE TINTE SOBRE TICKETS ==================== */
 
 function abrirModalAjuste(index) {
-  ajusteIndiceActual = index;
+  ajusteOrigenActual = window.HISTORIAL_PREP[index];
   const txtTintes = document.getElementById("ajusteTintes");
   const txtComentario = document.getElementById("ajusteComentario");
 
@@ -988,11 +988,11 @@ function abrirModalAjuste(index) {
 function cerrarModalAjuste() {
   const modal = document.getElementById("modalAjuste");
   if (modal) modal.style.display = "none";
-  ajusteIndiceActual = null;
+  ajusteOrigenActual = null;
 }
 
-function confirmarAjuste() {
-  if (ajusteIndiceActual === null) return;
+async function confirmarAjuste() {
+  if (ajusteOrigenActual === null) return;
   const tintesTexto = document.getElementById("ajusteTintes").value.trim().toUpperCase();
   const motivo = document.getElementById("ajusteComentario").value.trim();
 
@@ -1000,7 +1000,13 @@ function confirmarAjuste() {
     return alert("⚠️ Por favor, escribe al menos un tinte y su cantidad.");
   }
 
-  const h = window.HISTORIAL_PREP[ajusteIndiceActual];
+  const h = ajusteOrigenActual;
+  const operador = await obtenerOperador();
+  if (!operador || h !== ajusteOrigenActual) return;
+  if (!window.HISTORIAL_PREP.includes(h)) {
+    cerrarModalAjuste();
+    return alert("El historial cambió. Abre de nuevo el ticket para verificarlo.");
+  }
   const ahora = new Date();
   const formulaLimpia = tintesTexto.split("\n").filter(l => l.trim()).join(" | ");
   const obsFinal = motivo ? `Origen: ${h.contador} | Motivo: ${motivo}` : `Origen: ${h.contador}`;
@@ -1018,7 +1024,12 @@ function confirmarAjuste() {
     formula_original: h.formula,
     imprimirFormula: true,
     tipo: "ajuste",
-    usuario: h.usuario || "N/A",
+    origenId: h.id || "",
+    origenFolio: String(h.contador ?? "").trim(),
+    motivo,
+    marca: h.marca || "",
+    operadorAjuste: operador,
+    usuario: operador,
     timestamp: ahora.getTime()
   };
 
