@@ -51,17 +51,35 @@ function leerTamanoIgualacion() {
 const _CAMPOS_IGUALAR = ["mezcladorCliente", "mezcladorProducto", "mezcladorBase", "mezcladorTamano", "mezcladorTamanoCustom", "mezcladorNotas", "mezcladorNombreColor", "mezcladorCodigoColor"];
 
 /** Guarda la igualación en curso para no perderla si se recarga la página o se cierra la app */
+let claveMezcla = null;
+function cambiarSesionMezcla() {
+  const p = FC_AUTH.perfil;
+  const clave = p?.estado === "activo" ? "fc_igualar_sesion:" + JSON.stringify([sucursalDestino(), FC_AUTH.user.uid]) : null;
+  if (clave === claveMezcla) return;
+  claveMezcla = clave;
+  SESION_IGUALAR = {tintas:{}, pasos:[]};
+  for (const id of [..._CAMPOS_IGUALAR,"mezcladorTinta","mezcladorCantidad"]) {
+    const el = document.getElementById(id);
+    if (el) el.value = id === "mezcladorTamano" ? "LITRO" : el.defaultValue || "";
+  }
+  toggleCustomMezclador("Tamano");
+  if (clave) restaurarSesionIgualar();
+  renderizarSesionMezclador();
+}
+
 function guardarSesionIgualar() {
+  if (!claveMezcla) return;
   try {
     const campos = {};
     _CAMPOS_IGUALAR.forEach(id => { const el = document.getElementById(id); if (el) campos[id] = el.value; });
-    localStorage.setItem("fc_igualar_sesion", JSON.stringify({ tintas: SESION_IGUALAR.tintas, pasos: SESION_IGUALAR.pasos, campos }));
+    localStorage.setItem(claveMezcla, JSON.stringify({ tintas: SESION_IGUALAR.tintas, pasos: SESION_IGUALAR.pasos, campos }));
   } catch (e) {}
 }
 
 function restaurarSesionIgualar() {
   try {
-    const raw = localStorage.getItem("fc_igualar_sesion");
+    if (!claveMezcla) return;
+    const raw = localStorage.getItem(claveMezcla);
     if (!raw) return;
     const d = JSON.parse(raw);
     if (d.tintas) SESION_IGUALAR.tintas = d.tintas;
@@ -356,7 +374,7 @@ function guardarIgualacionComoFormula() {
       tinta: t,
       oz_litro: ozLitro,
       oz_galon: ozLitro * 4,
-      oz_cubeta: ozLitro * 20
+      oz_cubeta: ozLitro * 19
     };
   });
 

@@ -462,7 +462,8 @@ async function dispararDYMOOriginal() {
   if (!window.etiquetaTemporal) return;
 
   const cantidad = parseInt(document.getElementById("cantEtiquetas")?.value, 10) || 1;
-  window.etiquetaTemporal.cantidad = cantidad;
+  window.etiquetaTemporal.copias = cantidad;
+  window.etiquetaTemporal.cantidad = numeroEnvases();
 
   const botonImprimir = document.querySelector('#modalEtiqueta .btn.exito');
   if (botonImprimir) {
@@ -535,7 +536,13 @@ async function usarImpresionNormal() {
   }, 250);
 }
 
+function numeroEnvases() {
+  const campo = document.getElementById("envasesPrep");
+  return Math.max(1, Math.floor(Number(campo.value) || 1));
+}
+
 function cerrarModalEtiqueta() {
+  document.getElementById("envasesPrep").value = "1";
   const modal = document.getElementById("modalEtiqueta");
   if (modal) modal.style.display = "none";
   // La cantidad de etiquetas siempre vuelve a 1 para el siguiente color
@@ -564,8 +571,8 @@ function reimprimirDesdeHistorial(index) {
     esReimpresion: true,
     usuario: h.usuario || "",
     cliente: h.cliente || "",
-    imprimirCliente: !!h.cliente,
-    imprimirFormula: true,
+    imprimirCliente: !!h.cliente && h.imprimirCliente !== false,
+    imprimirFormula: h.imprimirFormula !== false,
     esEmerald: h.esEmerald || false,
     codigoSnap: h.codigoSnap || null,
     nombreSnap: h.nombreSnap || null
@@ -583,7 +590,7 @@ function reimprimirDesdeHistorial(index) {
   if (elCont) elCont.textContent = window.etiquetaTemporal.contador;
 
   const obsPartes = [];
-  if (window.etiquetaTemporal.cliente) obsPartes.push("CLI: " + window.etiquetaTemporal.cliente);
+  if (window.etiquetaTemporal.imprimirCliente && window.etiquetaTemporal.cliente) obsPartes.push("CLI: " + window.etiquetaTemporal.cliente);
   if (window.etiquetaTemporal.comentarios) obsPartes.push(window.etiquetaTemporal.comentarios);
   const textoObsReimp = obsPartes.join(" | ");
 
@@ -596,7 +603,7 @@ function reimprimirDesdeHistorial(index) {
   }
 
   if (elFormula) {
-    if (window.etiquetaTemporal.formula) {
+    if (window.etiquetaTemporal.imprimirFormula && window.etiquetaTemporal.formula) {
       elFormula.textContent = window.etiquetaTemporal.formula;
       elFormula.style.display = "block";
     } else {

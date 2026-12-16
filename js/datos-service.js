@@ -200,14 +200,15 @@ function _resumenHTML(a, nombre) {
     ${ej ? `<div class="small-note" style="margin-top:6px;">Ejemplos de lo nuevo:</div><ul style="margin:4px 0 0 18px; padding:0; font-size:0.85rem;">${ej}</ul>` : ""}`;
 }
 
-function datosConfirmar() {
+async function datosConfirmar() {
   if (!esAdminActual()) return;
   const p = window._datosPend;
   if (!p) return;
   const modo = _modoDatos();
   if (modo === "reemplazar") {
     if (!confirm(`♻️ REEMPLAZAR TODO\n\nVas a sustituir tus ${_DATOS_TIPOS[p.tipo].titulo.toLowerCase()} actuales por los del archivo.\n\nAntes se descargará un respaldo automático de todo, por si te arrepientes.\n\n¿Continuar?`)) return;
-    try { descargarRespaldo(); } catch (e) { console.warn(e); }
+    if (!await descargarRespaldo() || !esAdminActual() || window._datosPend !== p) return;
+    if (!confirm("Comprueba que se descargó el respaldo. ¿Confirmas el reemplazo?")) return;
   }
   try {
     const msg = p.analisis.aplicar(modo);

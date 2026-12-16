@@ -51,7 +51,7 @@ async function enviarAImprimirEnPC() {
 
   const cantInput = document.getElementById("cantEtiquetas");
   const cantidad = Math.max(1, Math.min(10, parseInt(cantInput && cantInput.value, 10) || 1));
-  const etq = Object.assign({}, window.etiquetaTemporal, { cantidad });
+  const etq = Object.assign({}, window.etiquetaTemporal, { cantidad: numeroEnvases(), copias: cantidad });
   const id = "j_" + Date.now() + "_" + Math.random().toString(36).slice(2, 6);
   const ref = fcCol(COLA_COL).doc(id);
 
@@ -214,7 +214,7 @@ async function _imprimirPedido(id) {
 
 // El ticket queda en el historial una sola vez, con el operador que lo mandó
 function _registrarHistorialRemoto(etq, cantidad) {
-  etq.cantidad = cantidad;
+  if (!etq.copias) etq.cantidad = cantidad;
   if (etq.esReimpresion) return;
   if (etq.tipo === "ajuste") {
     if (typeof guardarAjusteEnHistorial === "function") guardarAjusteEnHistorial(etq);

@@ -74,6 +74,16 @@ with sync_playwright() as pw:
       verificar(estSucursal.options.length === 1, 'reportes locales');
       login('admin', {esAdmin:true});
       verificar(visibles().length === 9, 'administrador');
+      const antigua = {tipo:'igualacion', tamano:'CUBETA (19 LT)'};
+      const tinta = {oz_litro:1, oz_cubeta:20};
+      verificar(ozCubeta(antigua, tinta) === 19, 'cubeta antigua');
+      verificar(ozCubeta({}, tinta) === 20, 'conservar catálogo');
+      verificar(ozCubeta(antigua, {...tinta, oz_cubeta:19}) === 19, 'cubeta actual');
+      localStorage.removeItem('fc_conv_db');
+      await idbSet('fc_conv_db', JSON.stringify([{codigo:'DEMO'}]));
+      const copia = await crearRespaldoLocal('shagun');
+      verificar(JSON.parse(copia.fc_conv_db)[0].codigo === 'DEMO' &&
+                copia.sucursalId === 'shagun', 'catálogo en IndexedDB');
       // Sistema de archivos temporal del contexto aislado de Chromium.
       const dir = await navigator.storage.getDirectory();
       await carpetaDrive(dir);

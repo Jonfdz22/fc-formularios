@@ -110,6 +110,7 @@ function parsearCantidad(texto) {
     }
     m = parte.match(/^(\d+(?:\.\d+)?)\s*\/\s*(\d+)$/);
     if (m) {
+      if (!Number(m[2])) return null;
       total128 += (parseFloat(m[1]) / parseFloat(m[2])) * 128;
       continue;
     }
@@ -248,7 +249,7 @@ const _cacheTonoModelo = new WeakMap();
 function obtenerTonoEstimado(formula) {
   if (!formula) return { hex: '1E293B', esReal: false, etiqueta: 'Sin tono' };
   const rawRgb = String(formula.rgb || '').replace('#', '').trim();
-  const rgbValido = /^[0-9a-f]{6}$/i.test(rawRgb) && rawRgb.toUpperCase() !== '000000';
+  const rgbValido = /^[0-9a-f]{6}$/i.test(rawRgb) && (formula.rgb_manual === true || rawRgb !== '000000');
   const esPropia = !!formula.id && String(formula.id).startsWith('fp_');
   const marca = String(formula.marca || '').toUpperCase();
   // El RGB guardado solo es confiable en Sherwin-Williams (y si el usuario lo escribió a mano en una propia).
@@ -366,3 +367,13 @@ function obtenerEstiloTinta(nombreTinta) {
   return { bg: '#1e293b', text: '#ffffff', border: '#334155', dot: '#94a3b8' };
 }
 
+
+// Igualar antes calculaba la cubeta de 19 L con un factor de 20.
+// Corregir solo al leer, sin modificar el catálogo ni acumular ajustes.
+function ozCubeta(f, c) {
+  if (f.tipo === "igualacion" && /CUBETA/i.test(f.tamano) &&
+      c.oz_litro > 0 && Math.abs(c.oz_cubeta - c.oz_litro * 20) < 1e-8) {
+    return c.oz_litro * 19;
+  }
+  return c.oz_cubeta;
+}

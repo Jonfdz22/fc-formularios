@@ -176,24 +176,31 @@ async function empujar(k, todo = false) {
     data: { borrado: true, t: Date.now(), por, act: firebase.firestore.FieldValue.serverTimestamp() }
   }));
 
-  // Se marca como enviado de inmediato; si la nube lo rechaza se reintenta en el siguiente guardado
-  ops.forEach(o => { if (o.borrar) delete known[o.id]; else known[o.id] = o.hash; });
-  _guardarKnown(k);
-
   for (let i = 0; i < ops.length; i += SYNC_MAX_BATCH) {
     const lote = ops.slice(i, i + SYNC_MAX_BATCH);
+    if (!SYNC.activo || known !== SYNC.known[k]) throw Error("Cambió la sesión");
     const batch = fcDb.batch();
     lote.forEach(o => batch.set(fcColSync(c).doc(o.id), o.data));
-    batch.commit().catch(err => {
+    // Reservar solo este lote en memoria y persistir al confirmar.
+    lote.forEach(o => { if (o.borrar) delete known[o.id]; else known[o.id] = o.hash; });
+    try {
+      await batch.commit();
+      if (known === SYNC.known[k] && SYNC.activo) _guardarKnown(k);
+    } catch (err) {
+      if (known !== SYNC.known[k] || !SYNC.activo) throw err;
       console.warn("La nube rechazó el envío:", k, err && err.code);
-      lote.forEach(o => { if (!o.borrar) delete known[o.id]; });
+      lote.forEach(o => {
+        if (o.borrar && !(o.id in known)) known[o.id] = "pendiente";
+        if (!o.borrar && known[o.id] === o.hash) delete known[o.id];
+      });
       _guardarKnown(k);
       _estadoNube("⚠️ No se pudo enviar a la nube: " + (err && err.code ? err.code : "error"));
       if (k === "agregadas" && !SYNC._avisoAgregadas) {
         SYNC._avisoAgregadas = true;
         alert("⚠️ La fórmula agregada al catálogo NO se pudo subir a la nube (" + (err && err.code ? err.code : "error") + ").\n\nSolo se ve en este aparato. Revisa las reglas de Firebase (colección catalogoAgregado) y luego pulsa Config → 🔄 Revisar fórmulas agregadas.");
       }
-    });
+      throw err;
+    }
   }
   return { escritos: escribir.length, borrados: borrar.length };
 }
@@ -650,6 +657,7 @@ async function subirCatalogoNube() {
 
 async function subirDatosANube() {
   if (typeof esAdminActual === "function" && !esAdminActual()) return alert("Solo el administrador puede hacer esto.");
+  if (!SYNC.activo || !fcDb || !navigator.onLine) return alert("Espera a tener conexión con la nube.");
   const nCli = (window.CLIENTES || []).length;
   const nFp = (window.FORMULAS_PROPIAS || []).length;
   const desde = Date.now() - SYNC_VENTANA_HISTORIAL_DIAS * 86400000;

@@ -521,15 +521,16 @@ function verFormulasCliente(ref) {
   // También buscar preparaciones del historial para rescatar colores que no estén en propias
   (window.HISTORIAL_PREP || []).forEach(h => {
     if (esDeCli(h)) {
-      const key = `${h.codigo}-${h.nombre}`;
+      const key = JSON.stringify([h.codigo,h.nombre,h.base,h.tamano,h.tipo_pintura,h.producto,h.formula]);
       if (!codigosVistos.has(key) && !codigosVistos.has(h.codigo)) {
         codigosVistos.add(key);
         formulasCliente.push({
+          id: h.formulaId, tamano: h.tamano, maquina: h.maquina, marca: h.marca,
           codigo: h.codigo || "S/C",
           nombre: h.nombre || "Color preparado",
           producto: h.producto || "SUPER KEM-TONE",
           base_color: h.base || "EXTRA WHITE",
-          tipo_pintura: h.linea || "ARQUITECTONICA",
+          tipo_pintura: h.tipo_pintura || h.linea || "",
           formula: h.formula || "",
           cliente: h.cliente,
           fecha: h.fecha,
@@ -703,15 +704,19 @@ function prepararFormulaDirecta(idxModal) {
   setVal("prepFiltroBase", "TODAS");
   setVal("prepFiltroMarca", "TODAS");
   if (typeof actualizarResumenPrepFiltros === "function") actualizarResumenPrepFiltros();
+  setVal("prepProducto", "");
   setVal("prepBuscar", codigo);
   if (typeof buscarParaPreparar === "function") buscarParaPreparar();
 
   const hits = window.busquedaActual || [];
-  let idx = hits.findIndex(x => fSel.id && x.id === fSel.id);
-  if (idx < 0) idx = hits.findIndex(x => x.codigo === fSel.codigo && normalizar(x.nombre) === normalizar(fSel.nombre));
-  if (idx < 0 && hits.length) idx = 0;
-  if (idx < 0) return;
-
+  const opciones = hits.filter(x => fSel.id ? x.id === fSel.id :
+    normalizar(x.codigo) === normalizar(codigo) && normalizar(x.nombre) === normalizar(fSel.nombre) &&
+    (!fSel.marca || x.marca === fSel.marca) && (!fSel.tipo_pintura || x.tipo_pintura === fSel.tipo_pintura) &&
+    (!fSel.base_color || x.base_color === fSel.base_color));
+  if (opciones.length !== 1 || (fSel._dbIndex === -1 && !fSel.tamano)) {
+    return alert("No se pudo identificar la presentación original. Selecciona manualmente la fórmula, línea y tamaño.");
+  }
+  const idx = hits.indexOf(opciones[0]);
   aplicarSugerenciaPreparar(idx, fSel);
   const det = document.getElementById("detalle-" + idx);
   if (det && det.scrollIntoView) setTimeout(() => det.scrollIntoView({ behavior: "smooth", block: "start" }), 50);

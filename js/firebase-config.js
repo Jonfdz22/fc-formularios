@@ -1,4 +1,4 @@
-const FC_VERSION = "1.37";
+const FC_VERSION = "1.37.1";
 const FC_REV = 0;   // sube con cada arreglo que NO cambia el número de versión visible
 const FC_BUILD = "v" + FC_VERSION + " · Ajustes por cuenta y sucursal";
 /* ==========================================================================

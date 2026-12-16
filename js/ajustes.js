@@ -8,6 +8,7 @@ function puedeAjustar(k) {
 }
 
 function actualizarAjustes() {
+  cambiarSesionMezcla();
   document.querySelectorAll("[data-ajuste]").forEach(el => {
     el.hidden = !puedeAjustar(el.dataset.ajuste);
     if (el.hidden) el.open = false;

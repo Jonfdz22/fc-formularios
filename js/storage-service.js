@@ -450,6 +450,27 @@ async function respaldarEnGoogleDrive() {
 
     if (!esAdminActual() || uid !== FC_AUTH.user.uid || sid !== sucursalTrabajo() ||
         (localStorage.getItem("fc_data_sucursal") || "shagun") !== sid) throw Error("Espera a que termine de cargar tu sucursal.");
+    const respaldo = await crearRespaldoLocal(sid);
+    const ahora = new Date();
+    const p = (n) => String(n).padStart(2, "0");
+    const nombreArchivo = `RELMA_Respaldo_${sid}_${ahora.getFullYear()}-${p(ahora.getMonth()+1)}-${p(ahora.getDate())}_${p(ahora.getHours())}-${p(ahora.getMinutes())}-${p(ahora.getSeconds())}_${crypto.randomUUID()}.json`;
+
+    const fileHandle = await directorioDriveHandle.getFileHandle(nombreArchivo, { create: true });
+    const writable = await fileHandle.createWritable();
+    const contenido = JSON.stringify(respaldo);
+    await writable.write(contenido);
+    await writable.close();
+
+    if (await (await fileHandle.getFile()).text() !== contenido) throw Error("La copia en disco no coincide.");
+    alert("Copia local verificada. Confirma la subida en Drive para escritorio.\n" + nombreArchivo);
+  } catch (err) {
+    console.error("Error al respaldar en Drive:", err);
+    alert("Error al escribir el respaldo en la carpeta: " + err.message);
+  }
+}
+
+async function crearRespaldoLocal(sid) {
+    const uid = FC_AUTH.user.uid;
     const respaldo = { sucursalId: sid };
     const claves = [
       "fc_conv_db", "fc_hist_prep", "fc_contador", "fc_tema", "fc_tab_order",
@@ -471,45 +492,29 @@ async function respaldarEnGoogleDrive() {
       fc_formulas_propias:window.FORMULAS_PROPIAS, fc_clientes:window.CLIENTES})) {
       if (Array.isArray(v) && (v.length || !respaldo[k])) respaldo[k] = JSON.stringify(v);
     }
-    const ahora = new Date();
-    const p = (n) => String(n).padStart(2, "0");
-    const nombreArchivo = `RELMA_Respaldo_${sid}_${ahora.getFullYear()}-${p(ahora.getMonth()+1)}-${p(ahora.getDate())}_${p(ahora.getHours())}-${p(ahora.getMinutes())}-${p(ahora.getSeconds())}_${crypto.randomUUID()}.json`;
-
-    const fileHandle = await directorioDriveHandle.getFileHandle(nombreArchivo, { create: true });
-    const writable = await fileHandle.createWritable();
-    const contenido = JSON.stringify(respaldo);
-    await writable.write(contenido);
-    await writable.close();
-
-    if (await (await fileHandle.getFile()).text() !== contenido) throw Error("La copia en disco no coincide.");
-    alert("Copia local verificada. Confirma la subida en Drive para escritorio.\n" + nombreArchivo);
-  } catch (err) {
-    console.error("Error al respaldar en Drive:", err);
-    alert("Error al escribir el respaldo en la carpeta: " + err.message);
-  }
+    if (!esAdminActual() || FC_AUTH.user.uid !== uid || sucursalTrabajo() !== sid ||
+        (localStorage.getItem("fc_data_sucursal") || "shagun") !== sid) throw Error("Espera a que cargue la sucursal.");
+    return respaldo;
 }
 
-function descargarRespaldo() {
-  if (!esAdminActual()) return;
-  const respaldo = {};
-  const claves = [
-    "fc_conv_db", "fc_hist_prep", "fc_contador", "fc_tema", "fc_tab_order",
-    "fc_logo_base64", "fc_size_contador", "fc_size_producto", "fc_size_color",
-    "fc_formulas_propias", "fc_formulas_agregadas", "fc_equivalencias", "fc_clientes"
-  ];
-
-  claves.forEach(clave => {
-    const valor = localStorage.getItem(clave);
-    if (valor !== null) respaldo[clave] = valor;
-  });
-
-  const dataStr = "data:text/json;charset=utf-8," + encodeURIComponent(JSON.stringify(respaldo, null, 2));
+async function descargarRespaldo() {
+  if (!esAdminActual()) return false;
+  try {
+  const respaldo = await crearRespaldoLocal(sucursalTrabajo());
+  const blob = new Blob([JSON.stringify(respaldo)], {type:"application/json"});
+  const dataStr = URL.createObjectURL(blob);
   const downloadAnchor = document.createElement('a');
   downloadAnchor.setAttribute("href", dataStr);
   downloadAnchor.setAttribute("download", `Respaldo_RELMA_${new Date().toISOString().split('T')[0]}.json`);
   document.body.appendChild(downloadAnchor);
   downloadAnchor.click();
   downloadAnchor.remove();
+  setTimeout(() => URL.revokeObjectURL(dataStr), 60000);
+  return true;
+  } catch (err) {
+    alert("No se pudo crear el respaldo: " + err.message);
+    return false;
+  }
 }
 
 function restaurarRespaldo(event) {

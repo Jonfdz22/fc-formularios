@@ -219,7 +219,8 @@ function buscarSWDebounced() {
 /* ==================== BÚSQUEDA PARA PREPARAR ==================== */
 
 function buscarParaPreparar() {
-  window.emeraldContexto = null;
+  window.busquedaActual = [];
+  if (window.prepTemporal?.prefix !== 'em-') window.prepTemporal = null;
   const q = document.getElementById('prepBuscar')?.value.trim() || '';
   const origen = document.getElementById('prepFiltroOrigen')?.value || 'TODOS';
   const base = document.getElementById('prepFiltroBase')?.value || 'TODAS';
@@ -232,7 +233,9 @@ function buscarParaPreparar() {
 
   if (!q && origen === 'PROPIAS') {
     hits = fuente
-      .filter(f => f.esPropia)
+      .filter(f => f.esPropia &&
+        (base === 'TODAS' || (f.tipo_pintura || f.linea || 'BASE AGUA') === base) &&
+        (brand === 'TODAS' || (f.marca || 'SHERWIN WILLIAMS') === brand))
       .slice(0, 100);
   } else if (!q) {
     if (cont) cont.innerHTML = '<p class="small-note">Escribe un código o nombre para buscar, o selecciona <b>"⭐ Solo Fórmulas Propias"</b> para ver tus creaciones.</p>';
@@ -579,7 +582,7 @@ function verFormulaPreparar(index, unidad, cap, prefix = "") {
   cols.forEach(c => {
     let oz = 0;
     if (unidad === 'LITRO') oz = c.oz_litro;
-    else if (unidad === 'CUBETA') oz = c.oz_cubeta;
+    else if (unidad === 'CUBETA') oz = ozCubeta(f, c);
     else if (unidad === 'CUSTOM') oz = (c.oz_galon / 4) * cap;
     else oz = c.oz_galon;
 
@@ -649,7 +652,7 @@ async function prepararEImprimir(index, prefix = "") {
   (f.colorantes || []).forEach(c => {
     let oz = 0;
     if (window.prepTemporal.unidad === 'LITRO') oz = c.oz_litro;
-    else if (window.prepTemporal.unidad === 'CUBETA') oz = c.oz_cubeta;
+    else if (window.prepTemporal.unidad === 'CUBETA') oz = ozCubeta(f, c);
     else if (window.prepTemporal.unidad === 'CUSTOM') oz = (c.oz_galon / 4) * window.prepTemporal.cap;
     else oz = c.oz_galon;
 
@@ -681,6 +684,7 @@ async function prepararEImprimir(index, prefix = "") {
     imprimirFormula: incluirFormula,
     tipo: "preparacion",
     marca: f.marca || "SHERWIN WILLIAMS",
+    formulaId: f.id || "", tipo_pintura: f.tipo_pintura || f.linea || "", maquina,
     esEmerald: esEmerald,
     codigoSnap: esEmerald ? f.codigo : null,
     nombreSnap: esEmerald ? f.nombre : null,
@@ -726,20 +730,43 @@ async function prepararEImprimir(index, prefix = "") {
 
 /* ==================== CONVERTIDOR ==================== */
 
+let conversionVigente = "";
+function firmaConversion() {
+  return JSON.stringify(["capOrigen","capDestino","capOrigenCustom","capDestinoCustom","entradaConv","maquinaConv","convExacto","convMostrarML"].map(id => {
+    const campo = document.getElementById(id);
+    return campo.type === "checkbox" ? campo.checked : campo.value;
+  }));
+}
+function invalidarConversion() {
+  conversionVigente = "";
+  document.getElementById("panelDatosEtiquetaConv").style.display = "none";
+  document.getElementById("salidaConv").textContent = "";
+  let mostrar = false;
+  for (const id of ["capOrigen","capDestino"]) {
+    const otro = document.getElementById(id).value === "custom";
+    document.getElementById(id+"Custom").parentElement.hidden = !otro;
+    mostrar ||= otro;
+  }
+  document.getElementById("customCapFila").classList.toggle("oculto", !mostrar);
+}
+for (const id of ["capOrigen","capDestino","capOrigenCustom","capDestinoCustom","entradaConv","maquinaConv","convExacto","convMostrarML"]) {
+  document.getElementById(id).addEventListener("input", invalidarConversion);
+}
 function ejecutarConversion() {
+  invalidarConversion();
   const capOrigenEl = document.getElementById("capOrigen");
   const capDestinoEl = document.getElementById("capDestino");
-  const capOrigen = capOrigenEl.value === "custom" ? (parseFloat(document.getElementById("capOrigenCustom").value) || 1) : Number(capOrigenEl.value);
-  const capDestino = capDestinoEl.value === "custom" ? (parseFloat(document.getElementById("capDestinoCustom").value) || 1) : Number(capDestinoEl.value);
+  const capOrigen = capOrigenEl.value === "custom" ? Number(document.getElementById("capOrigenCustom").value) : Number(capOrigenEl.value);
+  const capDestino = capDestinoEl.value === "custom" ? Number(document.getElementById("capDestinoCustom").value) : Number(capDestinoEl.value);
   const maquina = Number(document.getElementById("maquinaConv").value);
   const esExacto = document.getElementById("convExacto").checked;
   const mostrarML = document.getElementById("convMostrarML").checked;
   const texto = (document.getElementById("entradaConv").value || "").trim();
 
-  const customCapFila = document.getElementById("customCapFila");
-  if (customCapFila) {
-    customCapFila.style.display = (capOrigenEl.value === "custom" || capDestinoEl.value === "custom") ? "flex" : "none";
-  }
+  if (![capOrigen,capDestino].every(n => Number.isFinite(n) && n > 0)) return alert("Indica capacidades positivas en litros.");
+  const destino = document.getElementById("convTamano");
+  destino.replaceChildren(new Option(capDestino + " LT", String(capDestino)));
+  destino.disabled = true;
 
   const salidaConv = document.getElementById("salidaConv");
   if (!texto) {
@@ -750,11 +777,11 @@ function ejecutarConversion() {
   const out = [];
   texto.split("\n").filter(l => l.trim()).forEach(linea => {
     const partes = linea.split(/[|=]/);
-    if (partes.length < 2) return;
+    if (partes.length < 2 || !partes[0].trim()) { out.push("ERROR: " + linea); return; }
     const tinta = partes[0].trim();
     const cant = partes.slice(1).join("=").trim();
     const total128 = parsearCantidad(cant);
-    if (total128 === null) {
+    if (!Number.isFinite(total128) || total128 <= 0) {
       out.push(tinta + " = ERROR");
       return;
     }
@@ -769,6 +796,7 @@ function ejecutarConversion() {
 
   const panelDatos = document.getElementById("panelDatosEtiquetaConv");
   if (panelDatos && out.length > 0 && !out.some(l => l.includes("ERROR"))) {
+    conversionVigente = firmaConversion();
     panelDatos.style.display = "block";
   }
 }
@@ -784,7 +812,7 @@ function cargarFormulaSW(unidad, index) {
   (formula.colorantes || []).forEach(c => {
     let oz = 0;
     if (unidad === 'LITRO') oz = c.oz_litro;
-    else if (unidad === 'CUBETA') oz = c.oz_cubeta;
+    else if (unidad === 'CUBETA') oz = ozCubeta(formula, c);
     else oz = c.oz_galon;
 
     const total128 = oz * 128;
@@ -811,7 +839,6 @@ function cargarFormulaSW(unidad, index) {
     document.getElementById("convNombre").value = formula.nombre;
     document.getElementById("convMarca").value = formula.marca || "SHERWIN WILLIAMS";
     document.getElementById("convBase").value = formula.tipo_pintura === "BASE SOLVENTE" ? "BASE SOLVENTE" : "BASE AGUA";
-    document.getElementById("convTamano").value = unidad === 'LITRO' ? "1" : (unidad === 'GALON' ? "4" : "19");
   }
   ejecutarConversion();
 }
@@ -822,6 +849,7 @@ async function generarEtiquetaDirectoDesdeConversor() {
   const marca = document.getElementById("convMarca").value;
   const base = document.getElementById("convBase").value;
   const productoSel = document.getElementById("convProducto")?.value.trim().toUpperCase() || "";
+  if (conversionVigente !== firmaConversion()) return alert("Vuelve a convertir antes de continuar.");
   const tamano = parseFloat(document.getElementById("convTamano").value);
   const comentarios = document.getElementById("convComentarios").value.trim();
   const textoFormula = document.getElementById("salidaConv").textContent.trim();
@@ -887,6 +915,7 @@ function guardarEnHistorialConv() {
   const marca = document.getElementById("convMarca").value;
   const base = document.getElementById("convBase").value;
   const producto = document.getElementById("convProducto")?.value.trim().toUpperCase() || "SIN PRODUCTO";
+  if (conversionVigente !== firmaConversion()) return alert("Vuelve a convertir antes de continuar.");
   const tamano = parseFloat(document.getElementById("convTamano").value);
   const comentarios = document.getElementById("convComentarios").value.trim();
   const textoFormula = document.getElementById("salidaConv").textContent.trim();
@@ -941,12 +970,12 @@ function llenarDatalistComparar() {
     const tipo = f.tipo_pintura || f.linea || 'BASE AGUA';
     const tipoLimpio = String(tipo).replace('BASE ', '');
     const baseColor = f.base_color || f.base || 'EXTRA WHITE';
-    const keyUnica = `${f.codigo}-${baseColor}-${tipo}`;
+    const keyUnica = `${f.codigo}-${baseColor}-${tipo}-${f.marca}`;
 
     if (!opcionesAgregadas.has(keyUnica)) {
       opcionesAgregadas.add(keyUnica);
       const opt = document.createElement("option");
-      opt.value = `${f.codigo} - ${baseColor} - ${tipoLimpio}`;
+      opt.value = `${f.codigo} - ${baseColor} - ${tipoLimpio} - ${f.marca || "SHERWIN WILLIAMS"}`;
       opt.label = f.nombre || f.codigo;
       dl.appendChild(opt);
     }
@@ -957,6 +986,16 @@ function buscarFormulaPorTexto(query, filtroBase = 'TODAS', filtroMarca = 'TODAS
   const parts = String(query).split(/\s+-\s+/).map(x => x.trim()).filter(Boolean);
   const q = parts[0] || String(query);
   const qBase = parts[1] || '';
+  if (parts.length >= 3) {
+    const exactas = window.DATABASE_SW.filter(f =>
+      normalizar(f.codigo) === normalizar(q) &&
+      normalizar(f.base_color || f.base || 'EXTRA WHITE') === normalizar(qBase) &&
+      normalizar(String(f.tipo_pintura || f.linea || 'BASE AGUA').replace('BASE ', '')) === normalizar(parts[2]) &&
+      (!parts[3] || normalizar(f.marca || 'SHERWIN WILLIAMS') === normalizar(parts[3])) &&
+      (filtroBase === 'TODAS' || f.tipo_pintura === filtroBase) &&
+      (filtroMarca === 'TODAS' || (f.marca || 'SHERWIN WILLIAMS') === filtroMarca));
+    return exactas.length === 1 ? exactas[0] : null;
+  }
 
   return (window.DATABASE_SW || [])
     .map(f => ({ f, score: coincidenciaTexto(f, q) }))
@@ -1120,7 +1159,7 @@ function hacerComparacion() {
   if (cont) cont.innerHTML = "";
   if (contDif) contDif.innerHTML = "";
 
-  if (formulas.length < 2) {
+  if (formulas.length !== llenos.length) {
     if (cont) cont.innerHTML = `<p style="color:var(--alerta); grid-column: 1/-1;">No se encontraron suficientes fórmulas. Verifica los códigos o nombres.</p>`;
     return;
   }
@@ -1145,7 +1184,7 @@ function hacerComparacion() {
     (f.colorantes || []).forEach(c => {
       let oz = 0;
       if (tamano === 1) oz = c.oz_litro;
-      else if (tamano === 19) oz = c.oz_cubeta;
+      else if (tamano === 19) oz = ozCubeta(f, c);
       else oz = c.oz_galon;
 
       const total128 = oz * 128;
@@ -1189,7 +1228,7 @@ function hacerComparacion() {
     const cRef = (fRef.colorantes || []).find(x => x.tinta === tinta);
     let valRef = 0;
     if (cRef) {
-      let ozRef = tamano === 1 ? cRef.oz_litro : (tamano === 19 ? cRef.oz_cubeta : cRef.oz_galon);
+      let ozRef = tamano === 1 ? cRef.oz_litro : (tamano === 19 ? ozCubeta(fRef, cRef) : cRef.oz_galon);
       valRef = ozRef * 128;
     }
     difHTML += `<td style="${valRef < 0.1 ? 'color:var(--alerta)' : ''}">${valRef < 0.1 ? 'N/A' : formatearOZConMaquina(valRef, maquinaRef, false)}</td>`;
@@ -1200,7 +1239,7 @@ function hacerComparacion() {
       const c = (f.colorantes || []).find(x => x.tinta === tinta);
       let val = 0;
       if (c) {
-        let ozF = tamano === 1 ? c.oz_litro : (tamano === 19 ? c.oz_cubeta : c.oz_galon);
+        let ozF = tamano === 1 ? c.oz_litro : (tamano === 19 ? ozCubeta(f, c) : c.oz_galon);
         val = ozF * 128;
       }
 
@@ -1365,7 +1404,7 @@ function aplicarFiltrosHistorial() {
       matchBase = hLinea.includes(b) || hBase.includes(b);
     }
 
-    let matchTam = (tam === "TODOS") || (h.tamano && h.tamano.includes(tam));
+    let matchTam = (tam === "TODOS") || (h.tamano && parseFloat(String(h.tamano).replace(',', '.').match(/\d+(?:\.\d+)?/)?.[0]) === parseFloat(tam));
     return matchTexto && matchTipo && matchFecha && matchProd && matchMarca && matchBase && matchTam && matchCliente;
   });
 
@@ -1575,7 +1614,7 @@ function actualizarDashboard() {
   const today = new Date();
   today.setHours(0, 0, 0, 0);
 
-  const hToday = hist.filter(h => h.timestamp && new Date(h.timestamp) >= today && h.tipo !== 'conversion').length;
+  const hToday = hist.filter(h => h.timestamp && new Date(h.timestamp).toDateString() === today.toDateString() && (!h.tipo || h.tipo === 'preparacion')).length;
   const marcas = new Set((window.DATABASE_SW || []).map(f => f.marca || 'SHERWIN WILLIAMS'));
 
   const elTot = document.getElementById('dashTotalFormulas');
@@ -1593,7 +1632,7 @@ function actualizarDashboard() {
     ds.innerHTML = `
       <div class="system-row"><span>Catálogo local</span><b class="${total ? 'system-ok' : 'system-warn'}">${total ? 'Cargado (' + total.toLocaleString() + ')' : 'Sin cargar'}</b></div>
       <div class="system-row"><span>Historial de tickets</span><b class="system-ok">${hist.length.toLocaleString()} registros</b></div>
-      <div class="system-row"><span>Dispositivo actual</span><b>${esMovil() ? 'Móvil · Consulta y vista previa' : 'PC · Impresión DYMO activa'}</b></div>
+      <div class="system-row"><span>Dispositivo actual</span><b>${esMovil() ? 'Móvil · Consulta y vista previa' : 'PC · DYMO se verifica al imprimir'}</b></div>
       <div class="system-row"><span>Conexión de red</span><b class="${navigator.onLine ? 'system-ok' : 'system-warn'}">${navigator.onLine ? 'En línea' : 'Sin conexión (Modo Offline PWA)'}</b></div>
     `;
   }
