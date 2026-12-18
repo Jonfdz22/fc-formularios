@@ -401,6 +401,7 @@ function guardarIgualacionComoFormula() {
   };
 
   if (!Array.isArray(window.FORMULAS_PROPIAS)) window.FORMULAS_PROPIAS = [];
+  if (formulaRepetida(nuevaFormula)) return;
   window.FORMULAS_PROPIAS.unshift(nuevaFormula);
   guardarEnStorage("fc_formulas_propias", window.FORMULAS_PROPIAS);
 

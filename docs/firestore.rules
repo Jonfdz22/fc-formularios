@@ -107,23 +107,56 @@ service cloud.firestore {
       allow write: if admin();
     }
 
-    // Fórmulas propias que una sucursal comparte con todas: cualquier usuario activo lee y escribe
+    // Fórmulas propias que una sucursal comparte con todas: lectura activa y edición autorizada
     match /formulasCompartidas/{id} {
       allow read: if activo();
-      allow write: if activo();
+      allow create, update: if activo() && accion('editar');
+    }
+
+    // Consultar registros de la tienda sigue siendo necesario para preparar e imprimir.
+    // Las bajas usan un documento marcador. Nunca se permite borrado físico desde el cliente.
+    function accion(k) { return admin() || (activo() && k in miPerfil().get('ajustes', [])); }
+    function alta() {
+      return request.resource.data.d is string && request.resource.data.get('borrado',false) == false;
+    }
+    function baja() {
+      return request.resource.data.get('borrado',false) == true && accion('eliminar');
+    }
+    function cambio() {
+      return baja() || (alta() && (admin() ||
+        (resource.data.get('borrado',false) == false &&
+          (accion('editar') || request.resource.data.d == resource.data.d))));
     }
 
     // ===== Datos de SHAGÚN (siguen en las colecciones de siempre) =====
-    match /clientes/{id}        { allow read: if veSuc('shagun'); allow write: if escribeSuc('shagun'); }
-    match /formulasPropias/{id} { allow read: if veSuc('shagun'); allow write: if escribeSuc('shagun'); }
-    match /historial/{id}       { allow read: if veSuc('shagun'); allow write: if escribeSuc('shagun'); }
+    match /clientes/{id} {
+      allow read: if veSuc('shagun');
+      allow create: if escribeSuc('shagun') && (alta() || baja());
+      allow update: if escribeSuc('shagun') && cambio();
+    }
+    match /formulasPropias/{id} {
+      allow read: if veSuc('shagun');
+      allow create: if escribeSuc('shagun') && (alta() || baja());
+      allow update: if escribeSuc('shagun') && cambio();
+    }
+    match /historial/{id} {
+      allow read: if veSuc('shagun');
+      allow create: if escribeSuc('shagun') && (alta() || baja());
+      allow update: if escribeSuc('shagun') && cambio();
+    }
     match /contadores/{doc}     { allow read: if veSuc('shagun'); allow write: if escribeSuc('shagun'); }
     match /colaImpresion/{id}   { allow read: if veSuc('shagun'); allow write: if escribeSuc('shagun'); }
 
     // ===== Datos de las DEMÁS sucursales: sucursales/{id}/{coleccion}/{doc} =====
     match /sucursales/{sid}/{col}/{id} {
       allow read: if veSuc(sid);
-      allow write: if escribeSuc(sid);
+      allow create: if escribeSuc(sid) &&
+        (col in ['contadores','colaImpresion'] ||
+          (col in ['clientes','formulasPropias','historial'] && (alta() || baja())));
+      allow update: if escribeSuc(sid) &&
+        (col in ['contadores','colaImpresion'] ||
+          (col in ['clientes','formulasPropias','historial'] && cambio()));
+      allow delete: if escribeSuc(sid) && col == 'colaImpresion';
     }
   }
 }

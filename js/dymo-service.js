@@ -492,7 +492,7 @@ async function dispararDYMOOriginal() {
       if (window.etiquetaTemporal.tipo === "ajuste") {
         if (typeof guardarAjusteEnHistorial === 'function') guardarAjusteEnHistorial(window.etiquetaTemporal);
       } else {
-        window.HISTORIAL_PREP.unshift(window.etiquetaTemporal);
+        insertarTicketUnico(window.etiquetaTemporal);
         guardarEnStorage("fc_hist_prep", window.HISTORIAL_PREP);
       }
     }
@@ -530,7 +530,7 @@ async function usarImpresionNormal() {
     if (window.etiquetaTemporal.tipo === "ajuste") {
       if (typeof guardarAjusteEnHistorial === 'function') guardarAjusteEnHistorial(window.etiquetaTemporal);
     } else {
-      window.HISTORIAL_PREP.unshift(window.etiquetaTemporal);
+      insertarTicketUnico(window.etiquetaTemporal);
       guardarEnStorage("fc_hist_prep", window.HISTORIAL_PREP);
     }
   }

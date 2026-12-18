@@ -949,7 +949,7 @@ function guardarEnHistorialConv() {
     timestamp: ahora.getTime()
   };
 
-  window.HISTORIAL_PREP.unshift(registro);
+  insertarTicketUnico(registro);
   guardarEnStorage("fc_hist_prep", window.HISTORIAL_PREP);
 
   inicializarFiltrosHistorial();
@@ -1639,12 +1639,13 @@ function eliminarRegistroHistorial(i) {
   if (!h) return;
   if (!confirm(`¿Eliminar el ticket ${h.contador || 'sin número'} del historial?`)) return;
 
-  window.HISTORIAL_PREP.splice(i, 1);
+  return enviarPapelera("historial",[h],()=>{
+  window.HISTORIAL_PREP.splice(window.HISTORIAL_PREP.indexOf(h), 1);
   guardarEnStorage("fc_hist_prep", window.HISTORIAL_PREP);
   inicializarFiltrosHistorial();
   aplicarFiltrosHistorial();
   actualizarDashboard();
-  mostrarToast('Registro eliminado del historial');
+  });
 }
 
 /* ==================== RESUMEN Y DASHBOARD ==================== */

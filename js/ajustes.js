@@ -1,5 +1,5 @@
 // Los permisos de gestión se conceden a la cuenta, nunca al operador temporal de una PC.
-const permisosAjustes = { etiquetas: "Etiquetas de la sucursal", impresora: "Impresora de este equipo", reportes: "Reportes de la sucursal" };
+const permisosAjustes = { editar:"Editar registros", eliminar:"Eliminar registros", exportar:"Exportar datos autorizados", etiquetas: "Etiquetas de la sucursal", impresora: "Impresora de este equipo", reportes: "Reportes de la sucursal" };
 function puedeAjustar(k) {
   const p = FC_AUTH.perfil;
   if (k === "catalogo") return esAdminActual() || (p?.estado === "activo" && p.pestanas?.includes("tab-config"));
@@ -9,6 +9,7 @@ function puedeAjustar(k) {
 
 function actualizarAjustes() {
   cambiarSesionMezcla();
+  actualizarSeguridad();
   document.querySelectorAll("[data-ajuste]").forEach(el => {
     el.hidden = !puedeAjustar(el.dataset.ajuste);
     if (el.hidden) el.open = false;

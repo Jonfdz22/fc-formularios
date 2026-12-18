@@ -435,15 +435,17 @@ async function seleccionarCarpetaGoogleDrive() {
   }
 }
 
-async function respaldarEnGoogleDrive() {
-  if (!esAdminActual()) return;
+async function respaldarEnGoogleDrive(automatico=false) {
+  if (!esAdminActual()) throw Error("Sesión sin permisos");
   const sid = sucursalTrabajo(), uid = FC_AUTH.user.uid;
   try {
-    const directorioDriveHandle = await obtenerHandleDrive() || await seleccionarCarpetaGoogleDrive();
+    const directorioDriveHandle = await obtenerHandleDrive() || (!automatico && await seleccionarCarpetaGoogleDrive());
+    if (!directorioDriveHandle && automatico) throw Error("Vincula la carpeta de Drive");
     if (!directorioDriveHandle) return;
     // Verificar permisos
     const permisos = await directorioDriveHandle.queryPermission({ mode: 'readwrite' });
     if (permisos !== 'granted') {
+      if (automatico) throw Error("Renueva el permiso con una copia manual");
       const req = await directorioDriveHandle.requestPermission({ mode: 'readwrite' });
       if (req !== 'granted') throw new Error("Permiso denegado para escribir en la carpeta de Google Drive.");
     }
@@ -462,23 +464,26 @@ async function respaldarEnGoogleDrive() {
     await writable.close();
 
     if (await (await fileHandle.getFile()).text() !== contenido) throw Error("La copia en disco no coincide.");
+    auditar(automatico ? "Respaldo diario" : "Respaldo manual",nombreArchivo);
+    if (automatico) return true;
     alert("Copia local verificada. Confirma la subida en Drive para escritorio.\n" + nombreArchivo);
   } catch (err) {
+    if (automatico) throw err;
     console.error("Error al respaldar en Drive:", err);
     alert("Error al escribir el respaldo en la carpeta: " + err.message);
   }
 }
 
-async function crearRespaldoLocal(sid) {
-    const uid = FC_AUTH.user.uid;
-    const respaldo = { sucursalId: sid };
-    const claves = [
+const CLAVES_RESPALDO = [
       "fc_conv_db", "fc_hist_prep", "fc_contador", "fc_tema", "fc_tab_order",
       "fc_logo_base64", "fc_size_contador", "fc_size_producto", "fc_size_color",
       "fc_formulas_propias", "fc_formulas_agregadas", "fc_equivalencias", "fc_clientes"
     ];
 
-    claves.forEach(clave => {
+async function crearRespaldoLocal(sid) {
+    const uid = FC_AUTH.user.uid;
+    const respaldo = { sucursalId: sid };
+    CLAVES_RESPALDO.forEach(clave => {
       const valor = localStorage.getItem(clave);
       if (valor !== null) respaldo[clave] = valor;
     });
@@ -494,6 +499,8 @@ async function crearRespaldoLocal(sid) {
     }
     if (!esAdminActual() || FC_AUTH.user.uid !== uid || sucursalTrabajo() !== sid ||
         (localStorage.getItem("fc_data_sucursal") || "shagun") !== sid) throw Error("Espera a que cargue la sucursal.");
+    respaldo.seguridadLocal = await idbGet("diario139:"+sid);
+    if (!esAdminActual() || FC_AUTH.user.uid !== uid || sucursalTrabajo() !== sid) throw Error("Cambió la sesión");
     return respaldo;
 }
 
@@ -523,7 +530,7 @@ function restaurarRespaldo(event) {
   if (!file) return;
 
   const reader = new FileReader();
-  reader.onload = function(e) {
+  reader.onload = async function(e) {
     try {
       const data = JSON.parse(e.target.result);
 
@@ -676,10 +683,8 @@ function restaurarRespaldo(event) {
 
       // Formato nativo FC Formularios
       if (confirm("⚠️ Esto actualizará tus datos (fórmulas, clientes, historial y configuración). ¿Estás seguro?")) {
-        Object.keys(data).forEach(clave => {
-          localStorage.setItem(clave, data[clave]);
-          idbSet(clave, data[clave]).catch(console.warn);
-        });
+        await restaurarCopiaNativa(data);
+        await cambiarDiario("Restaurar respaldo",file.name);
         // Los datos restaurados NO se suben solos a la nube: el admin usa "Subir mis datos a la nube"
         ["clientes", "propias", "historial", "agregadas", "compartidas"].forEach(k => localStorage.removeItem("fc_sync_known_" + k));
         alert("✅ Respaldo restaurado con éxito. La página se recargará.");
@@ -716,6 +721,7 @@ function obtenerFormulasSelectivas() {
 }
 
 function descargarDB_JSON(selectivo = false) {
+  if (!autorizarAccion("exportar")) return;
   const lista = selectivo ? obtenerFormulasSelectivas() : (window.DATABASE_SW || []);
   if (!lista || lista.length === 0) return alert("No hay fórmulas que coincidan con tu selección para descargar.");
   const dataStr = "data:text/json;charset=utf-8," + encodeURIComponent(JSON.stringify(lista, null, 2));
@@ -729,6 +735,7 @@ function descargarDB_JSON(selectivo = false) {
 }
 
 function exportarDBaExcel(selectivo = false) {
+  if (!autorizarAccion("exportar")) return;
   const lista = selectivo ? obtenerFormulasSelectivas() : (window.DATABASE_SW || []);
   if (!lista || lista.length === 0) return alert("No hay datos que coincidan con tu selección para exportar.");
   let csv = "Codigo,Nombre,Marca,Linea,Base,Producto,Cliente,Propia,RGB,Tintes\n";
@@ -745,6 +752,7 @@ function exportarDBaExcel(selectivo = false) {
 }
 
 function exportarExcel() {
+  if (!autorizarAccion("exportar")) return;
   if (!window.HISTORIAL_PREP || window.HISTORIAL_PREP.length === 0) return alert("No hay datos en el historial para exportar.");
   let csv = "Ticket,Tipo,Fecha,Cliente,Codigo,Color,Marca,Producto,Base,Tamano,Cantidad,Comentarios,Formula,Usuario,EsEmerald,CodigoSnap,NombreSnap\n";
 
@@ -770,8 +778,11 @@ function exportarExcel() {
   link.click();
 }
 
-function borrarDB() {
+async function borrarDB() {
+  if (!esAdminActual()) return;
   if (confirm("⚠️ ¿Estás seguro de que quieres vaciar la base de datos de fórmulas?")) {
+    if (!await descargarRespaldo() || !esAdminActual()) return;
+    auditar("Vaciar catálogo local",String(window.DATABASE_SW.length));
     window.DATABASE_SW = [];
     localStorage.removeItem("fc_conv_db");
     idbSet('fc_conv_db', '[]').catch(console.warn);
@@ -782,13 +793,13 @@ function borrarDB() {
 }
 
 function borrarHistorialPrep() {
-  if (confirm("⚠️ ¿Estás seguro de que quieres borrar TODO el historial? Esta acción no se puede deshacer.")) {
-    window.HISTORIAL_PREP = [];
-    localStorage.removeItem("fc_hist_prep");
-    idbSet('fc_hist_prep', '[]').catch(console.warn);
-    if (typeof inicializarFiltrosHistorial === 'function') inicializarFiltrosHistorial();
-    if (typeof aplicarFiltrosHistorial === 'function') aplicarFiltrosHistorial();
-    if (typeof actualizarDashboard === 'function') actualizarDashboard();
-    if (typeof mostrarToast === 'function') mostrarToast("Historial eliminado");
+  if (!esAdminActual()) return;
+  if (confirm("⚠️ ¿Estás seguro de que quieres borrar TODO el historial? Se guardará una copia en la papelera local.")) {
+    const filas=window.HISTORIAL_PREP.slice();
+    return enviarPapelera("historial",filas,()=>{
+    const quitar=new Set(filas);
+    window.HISTORIAL_PREP=window.HISTORIAL_PREP.filter(h=>!quitar.has(h));
+    guardarEnStorage("fc_hist_prep",window.HISTORIAL_PREP);
+    });
   }
 }

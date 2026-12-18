@@ -565,6 +565,7 @@ function _estGraficas(E) {
    EXCEL
    ========================================================================== */
 async function descargarExcelEstadisticas() {
+  if (!autorizarAccion("exportar")) return;
   const { desde, hasta } = estRangoPeriodo();
   const btns = document.querySelectorAll(".est-btn-desc"); btns.forEach(b => b.disabled = true);
   const aviso = document.getElementById("estEstado");
@@ -893,6 +894,7 @@ async function _estImagenADataURL(url) {
 }
 
 async function descargarPDFEstadisticas() {
+  if (!autorizarAccion("exportar")) return;
   const { desde, hasta } = estRangoPeriodo();
   const btns = document.querySelectorAll(".est-btn-desc"); btns.forEach(b => b.disabled = true);
   const aviso = document.getElementById("estEstado");

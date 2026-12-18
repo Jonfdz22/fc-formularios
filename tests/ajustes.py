@@ -91,7 +91,7 @@ with sync_playwright() as pw:
       estLlenarSucursales();
       verificar(estSucursal.options.length === 1, 'reportes locales');
       login('admin', {esAdmin:true});
-      verificar(visibles().length === 9, 'administrador');
+      verificar(visibles().length === 10, 'administrador');
       const base = {pred:{diseno:'A'}, suc:{shagun:{diseno:'B',logo:'local'}}};
       etqConfigDeNube(base);
       etqElegirAmbito('pred');

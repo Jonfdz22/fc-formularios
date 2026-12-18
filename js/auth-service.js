@@ -950,7 +950,7 @@ function renderPanelUsuarios() {
         ${u.esAdmin ? "" : `<div class="usr-sub">Encargado · permisos individuales de su sucursal</div>
         <div class="usr-pestanas">${Object.entries(permisosAjustes).map(([k,t]) =>
           `<label class="usr-check"><input type="checkbox" ${u.ajustes?.includes(k) ? "checked" : ""}
-           onchange="_actualizarUsuario('${u.uid}', {ajustes: firebase.firestore.FieldValue[this.checked ? 'arrayUnion' : 'arrayRemove']('${k}')}, 'Permisos actualizados')"> ${t}</label>`).join("")}</div>`}
+           onchange="_actualizarUsuario('${u.uid}', {ajustes: firebase.firestore.FieldValue[this.checked ? 'arrayUnion' : 'arrayRemove']('${k}')}, (this.checked ? 'Concedido · ' : 'Retirado · ') + '${k}')"> ${t}</label>`).join("")}</div>`}
         <div class="usr-sub">Permisos:</div>
         <label class="usr-check"><input type="checkbox" ${u.esAdmin ? "checked" : ""} ${principal ? "disabled" : ""}
           onchange="cambiarAdminUsuario('${u.uid}', this.checked, this)"> 🛡️ Es administrador</label>
@@ -1015,6 +1015,7 @@ function _nombreAdmin() { return FC_AUTH.perfil ? FC_AUTH.perfil.nombre : ""; }
 async function _actualizarUsuario(uid, datos, okTexto) {
   try {
     await fcDb.collection("usuarios").doc(uid).update(datos);
+    auditar("Actualizar usuario",uid+" · "+Object.keys(datos).join(", ")+" · "+(okTexto || ""));
     if (okTexto && typeof mostrarToast === "function") mostrarToast(okTexto);
   } catch (e) {
     alert(_errorES(e));
@@ -1154,6 +1155,7 @@ async function borrarUsuario(uid) {
   if (!confirm(`¿Borrar definitivamente la solicitud de ${u.nombre}?`)) return;
   try {
     await fcDb.collection("usuarios").doc(uid).delete();
+    auditar("Eliminar solicitud de usuario",uid);
     try {
       const s = await fcDb.collection("pines").doc(uid).get();
       if (s.exists && s.data().indice) await fcDb.collection("pinIndex").doc(s.data().indice).delete();

@@ -319,6 +319,7 @@ function abrirModalNuevoCliente() {
  * Abre modal para editar cliente existente
  */
 function editarCliente(id) {
+  if (!autorizarAccion("editar")) return;
   const c = obtenerClientePorId(id);
   if (!c) return;
   document.getElementById("modalClienteTitulo").textContent = "✏️ Editar Cliente";
@@ -348,6 +349,7 @@ function cerrarModalCliente() {
  */
 function guardarModalCliente() {
   const id = document.getElementById("clienteId").value.trim();
+  if (id && !autorizarAccion("editar")) return;
   const nombre = document.getElementById("clienteNombre").value.trim();
   const telefono = document.getElementById("clienteTelefono").value.trim();
   const contacto = document.getElementById("clienteContacto").value.trim();
@@ -389,6 +391,7 @@ function guardarModalCliente() {
         const r = propagarNombreCliente(window.CLIENTES[idx], nombreAnterior);
         if (r.nFormulas || r.nHist) extra = ` (nombre actualizado en ${r.nFormulas} fórmula(s) y ${r.nHist} registro(s) del historial)`;
       }
+      auditar("Editar cliente",nombreAnterior+" → "+nombre);
       mostrarToast("✅ Cliente actualizado" + extra);
     }
   } else {
@@ -426,10 +429,11 @@ function eliminarCliente(id) {
     : "";
   if (!confirm(`¿Estás seguro de eliminar al cliente "${c.nombre}"?${aviso}`)) return;
 
-  window.CLIENTES = window.CLIENTES.filter(cli => String(cli.id) !== String(id));
+  return enviarPapelera("clientes",[c],()=>{
+  window.CLIENTES = window.CLIENTES.filter(cli => cli !== c);
   persistirClientes();
   renderizarListaClientes();
-  mostrarToast("🗑️ Cliente eliminado");
+  });
 }
 
 /**

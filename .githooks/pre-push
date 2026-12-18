@@ -1,0 +1,14 @@
+#!/bin/sh
+# Probar el árbol exacto que se enviará, incluso si hay cambios sin confirmar.
+set -eu
+while read -r local_ref commit remoto_ref remoto_commit; do
+  case "$remoto_ref" in
+    refs/heads/main|refs/heads/pruebas)
+      git cat-file -e "$commit^{commit}"
+      temporal=$(mktemp -d)
+      trap 'rm -rf -- "$temporal"' EXIT
+      git archive "$commit" | tar -x -C "$temporal"
+      (cd "$temporal" && sh scripts/verificar.sh </dev/null)
+      ;;
+  esac
+done

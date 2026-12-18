@@ -64,7 +64,7 @@ Object.keys(SYNC_COLS).forEach(k => { SYNC_CLAVE_A_COL[SYNC_COLS[k].clave] = k; 
 
 const SYNC = {
   sucursal: null,
-  activo: false,
+  activo: false, listo: false, ciclo: 0, fallidas: new Set(),
   unsubs: [],
   known: {},          // { colKey: { id: hash } }
   aplicando: false,   // true mientras se guarda algo que vino de la nube
@@ -140,7 +140,7 @@ function programarEnvio(k) {
 /* ==================== ENVIAR CAMBIOS A LA NUBE ==================== */
 
 async function empujar(k, todo = false) {
-  if (!fcDb || !SYNC.activo) return { escritos: 0, borrados: 0 };
+  if (!fcDb || !SYNC.activo || !SYNC.listo) return { escritos: 0, borrados: 0 };
   const c = SYNC_COLS[k];
   const arr = c.get() || [];
   const known = SYNC.known[k] = SYNC.known[k] || {};
@@ -151,6 +151,7 @@ async function empujar(k, todo = false) {
   const presentes = new Set();
   arr.forEach(it => {
     if (!it || typeof it !== "object" || !it.id) return;
+    if (presentes.has(String(it.id))) throw Error("ID duplicado en "+k+". Revisa los registros antes de enviar.");
     presentes.add(String(it.id));
     const h = _hashItem(it);
     if (known[it.id] === h) return;
@@ -158,17 +159,19 @@ async function empujar(k, todo = false) {
     escribir.push({ id: String(it.id), item: it, hash: h });
   });
 
-  const borrar = Object.keys(known).filter(id => !presentes.has(id));
+  // Una ausencia por falta de espacio o descarga incompleta nunca autoriza una baja.
+  const borrar = Object.keys(known).filter(id => !presentes.has(id) &&
+    known[id] === "pendiente");
   if (borrar.length > 20 && borrar.length > Object.keys(known).length * 0.5) {
     const ok = confirm(`⚠️ Este cambio borraría ${borrar.length} registros de la nube para TODOS los aparatos.\n\n¿Es lo que quieres?`);
-    if (!ok) { borrar.forEach(id => delete known[id]); _guardarKnown(k); borrar.length = 0; }
+    if (!ok) return {escritos:0,borrados:0};
   }
 
   if (!escribir.length && !borrar.length) return { escritos: 0, borrados: 0 };
 
   const ops = [];
   escribir.forEach(e => ops.push({
-    id: e.id, hash: e.hash,
+    id: e.id, hash: e.hash, restaurar:known[e.id]==="restaurar",
     data: { d: JSON.stringify(e.item), t: c.ts(e.item), por, act: firebase.firestore.FieldValue.serverTimestamp() }
   }));
   borrar.forEach(id => ops.push({
@@ -187,13 +190,21 @@ async function empujar(k, todo = false) {
       lotesMovil.set(lote, known);
       requestAnimationFrame(pintarEnviosMovil);
       await batch.commit();
+      if (known === SYNC.known[k]) {
+        usoSync.enviados += lote.length;
+        if (!SYNC.fallidas.has(k)) erroresSync.delete(k);
+      }
       if (known === SYNC.known[k] && SYNC.activo) _guardarKnown(k);
     } catch (err) {
       if (known !== SYNC.known[k] || !SYNC.activo) throw err;
+      erroresSync.set(k,err.code || err.message);
       console.warn("La nube rechazó el envío:", k, err && err.code);
       lote.forEach(o => {
         if (o.borrar && !(o.id in known)) known[o.id] = "pendiente";
-        if (!o.borrar && known[o.id] === o.hash) delete known[o.id];
+        if (!o.borrar && known[o.id] === o.hash) {
+          if (o.restaurar) known[o.id]="restaurar";
+          else delete known[o.id];
+        }
       });
       _guardarKnown(k);
       _estadoNube("⚠️ No se pudo enviar a la nube: " + (err && err.code ? err.code : "error"));
@@ -216,14 +227,25 @@ function iniciarEscucha(k) {
   const c = SYNC_COLS[k];
   let ref = fcColSync(c);
   if (c.ventana) ref = ref.where("t", ">=", Date.now() - SYNC_VENTANA_HISTORIAL_DIAS * 86400000);
-  const unsub = ref.onSnapshot(snap => {
-    aplicarRemoto(k, snap.docChanges());
+  const ciclo=SYNC.ciclo;
+  SYNC.fallidas.delete(k);
+  const unsub = ref.onSnapshot({includeMetadataChanges:true},snap => {
+    if (ciclo!==SYNC.ciclo) return;
+    const cambios=snap.docChanges();
+    if (!snap.metadata.fromCache) usoSync.recibidos+=cambios.filter(ch=>!ch.doc.metadata.hasPendingWrites).length;
+    aplicarRemoto(k, cambios);
     if (!SYNC.primeraCarga[k] && !snap.metadata.fromCache) {
       SYNC.primeraCarga[k] = true;
+      erroresSync.delete(k);
+      revisarCopia();
       _estadoNube("☁️ Sincronizado");
       if (typeof estado === "function") estado("Sincronizado");
     }
   }, err => {
+    if (ciclo!==SYNC.ciclo) return;
+    SYNC.fallidas.add(k);
+    SYNC.primeraCarga[k]=false;
+    erroresSync.set(k,err.code || err.message);
     console.warn("Sync escucha:", k, err && err.code);
     if (k === "agregadas") return;   // si aún no se actualizaron las reglas de la nube, no molestar
     _estadoNube("⚠️ Sin sincronizar (" + (err && err.code ? err.code : "error") + ")");
@@ -245,12 +267,13 @@ function aplicarRemoto(k, cambios) {
     const data = ch.doc.data();
     const idx = arr.findIndex(x => x && String(x.id) === id);
 
+    if (data.borrado && known[id] === "restaurar") return;
     if (data.borrado) {
       if (idx >= 0) { arr.splice(idx, 1); hubo = true; }
       delete known[id];
       return;
     }
-    if (!data.d) return;
+    if (!data.d || known[id] === "pendiente") return;
     let item;
     try { item = JSON.parse(data.d); } catch (e) { return; }
     item.id = id;
@@ -469,7 +492,7 @@ function _repararEnviosPerdidos() {
   Object.keys(SYNC_COLS).forEach(k => {
     const c = SYNC_COLS[k], known = SYNC.known[k] || (SYNC.known[k] = {});
     if (c.ventana) (c.get() || []).forEach(it => { if (it && it.id && c.ts(it) >= corte) delete known[it.id]; });
-    else Object.keys(known).forEach(id => delete known[id]);
+    else Object.keys(known).forEach(id => { if (!["pendiente","restaurar"].includes(known[id])) delete known[id]; });
     _guardarKnown(k);
   });
   try { localStorage.setItem(flag, "1"); } catch (e) {}
@@ -477,12 +500,19 @@ function _repararEnviosPerdidos() {
 
 async function iniciarSync() {
   if (SYNC.activo || !fcDb) return;
+  const ciclo = ++SYNC.ciclo;
   SYNC.activo = true;
   SYNC.sucursal = sucursalDestino();
 
   // Esperar a que los clientes locales terminen de cargar
   for (let i = 0; i < 50 && !window.__clientesListo; i++) await new Promise(r => setTimeout(r, 100));
-  try { await prepararDatosSucursal(SYNC.sucursal); } catch (e) { console.warn("Datos de sucursal:", e); }
+  await window._respaldoListo;
+  if (ciclo!==SYNC.ciclo) return;
+  try { await prepararDatosSucursal(SYNC.sucursal); } catch (e) {
+    if (ciclo===SYNC.ciclo) { detenerSync(); _estadoNube("Error al cargar la sucursal. Vuelve a iniciar sesión."); }
+    return;
+  }
+  if (ciclo!==SYNC.ciclo) return;
 
   Object.keys(SYNC_COLS).forEach(k => {
     const c = SYNC_COLS[k];
@@ -503,14 +533,21 @@ async function iniciarSync() {
   if (reconciliarAgregadas()) refrescarVistas("agregadas");
   if (reconciliarCompartidas()) refrescarVistas("compartidas");
 
+  SYNC.listo=true;
   Object.keys(SYNC_COLS).forEach(k => iniciarEscucha(k));
   // Reintento automático: sube lo que se quedó sin enviar (por ejemplo, si antes faltaban permisos)
-  setTimeout(() => { Object.keys(SYNC_COLS).forEach(k => empujar(k).catch(() => {})); }, 4000);
+  setTimeout(() => { if (ciclo===SYNC.ciclo) Object.keys(SYNC_COLS).forEach(k => empujar(k).catch(() => {})); }, 4000);
   escucharCatalogo();
   _estadoNube("☁️ Conectando…");
 }
 
 function detenerSync() {
+  SYNC.ciclo++;
+  SYNC.listo=false;
+  SYNC.known={};
+  SYNC.fallidas.clear();
+  erroresSync.clear();
+  Object.values(SYNC.timers).forEach(clearTimeout);
   clearTimeout(_timerVistas);
   _timerVistas = null;
   vistasPendientes.clear();
@@ -672,7 +709,7 @@ async function subirCatalogoNube() {
 
 async function subirDatosANube() {
   if (typeof esAdminActual === "function" && !esAdminActual()) return alert("Solo el administrador puede hacer esto.");
-  if (!SYNC.activo || !fcDb || !navigator.onLine) return alert("Espera a tener conexión con la nube.");
+  if (!SYNC.listo || !SYNC.activo || !fcDb || !navigator.onLine) return alert("Espera a tener conexión con la nube.");
   const nCli = (window.CLIENTES || []).length;
   const nFp = (window.FORMULAS_PROPIAS || []).length;
   const desde = Date.now() - SYNC_VENTANA_HISTORIAL_DIAS * 86400000;
@@ -756,7 +793,7 @@ function pintarEnviosMovil() {
       ids.add(String(it.id));
       if (known[it.id] !== _hashItem(it)) espera.add(String(it.id));
     }
-    for (const id of Object.keys(known)) if (!ids.has(id)) espera.add(id);
+    for (const id of Object.keys(known)) if (!ids.has(id) && known[id]==="pendiente") espera.add(id);
     for (const [lote, origen] of lotesMovil) {
       if (origen === known) lote.forEach(o => espera.add(o.id));
     }

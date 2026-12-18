@@ -211,7 +211,8 @@ async function datosConfirmar() {
     if (!confirm("Comprueba que se descargó el respaldo. ¿Confirmas el reemplazo?")) return;
   }
   try {
-    const msg = p.analisis.aplicar(modo);
+    const msg = await p.analisis.aplicar(modo);
+    auditar("Importar "+p.tipo,modo);
     window._datosPend = null;
     _religarClientes();
     _refrescarTodo();
@@ -502,9 +503,9 @@ function _analizarRespaldo(texto, nombre) {
   return {
     total: 1, nuevos: 1, permitirVacio: true,
     lineas: partes,
-    aplicar(modo) {
+    async aplicar(modo) {
       if (modo === "reemplazar") {
-        Object.keys(d).filter(clave => clave !== "sucursalId").forEach(clave => { const v = typeof d[clave] === "string" ? d[clave] : JSON.stringify(d[clave]); localStorage.setItem(clave, v); idbSet(clave, v).catch(console.warn); });
+        await restaurarCopiaNativa(d);
         ["clientes", "propias", "historial"].forEach(k => localStorage.removeItem("fc_sync_known_" + k));
         setTimeout(() => location.reload(), 600);
         return "Respaldo restaurado. La página se recargará sola.";

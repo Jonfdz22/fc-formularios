@@ -2186,3 +2186,12 @@ button.version-chip { background: transparent; color: inherit; font-family: inhe
 .comparacionRGB button {margin-top:auto;white-space:normal}
 #resultadosRGB summary {cursor:pointer;color:var(--primario);padding:14px 0}
 #resultadosRGB .small-note {margin:10px 0}
+
+#seguridadLocal[hidden] { display:none!important }
+#seguridadLocal .config-content {overflow-wrap:anywhere}
+#seguridadLocal details {padding:12px 0;border-top:1px solid var(--borde)}
+#listaPapelera,#listaEventos,#resumenSync {max-height:300px;overflow:auto;white-space:pre-wrap;line-height:1.65;padding:10px 0}
+#listaPapelera p {margin:6px 0}
+body:not(.permite-editar) :is(button[onclick^="editarCliente("],button[onclick*="abrirEditarFormulaPropia("],button[onclick*="alternarCompartirPropia("]),
+body:not(.permite-eliminar) :is(button[onclick*="eliminarRegistroHistorial("],button[onclick*="eliminarCliente("],button[onclick*="eliminarFormulaCatalogo("]),
+body:not(.permite-exportar) :is(button[onclick*="exportarExcel("],button[onclick*="descargarExcelEstadisticas("],button[onclick*="descargarPDFEstadisticas("]) {display:none!important}

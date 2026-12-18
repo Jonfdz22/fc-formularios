@@ -1,0 +1,95 @@
+"""Desde la raíz, ejecutar python3 tests/seguridad.py con Playwright y Chromium."""
+import shutil
+from pathlib import Path
+from urllib.parse import urlparse
+
+from playwright.sync_api import sync_playwright
+
+
+def servir(ruta):
+    url = urlparse(ruta.request.url)
+    archivo = Path(url.path.lstrip("/") or "index.html")
+    if url.hostname == "localhost" and archivo.is_file() and Path.cwd() in archivo.resolve().parents:
+        ruta.fulfill(path=archivo)
+    else:
+        ruta.abort()
+
+
+with sync_playwright() as pw:
+    browser = pw.chromium.launch(executable_path=shutil.which("chromium"))
+    page = browser.new_page(service_workers="block")
+    errores = []
+    page.on("pageerror", lambda error: errores.append(str(error)))
+    page.on("dialog", lambda dialog: dialog.accept())
+    page.route("**/*", servir)
+    page.goto("http://localhost/")
+    page.evaluate("""async () => {
+      const prueba=(valor,caso)=>{if(!valor)throw Error(caso);};
+      await window._respaldoListo;
+      _ocultarOverlay();
+      FC_AUTH.user={uid:'admin'};
+      FC_AUTH.perfil={nombre:'Admin',uid:'admin',estado:'activo',esAdmin:true,sucursal:'shagun'};
+      fcDb={collection:()=>({doc:()=>({onSnapshot:()=>()=>{}})})};
+      actualizarAjustes();
+      irATab('tab-config');
+      seguridadLocal.open=true;
+      window.CLIENTES=[{id:'cli1',nombre:'Prueba'}];
+      window.HISTORIAL_PREP=[{id:'h1',contador:'SHA-1234',codigo:'ABC',timestamp:Date.now()}];
+      const f={id:'fp_1',codigo:'SW101',nombre:'Rojo',esPropia:true,tipo_pintura:'BASE AGUA',base_color:'EXTRA WHITE',formula:'Rojo = 1',colorantes:[]};
+      window.FORMULAS_PROPIAS=[f]; window.DATABASE_SW=[f];
+      await eliminarCliente('cli1');
+      await eliminarRegistroHistorial(0);
+      await eliminarFormulaCatalogo(0);
+      prueba(!CLIENTES.length && !HISTORIAL_PREP.length && !FORMULAS_PROPIAS.length && !DATABASE_SW.length,'eliminar');
+      const diario=await idbGet('diario139:shagun');
+      prueba(diario.papelera.length===3,'papelera');
+      prueba(!await idbGet('diario139:otra'),'aislamiento');
+      for(const e of diario.papelera) await restaurarEntrada(e.clave);
+      prueba(CLIENTES.length===1 && HISTORIAL_PREP.length===1 && FORMULAS_PROPIAS.length===1 && DATABASE_SW.length===1,'restaurar');
+      prueba((await idbGet('diario139:shagun')).eventos.length>=6,'bitácora');
+      insertarTicketUnico({...HISTORIAL_PREP[0]});
+      prueba(HISTORIAL_PREP.length===1 && formulaRepetida(f),'duplicados');
+      FC_AUTH.perfil.esAdmin=false;
+      actualizarAjustes();
+      await eliminarCliente('cli1');
+      prueba(CLIENTES.length===1 && seguridadLocal.hidden && !autorizarAccion('editar') && !autorizarAccion('exportar'),'sin permisos');
+      FC_AUTH.perfil.ajustes=['editar'];
+      prueba(autorizarAccion('editar') && !autorizarAccion('eliminar'),'permisos individuales');
+      FC_AUTH.perfil.esAdmin=true;
+      const dir=await navigator.storage.getDirectory();
+      await carpetaDrive(dir);
+      SYNC.activo=SYNC.listo=true; SYNC.sucursal='shagun';
+      SYNC.primeraCarga={historial:true,propias:true,clientes:true};
+      localStorage.setItem('autoDrive:'+contextoSeguro(),'1');
+      await revisarCopia(); await revisarCopia();
+      let archivos=0;
+      for await (const [,entry] of dir.entries()) {
+        const copia=JSON.parse(await (await entry.getFile()).text());
+        prueba(copia.sucursalId==='shagun' && copia.seguridadLocal.eventos.length>=6,'contenido respaldo');
+        archivos++;
+      }
+      prueba(archivos===1,'una copia diaria');
+      window.firebase={firestore:{FieldValue:{serverTimestamp:()=>1}}};
+      let falla=true, escrituras=[];
+      fcDb.batch=()=>({set:(_,d)=>escrituras.push(d),commit:async()=>{if(falla)throw Error('fallo simulado')}});
+      SYNC.known.clientes={ausente:'hash'};
+      try { await empujar('clientes'); } catch {}
+      prueba(erroresSync.has('clientes') && escrituras.length===1 && !escrituras[0].borrado,'falla y protección de ausencias');
+      falla=false;
+      await empujar('clientes');
+      prueba(!erroresSync.has('clientes') && usoSync.enviados===1,'reintento');
+      await eliminarCliente('cli1');
+      await empujar('clientes');
+      prueba(escrituras.at(-1).borrado===true,'baja explícita');
+      detenerSync();
+      const restaurada={sucursalId:"shagun", fc_clientes:'[{"id":"otro","nombre":"Demo"}]',fc_data_sucursal:"otra"};
+      await restaurarCopiaNativa(restaurada);
+      prueba(JSON.parse(await idbGet("fc_clientes"))[0].id==="otro","restauración local");
+      prueba(localStorage.getItem("fc_data_sucursal")!=="otra","protección de configuración");
+      let bloqueado=false;
+      try { await restaurarCopiaNativa({...restaurada,sucursalId:"otra"}); } catch {bloqueado=true;}
+      prueba(bloqueado,"respaldo de otra sucursal");
+    }""")
+    assert not errores, errores
+    browser.close()
+    print('OK · respaldo diario, papelera, auditoría, permisos, duplicados y reintentos')

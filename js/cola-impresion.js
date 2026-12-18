@@ -203,6 +203,7 @@ async function _imprimirPedido(id) {
   try {
     if (!(await _esperarDymo())) throw new Error("No se detectó DYMO Connect en la PC. Ábrelo y vuelve a mandar el pedido.");
     await _imprimirEnDymo(etq, cantidad);
+    etq.id = "h_pedido_" + id;
     _registrarHistorialRemoto(etq, cantidad);
     await ref.update({ estado: "impreso", fechaImpresion: Date.now() }).catch(() => {});
     if (typeof mostrarToast === "function") mostrarToast(`🖨️ ${cantidad} etiqueta(s) de ${etq.contador || "ticket"} (${datos.por || "celular"})`);
@@ -219,7 +220,7 @@ function _registrarHistorialRemoto(etq, cantidad) {
   if (etq.tipo === "ajuste") {
     if (typeof guardarAjusteEnHistorial === "function") guardarAjusteEnHistorial(etq);
   } else {
-    window.HISTORIAL_PREP.unshift(etq);
+    insertarTicketUnico(etq);
     guardarEnStorage("fc_hist_prep", window.HISTORIAL_PREP);
     if (typeof aplicarFiltrosHistorial === "function") aplicarFiltrosHistorial();
     if (typeof actualizarDashboard === "function") actualizarDashboard();

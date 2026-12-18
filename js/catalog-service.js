@@ -198,6 +198,7 @@ function cerrarEditorFormula() {
 }
 
 function guardarEditorFormula() {
+  if (editIndex !== null && !autorizarAccion("editar")) return;
   try {
     const code = document.getElementById('edCodigo').value.trim().toUpperCase();
     const name = document.getElementById('edNombre').value.trim().toUpperCase();
@@ -273,7 +274,7 @@ function guardarEditorFormula() {
     }
 
     if (editIndex === null) window.DATABASE_SW.push(f);
-    else window.DATABASE_SW[editIndex] = f;
+    else { window.DATABASE_SW[editIndex] = f; auditar("Editar catálogo",descripcionRegistro(f)); }
 
     guardarEnStorage('fc_conv_db', window.DATABASE_SW);
     registrarClienteSiNuevo(cliente, "Registrado al editar fórmula");
@@ -304,16 +305,25 @@ function eliminarFormulaCatalogo(i) {
   if (!f) return;
   if (f.compartidaDe) return alert('🔗 Esta fórmula la compartió otra sucursal. Solo el administrador puede quitarla.');
   if (!f.esPropia && !esAdminParaFabrica()) return alert('🔒 Las fórmulas de fábrica solo las puede eliminar el administrador.');
-  if (!confirm(`¿Eliminar ${f.codigo} — ${f.nombre} de ${f.marca || 'Sherwin Williams'}? Esta acción no se puede deshacer.`)) return;
+  if (f.agregadaAdmin) return eliminarFormulaAgregada(f.id);
+  if (f.compartida && !autorizarAccion("editar")) return;
+  if (!confirm(`¿Eliminar ${f.codigo} — ${f.nombre} de ${f.marca || 'Sherwin Williams'}? Podrás recuperarla en la papelera local.`)) return;
 
-  window.DATABASE_SW.splice(i, 1);
+  const original = f.esPropia ? window.FORMULAS_PROPIAS.find(x=>x===f || (f.id && x.id===f.id)) : f;
+  if (!original) return alert("No se encontró el original. Actualiza el catálogo.");
+  return enviarPapelera(f.esPropia?"propias":"fabrica",[original],()=>{
+  window.DATABASE_SW = window.DATABASE_SW.filter(x=>x!==f);
+  if (f.esPropia) {
+    window.FORMULAS_PROPIAS = window.FORMULAS_PROPIAS.filter(x=>x!==original);
+    guardarEnStorage("fc_formulas_propias",window.FORMULAS_PROPIAS);
+  }
   if (f.esPropia && f.compartida) { _quitarCopiaCompartida(f.id); }
   guardarEnStorage('fc_conv_db', window.DATABASE_SW);
   if (typeof actualizarResumenDB === 'function') actualizarResumenDB();
   if (typeof llenarDatalistComparar === 'function') llenarDatalistComparar();
   renderGestorCatalogo();
   if (typeof actualizarDashboard === 'function') actualizarDashboard();
-  if (typeof mostrarToast === 'function') mostrarToast('Fórmula eliminada');
+  });
 }
 
 /* ==================== FÓRMULAS PROPIAS DE TIENDA ==================== */
@@ -379,12 +389,16 @@ function _copiaParaCompartir(f) {
 
 function _quitarCopiaCompartida(idOrigen) {
   const antes = (window.FORMULAS_COMPARTIDAS || []).length;
+  for (const c of window.FORMULAS_COMPARTIDAS || []) {
+    if (c.idOrigen===idOrigen) marcarBajaCompartida(c.id);
+  }
   window.FORMULAS_COMPARTIDAS = (window.FORMULAS_COMPARTIDAS || []).filter(x => !(x && x.idOrigen === idOrigen));
   if (window.FORMULAS_COMPARTIDAS.length !== antes) guardarEnStorage("fc_formulas_compartidas", window.FORMULAS_COMPARTIDAS);
   if (typeof reconciliarCompartidas === "function") reconciliarCompartidas();
 }
 
 function alternarCompartirPropia(i) {
+  if (!autorizarAccion("editar")) return;
   const f = (window.DATABASE_SW || [])[i];
   if (!f || !f.esPropia) return;
   if (f.compartida) {
@@ -424,6 +438,7 @@ function quitarCompartidaAdmin(id) {
   const f = (window.FORMULAS_COMPARTIDAS || []).find(x => x && x.id === id);
   if (!f) return;
   if (!confirm(`¿Quitar ${f.codigo} — ${f.nombre} (de ${f.compartidaDe}) de las fórmulas compartidas para TODAS las sucursales?`)) return;
+  marcarBajaCompartida(id);
   window.FORMULAS_COMPARTIDAS = window.FORMULAS_COMPARTIDAS.filter(x => x.id !== id);
   guardarEnStorage("fc_formulas_compartidas", window.FORMULAS_COMPARTIDAS);
   reconciliarCompartidas();
@@ -480,6 +495,7 @@ function eliminarFormulaAgregada(id) {
   const f = (window.FORMULAS_AGREGADAS || []).find(x => x && x.id === id);
   if (!f) return;
   if (!confirm(`¿Quitar ${f.marca} ${f.codigo} — ${f.nombre} del catálogo de todos los celulares?`)) return;
+  return enviarPapelera("agregadas",[f],()=>{
   window.FORMULAS_AGREGADAS = window.FORMULAS_AGREGADAS.filter(x => x.id !== id);
   window.DATABASE_SW = (window.DATABASE_SW || []).filter(x => !(x && x.id === id));
   guardarEnStorage("fc_formulas_agregadas", window.FORMULAS_AGREGADAS);
@@ -487,7 +503,7 @@ function eliminarFormulaAgregada(id) {
   renderAgregadasCatalogo();
   if (typeof renderGestorCatalogo === "function") renderGestorCatalogo();
   if (typeof actualizarResumenDB === "function") actualizarResumenDB();
-  if (typeof mostrarToast === "function") mostrarToast("Fórmula quitada del catálogo");
+  });
 }
 
 function cerrarModalPropia() {
@@ -771,6 +787,7 @@ function _prepararModoModalPropia(modo, f) {
 }
 
 function abrirEditarFormulaPropia(f) {
+  if (!autorizarAccion("editar")) return;
   _llenarModalPropia(f, "editar");
   _prepararModoModalPropia("editar", f);
 }
@@ -822,6 +839,7 @@ function guardarFormulaPropia() {
   if (modoCat && typeof esAdminActual === "function" && !esAdminActual()) return alert("Solo el administrador puede agregar fórmulas al catálogo.");
   const modoEditar = !!(window._fpEdit && window._fpEdit.modo === "editar");
   const motivoCambio = (document.getElementById("fpMotivo")?.value || "").trim();
+  if (modoEditar && !autorizarAccion("editar")) return;
   const original = modoEditar ? (window.FORMULAS_PROPIAS || []).find(x => x && String(x.id) === String(window._fpEdit.id)) : null;
   if (modoEditar && !original) return alert("No se encontró la fórmula que estás editando. Cierra la ventana e inténtalo de nuevo.");
   if (modoEditar && motivoCambio.length < 3) {
@@ -934,6 +952,7 @@ function guardarFormulaPropia() {
     }
     const cambios = (original.cambios || []).concat([_nuevaEntradaCambio(motivoCambio, det)]).slice(-30);
     delete nuevaFormula.fechaCreacion;
+    auditar("Editar fórmula",descripcionRegistro(original)+" · "+motivoCambio);
     Object.assign(original, nuevaFormula, { cambios: cambios, fechaModificacion: new Date().toISOString() });
     const enDB = (window.DATABASE_SW || []).find(x => x && x.id && String(x.id) === String(original.id));
     if (enDB && enDB !== original) Object.assign(enDB, original);
@@ -949,6 +968,7 @@ function guardarFormulaPropia() {
     guardarEnStorage("fc_formulas_agregadas", window.FORMULAS_AGREGADAS);
     guardarEnStorage("fc_conv_db", window.DATABASE_SW);
   } else {
+    if (formulaRepetida(nuevaFormula)) return;
     nuevaFormula.id = "fp_" + Date.now().toString(36) + Math.random().toString(36).slice(2, 6);
     if (window._fpEdit && window._fpEdit.modo === "base") nuevaFormula.creadaDesde = window._fpEdit.desde;
     window.FORMULAS_PROPIAS.unshift(nuevaFormula);
@@ -1056,7 +1076,7 @@ async function confirmarAjuste() {
 }
 
 function guardarAjusteEnHistorial(registroAjuste) {
-  window.HISTORIAL_PREP.unshift(registroAjuste);
+  insertarTicketUnico(registroAjuste);
   guardarEnStorage("fc_hist_prep", window.HISTORIAL_PREP);
   if (typeof aplicarFiltrosHistorial === 'function') aplicarFiltrosHistorial();
   if (typeof actualizarDashboard === 'function') actualizarDashboard();
