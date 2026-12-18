@@ -51,6 +51,24 @@ with sync_playwright() as pw:
       const visibles = () => Array.from(document.querySelectorAll('.config-group')).filter(d => d.offsetWidth);
       login('uno');
       verificar(visibles().length === 2, 'ajustes personales');
+      const ejemplo = Object.freeze({codigo:'SW7102', nombre:'WHITE FLOUR ** Interiores', comentarios:'Interior de sala'});
+      verificar(etqDatos(ejemplo).nombre === 'WHITE FLOUR', 'diseños A a D');
+      verificar(etqNombreImpreso('WHITE FLOUR (Solo para interior)') === 'WHITE FLOUR', 'aviso entre paréntesis');
+      verificar(etqNombreImpreso('PAZ INTERIOR') === 'PAZ INTERIOR', 'nombre legítimo');
+      window.etiquetaTemporal = ejemplo;
+      lblCodigoColor.textContent = ejemplo.codigo + ' ' + ejemplo.nombre;
+      await etqVistaImpresion(ejemplo);
+      verificar(lblCodigoColor.textContent === 'SW7102 WHITE FLOUR', 'vista de impresión');
+      const previo = window.dymo, campos = {};
+      window.dymo = {label:{framework:{
+        openLabelXml:()=>({getObjectNames:()=>['COLOR','COMENTARIOS'],
+          setObjectText:(k,v)=>campos[k]=v, print:()=>{}}),
+        getPrinters:()=>[{name:'LabelWriter'}],createLabelWriterPrintParamsXml:()=>''
+      }}};
+      await _imprimirEnDymoXml(ejemplo,1,null,null);
+      window.dymo = previo;
+      verificar(campos.COLOR === 'SW7102 WHITE FLOUR' && campos.COMENTARIOS.includes('Interior de sala'), 'DYMO clásica');
+      verificar(ejemplo.nombre.endsWith('** Interiores'), 'registro original intacto');
       for (const estilo of ['clasico', 'moderno']) {
         for (const modo of ['light','dark','auto']) {
           estiloVista.value = estilo;

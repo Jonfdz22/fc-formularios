@@ -435,10 +435,10 @@ async function _imprimirEnDymoXml(etq, cantidad, variante, disenoCfg) {
   const textoObsDymo = obsPartes.join(" | ");
 
   if (etq.esEmerald) {
-    setTextIfExists("COLOR", etq.codigo + " (EMERALD) → " + etq.codigoSnap + " " + etq.nombreSnap);
-    setTextIfExists("COMENTARIOS", "PEDIDO: " + etq.nombre + (textoObsDymo ? " | " + textoObsDymo : ""));
+    setTextIfExists("COLOR", etq.codigo + " (EMERALD) → " + etq.codigoSnap + " " + etqNombreImpreso(etq.nombreSnap));
+    setTextIfExists("COMENTARIOS", "PEDIDO: " + etqNombreImpreso(etq.nombre) + (textoObsDymo ? " | " + textoObsDymo : ""));
   } else {
-    setTextIfExists("COLOR", etq.codigo + " " + etq.nombre);
+    setTextIfExists("COLOR", etq.codigo + " " + etqNombreImpreso(etq.nombre));
     setTextIfExists("COMENTARIOS", textoObsDymo ? 'Obs: ' + textoObsDymo : "");
   }
 

@@ -70,6 +70,14 @@ function _etqSucActual() { try { return (typeof sucursalTrabajo === "function" &
 
 const _p2 = n => String(n).padStart(2, "0");
 
+// El aviso de uso pertenece al catálogo y al historial, no al nombre impreso.
+function etqNombreImpreso(nombre) {
+  return String(nombre ?? "").trim()
+    .replace(/(?:\*+\s*\(?|\()\s*(?:s[oó]lo\s+(?:para\s+)?)?interior(?:es)?\s*\)?\s*\**$/i, "")
+    .replace(/\s+s[oó]lo\s+(?:para\s+)?interior(?:es)?$/i, "")
+    .trim();
+}
+
 function etqDatos(e) {
   e = e || {};
   let fecha = e.fecha || "";
@@ -79,7 +87,7 @@ function etqDatos(e) {
   const obs = [];
   if (e.imprimirCliente && e.cliente) obs.push("Cliente: " + up(e.cliente));
   if (e.comentarios) obs.push(up(e.comentarios));
-  if (emerald && e.nombre) obs.unshift("PEDIDO: " + up(e.nombre));
+  if (emerald && e.nombre) obs.unshift("PEDIDO: " + etqNombreImpreso(e.nombre));
   const partes = [];
   if (e.imprimirFormula && e.formula) {
     String(e.formula).split(/\s*\|\s*|\n/).map(s => s.trim()).filter(Boolean).forEach(s => {
@@ -94,7 +102,7 @@ function etqDatos(e) {
     fecha,
     producto: up(e.producto),
     codigo: emerald ? up(e.codigo) + " (EMERALD)" : up(e.codigo),
-    nombre: emerald ? "→ " + up(e.codigoSnap) + " " + up(e.nombreSnap) : up(e.nombre),
+    nombre: emerald ? "→ " + up(e.codigoSnap) + " " + etqNombreImpreso(e.nombreSnap) : etqNombreImpreso(e.nombre),
     tamano: up(e.tamano), base: up(e.base),
     partes, obs: obs.join(" · "),
     sucursal: suc
@@ -433,6 +441,12 @@ async function etqEsperarConfig() {
 async function etqVistaImpresion(etq) {
   await etqEsperarConfig();
   if (etq !== window.etiquetaTemporal) throw Error("Cambió la etiqueta seleccionada.");
+  const color = document.getElementById("lblCodigoColor");
+  if (color) color.textContent = etqNombreImpreso(color.textContent);
+  if (etq.esEmerald && etq.nombre) {
+    const obs = document.getElementById("lblComentarios");
+    if (obs) obs.textContent = obs.textContent.replace(etq.nombre, () => etqNombreImpreso(etq.nombre));
+  }
   const vista = document.getElementById("preview-etiqueta");
   const cfg = etqDisenoNuevo();
   vista.querySelector("canvas")?.remove();
