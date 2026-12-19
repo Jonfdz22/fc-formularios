@@ -2195,3 +2195,7 @@ button.version-chip { background: transparent; color: inherit; font-family: inhe
 body:not(.permite-editar) :is(button[onclick^="editarCliente("],button[onclick*="abrirEditarFormulaPropia("],button[onclick*="alternarCompartirPropia("]),
 body:not(.permite-eliminar) :is(button[onclick*="eliminarRegistroHistorial("],button[onclick*="eliminarCliente("],button[onclick*="eliminarFormulaCatalogo("]),
 body:not(.permite-exportar) :is(button[onclick*="exportarExcel("],button[onclick*="descargarExcelEstadisticas("],button[onclick*="descargarPDFEstadisticas("]) {display:none!important}
+
+.usr-pc-fila { display:flex; flex-wrap:wrap; gap:8px; align-items:center; padding:10px 0; border-bottom:1px solid var(--borde); }
+.usr-pc-fila > span:first-child { flex:1 1 165px; min-width:0; overflow-wrap:anywhere; }
+.usr-pc-fila .usr-badge { overflow-wrap:anywhere; }

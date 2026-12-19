@@ -570,6 +570,9 @@ function _escucharConfig() {
     if (typeof etqConfigDeNube === "function") etqConfigDeNube(d.etiquetas || {});
     if (!snap.metadata.fromCache) conexion.resolver(true);
     mostrarSucursalHistorial();
+    _pintarEncabezado();
+    estLlenarSucursales();
+    if (document.getElementById("tab-inicio").classList.contains("activo")) actualizarDashboard();
     if (document.getElementById("panelUsuarios")) renderPanelUsuarios();
   }, err => { conexion.resolver(false); console.warn("Config:", err && err.code); });
 }
@@ -981,14 +984,15 @@ function renderPanelUsuarios() {
       <button class="btn btn-sm" onclick="guardarMinutosPC()">Guardar</button>
     </div>
     <div class="usr-ajuste">
-      <span>🏬 Sucursales: ${listaSucursales().map(x => _esc(x.nombre)).join(" · ")}</span>
+      <span>🏬 Sucursales · Al renombrar se conservan los folios, usuarios e historial.</span>
       <button class="btn secundario btn-sm" onclick="agregarSucursal()">➕ Agregar sucursal</button>
     </div>
 
     <h4 class="usr-titulo">🖥️ PC de cada sucursal</h4>
     <div class="usr-pcs">${listaSucursales().map(sc => {
       const pc = todos.find(u => u.esPC && u.estado === "activo" && sucursalDe(u) === sc.id);
-      return `<div class="usr-pc-fila"><span>🏬 <b>${_esc(sc.nombre)}</b></span>` + (pc
+      return `<div class="usr-pc-fila"><span>🏬 <b>${_esc(sc.nombre)}</b> · ${_esc(sc.pref)}</span>
+        <button class="btn secundario btn-sm" data-sucursal="${_esc(sc.id)}" onclick="renombrarSucursal(this.dataset.sucursal)">Renombrar</button>` + (pc
         ? `<span class="usr-badge pc">✅ ${_esc(pc.nombre)}</span>`
         : `<span class="usr-badge" style="color:var(--alerta);">⚠️ Sin PC</span> <button class="btn btn-sm" onclick="crearPCSucursal('${sc.id}')">➕ Crear PC</button>`) + `</div>`;
     }).join("")}</div>
@@ -1068,21 +1072,59 @@ async function crearPCSucursal(sid) {
   }
 }
 
-async function agregarSucursal() {
+function claveSucursal(nombre) {
+  return nombre.toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "")
+    .replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "");
+}
+
+async function guardarSucursal(nombre, anterior, pref) {
+  if (!esAdminActual()) return;
+  nombre = (nombre || "").trim().replace(/\s+/g, " ");
+  if (!nombre || nombre === anterior?.nombre) return;
+  const clave = claveSucursal(nombre);
+  if (!clave || nombre.length > 60 || /[<>]/.test(nombre)) return alert("Usa un nombre válido de hasta 60 caracteres.");
+  const ref = fcDb.collection("config").doc("general");
+  try {
+    await fcDb.runTransaction(async tx => {
+      const guardadas = (await tx.get(ref)).data()?.sucursales;
+      const lista = guardadas?.length ? guardadas : SUCURSALES_DEFECTO;
+      if (lista.some(sc => sc.id !== anterior?.id && claveSucursal(sc.nombre) === clave))
+        throw Error("Ya existe una sucursal con ese nombre.");
+      let nueva;
+      if (anterior) {
+        const actual = lista.find(sc => sc.id === anterior.id);
+        if (!actual || actual.nombre !== anterior.nombre)
+          throw Error("La sucursal cambió en otro equipo. Revisa el nombre e inténtalo de nuevo.");
+        nueva = lista.map(sc => sc.id === actual.id ? {...sc, nombre} : sc);
+      } else {
+        if (lista.some(sc => sc.id === clave || sc.pref === pref))
+          throw Error("El identificador o prefijo ya está ocupado. Usa otro nombre o prefijo.");
+        nueva = [...lista, {id:clave, nombre, pref}];
+      }
+      tx.set(ref, {sucursales:nueva}, {merge:true});
+    });
+    auditar(anterior ? "Renombrar sucursal" : "Agregar sucursal",
+      anterior ? anterior.nombre+" → "+nombre+" · "+anterior.pref : nombre);
+    mostrarToast("✅ Sucursal guardada · "+nombre);
+  } catch (e) {
+    alert(e.code ? _errorES(e) : e.message);
+  }
+}
+
+function renombrarSucursal(id) {
+  if (!esAdminActual()) return;
+  const sc = listaSucursales().find(x => x.id === id);
+  if (!sc) return;
+  const nombre = prompt("Nuevo nombre de la sucursal. Se conserva el prefijo "+sc.pref+" de los tickets.",sc.nombre);
+  return guardarSucursal(nombre,sc);
+}
+
+function agregarSucursal() {
   if (!esAdminActual()) return;
   const nombre = (prompt("Nombre de la nueva sucursal (ej. Zapotlanejo):") || "").trim();
   if (!nombre) return;
-  const lista = listaSucursales().slice();
-  const id = nombre.toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "");
-  if (!id || lista.some(x => x.id === id)) return alert("Esa sucursal ya existe.");
-  let pref = (prompt("Letras para el folio de tickets (3 letras, ej. ZAP):", nombre.normalize("NFD").replace(/[^A-Za-z0-9]/g, "").slice(0, 3).toUpperCase()) || "").trim().toUpperCase().slice(0, 4);
-  if (!pref) return;
-  if (lista.some(x => x.pref === pref)) return alert("Esas letras ya las usa otra sucursal.");
-  lista.push({ id, nombre, pref });
-  try {
-    await fcDb.collection("config").doc("general").set({ sucursales: lista }, { merge: true });
-    if (typeof mostrarToast === "function") mostrarToast("✅ Sucursal agregada");
-  } catch (e) { alert(_errorES(e)); }
+  const pref = (prompt("Letras para el folio de tickets (3 letras, ej. ZAP):", claveSucursal(nombre).replace(/-/g,"").slice(0,3).toUpperCase()) || "").trim().toUpperCase().slice(0,4);
+  if (pref) return guardarSucursal(nombre,null,pref);
 }
 
 function aprobarUsuario(uid) {

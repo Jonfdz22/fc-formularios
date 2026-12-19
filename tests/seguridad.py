@@ -32,6 +32,28 @@ with sync_playwright() as pw:
       fcDb={collection:()=>({doc:()=>({onSnapshot:()=>()=>{}})})};
       actualizarAjustes();
       irATab('tab-config');
+      renderPanelUsuarios();
+      const antes = listaSucursales().map(s=>({...s}));
+      const pedir = window.prompt;
+      let guardado, operaciones=0;
+      fcDb.runTransaction = async fn => fn({
+        get:async()=>({data:()=>({sucursales:guardado || antes})}),
+        set:(ref,datos,opts)=>{
+          prueba(opts.merge && Object.keys(datos).length===1,'no tocar etiquetas');
+          guardado=datos.sucursales; operaciones++;
+        }
+      });
+      window.prompt = ()=>'  Sahagún   Centro ';
+      prueba(document.querySelector('[data-sucursal="shagun"]').textContent==='Renombrar','botón');
+      await renombrarSucursal('shagun');
+      prueba(JSON.stringify(guardado)===JSON.stringify(antes.map(s=>s.id==='shagun'?{...s,nombre:'Sahagún Centro'}:s)), 'cambio solo de nombre');
+      await guardarSucursal('Otra tienda',antes.find(s=>s.id==='shagun'));
+      await guardarSucursal('SAHAGUN CENTRO',antes.find(s=>s.id==='chapala'));
+      FC_AUTH.perfil.esAdmin=false;
+      await renombrarSucursal('chapala');
+      prueba(operaciones===1,'conflicto, duplicado o usuario sin permisos');
+      FC_AUTH.perfil.esAdmin=true;
+      window.prompt=pedir;
       seguridadLocal.open=true;
       window.CLIENTES=[{id:'cli1',nombre:'Prueba'}];
       window.HISTORIAL_PREP=[{id:'h1',contador:'SHA-1234',codigo:'ABC',timestamp:Date.now()}];
