@@ -602,6 +602,7 @@ function _tabPermitida(id) {
 }
 
 function _aplicarPermisos() {
+  limpiarBusquedaGeneral();
   const admin = esAdminActual();
   document.body.classList.toggle("es-admin", admin);
   document.body.classList.toggle("es-pc-tienda", !!(FC_AUTH.perfil && FC_AUTH.perfil.esPC));

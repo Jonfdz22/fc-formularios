@@ -13,7 +13,7 @@
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" type="image/png" sizes="192x192" href="icons/icon-192.png">
 <link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
-<link rel="stylesheet" href="app.css?v=28">
+<link rel="stylesheet" href="app.css?v=29">
 </head>
 <body>
 <!-- PANTALLA DE ENTRADA (usuarios). La controla js/auth-service.js -->
@@ -23,7 +23,7 @@
   <div class="header-app">
     <div class="marca-movil"><b>RELMA</b> FC Formularios</div>
     <button class="tema-movil" onclick="toggleTema()">Tema <span>claro</span><span>oscuro</span></button>
-    <div class="header-brand"><h2>🧪 FC Formularios</h2><button type="button" id="chipVersion" class="version-chip" onclick="revisarActualizacion()" title="Toca para buscar una versión nueva">RELMA · v1.39</button></div>
+    <div class="header-brand"><h2>🧪 FC Formularios</h2><button type="button" id="chipVersion" class="version-chip" onclick="revisarActualizacion()" title="Toca para buscar una versión nueva">RELMA · v1.40</button></div>
     <div class="header-actions">
       <span id="estadoConexion" class="status-chip">● Listo</span>
       <button id="chipOperador" class="chip-operador" style="display:none;" onclick="clicChipOperador()" title="Operador actual en la PC TIENDA"></button>
@@ -62,6 +62,7 @@
 
   <!-- PANEL PRINCIPAL -->
   <div id="tab-inicio" class="tab-content activo">
+    <section class="panel" id="busquedaGeneral"><label>Buscar en la sucursal<input id="consultaGeneral" type="search" placeholder="Cliente, código, color, fórmula o ticket" oninput="buscarGeneral()"></label><div id="hallazgos"></div></section>
     <section id="inicioMovil">
       <small id="tiendaMovil"></small>
       <h2>Trabajo de hoy</h2>
@@ -258,6 +259,7 @@
 
   <!-- PESTAÑA IGUALAR COLOR (TALLER) -->
   <div id="tab-igualar" class="tab-content">
+    <section class="panel"><button class="btn secundario" onclick="pausarMezcla()">Pausar y empezar otra</button> <span id="pausadas"></span><div id="capacidad" role="status"></div><button id="definirCapacidad" hidden class="btn secundario" onclick="definirLimite()">Configurar límite de tinta</button><details><summary>Comparar muestras RGB</summary><label>Objetivo <input type="color" id="tonoMeta" value="#ffffff" oninput="guardarSesionIgualar()"></label><label>Resultado <input type="color" id="tonoReal" value="#ffffff" oninput="guardarSesionIgualar()"></label><output id="distancia"></output><p>Comparación orientativa. Usa muestras tomadas con la misma iluminación.</p></details></section>
     <div class="panel">
       <div style="display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 10px; margin-bottom: 15px;">
         <div>
@@ -455,6 +457,7 @@
         <div class="fila">
           <label>Origen:
             <select id="prepFiltroOrigen" onchange="actualizarResumenPrepFiltros(); buscarParaPreparar()">
+              <option value="FAVORITAS">★ Mis favoritas</option>
               <option value="TODOS">Todas las fórmulas</option>
               <option value="PROPIAS">⭐ Solo Fórmulas Propias (Clientes)</option>
               <option value="CATALOGO">🏷️ Catálogo de Fábrica</option>
@@ -1099,30 +1102,31 @@
   <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore-compat.js"></script>
 
     <!-- Módulos de la Aplicación -->
-  <script src="js/firebase-config.js?v=1391"></script>
-  <script src="js/constants.js?v=139"></script>
-  <script src="js/colores-rgb-data.js?v=139"></script>
-  <script src="js/rgb-model.js?v=139"></script>
-  <script src="js/color-math.js?v=139"></script>
-  <script src="js/paginas-sw.js?v=139"></script>
-  <script src="js/datos-service.js?v=139"></script>
-  <script src="js/storage-service.js?v=139"></script>
-  <script src="js/clients-service.js?v=139"></script>
-  <script src="js/mixer-service.js?v=139"></script>
+  <script src="js/firebase-config.js?v=140"></script>
+  <script src="js/constants.js?v=140"></script>
+  <script src="js/colores-rgb-data.js?v=140"></script>
+  <script src="js/rgb-model.js?v=140"></script>
+  <script src="js/color-math.js?v=140"></script>
+  <script src="js/paginas-sw.js?v=140"></script>
+  <script src="js/datos-service.js?v=140"></script>
+  <script src="js/storage-service.js?v=140"></script>
+  <script src="js/clients-service.js?v=140"></script>
+  <script src="js/mixer-service.js?v=140"></script>
   <script src="js/vendor/qrcode.js?v=1"></script>
-  <script src="js/etiqueta-service.js?v=139"></script>
-  <script src="js/dymo-service.js?v=139"></script>
-  <script src="js/pdf-service.js?v=139"></script>
-  <script src="js/catalog-service.js?v=139"></script>
-  <script src="js/app.js?v=139"></script>
-  <script src="js/seguridad.js?v=139"></script>
-  <script src="js/ajustes.js?v=139"></script>
-  <script src="js/auth-service.js?v=1391"></script>
-  <script src="js/sync-service.js?v=139"></script>
-  <script src="js/cola-impresion.js?v=139"></script>
-  <script src="js/wakelock-service.js?v=139"></script>
-  <script src="js/actualizar-service.js?v=139"></script>
-  <script src="js/foto-color.js?v=139"></script>
-  <script src="js/estadisticas-service.js?v=139"></script>
+  <script src="js/etiqueta-service.js?v=140"></script>
+  <script src="js/dymo-service.js?v=140"></script>
+  <script src="js/pdf-service.js?v=140"></script>
+  <script src="js/catalog-service.js?v=140"></script>
+  <script src="js/app.js?v=140"></script>
+  <script src="js/produccion.js?v=140"></script>
+  <script src="js/seguridad.js?v=140"></script>
+  <script src="js/ajustes.js?v=140"></script>
+  <script src="js/auth-service.js?v=140"></script>
+  <script src="js/sync-service.js?v=140"></script>
+  <script src="js/cola-impresion.js?v=140"></script>
+  <script src="js/wakelock-service.js?v=140"></script>
+  <script src="js/actualizar-service.js?v=140"></script>
+  <script src="js/foto-color.js?v=140"></script>
+  <script src="js/estadisticas-service.js?v=140"></script>
 </body>
 </html>

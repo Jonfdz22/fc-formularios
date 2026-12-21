@@ -48,7 +48,7 @@ function leerTamanoIgualacion() {
   return { litros: n, texto: n + " LT" };
 }
 
-const _CAMPOS_IGUALAR = ["mezcladorCliente", "mezcladorProducto", "mezcladorBase", "mezcladorTamano", "mezcladorTamanoCustom", "mezcladorNotas", "mezcladorNombreColor", "mezcladorCodigoColor"];
+const _CAMPOS_IGUALAR = ["tonoMeta","tonoReal","mezcladorCliente", "mezcladorProducto", "mezcladorBase", "mezcladorTamano", "mezcladorTamanoCustom", "mezcladorNotas", "mezcladorNombreColor", "mezcladorCodigoColor"];
 
 /** Guarda la igualación en curso para no perderla si se recarga la página o se cierra la app */
 let claveMezcla = null;
@@ -57,23 +57,29 @@ function cambiarSesionMezcla() {
   const clave = p?.estado === "activo" ? "fc_igualar_sesion:" + JSON.stringify([sucursalDestino(), FC_AUTH.user.uid]) : null;
   if (clave === claveMezcla) return;
   claveMezcla = clave;
+  limpiarBusquedaGeneral();
   window.prepTemporal = null;
+  cargarMezclaActiva();
+}
+function cargarMezclaActiva() {
   SESION_IGUALAR = {tintas:{}, pasos:[]};
   for (const id of [..._CAMPOS_IGUALAR,"mezcladorTinta","mezcladorCantidad"]) {
     const el = document.getElementById(id);
     if (el) el.value = id === "mezcladorTamano" ? "LITRO" : el.defaultValue || "";
   }
   toggleCustomMezclador("Tamano");
-  if (clave) restaurarSesionIgualar();
+  if (claveMezcla) restaurarSesionIgualar();
   renderizarSesionMezclador();
 }
 
 function guardarSesionIgualar() {
+  actualizarProduccion();
   if (!claveMezcla) return;
   try {
     const campos = {};
     _CAMPOS_IGUALAR.forEach(id => { const el = document.getElementById(id); if (el) campos[id] = el.value; });
     localStorage.setItem(claveMezcla, JSON.stringify({ tintas: SESION_IGUALAR.tintas, pasos: SESION_IGUALAR.pasos, campos }));
+    return true;
   } catch (e) {}
 }
 

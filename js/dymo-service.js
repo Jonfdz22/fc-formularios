@@ -552,7 +552,7 @@ function cerrarModalEtiqueta() {
   if (typeof reiniciarEstadoEnvioPC === "function") reiniciarEstadoEnvioPC();
 }
 
-function reimprimirDesdeHistorial(index) {
+function reimprimirDesdeHistorial(index, nueva = null) {
   const h = window.HISTORIAL_PREP[index];
   if (!h) return;
 
@@ -576,7 +576,8 @@ function reimprimirDesdeHistorial(index) {
     imprimirFormula: h.imprimirFormula !== false,
     esEmerald: h.esEmerald || false,
     codigoSnap: h.codigoSnap || null,
-    nombreSnap: h.nombreSnap || null
+    nombreSnap: h.nombreSnap || null,
+    ...nueva
   };
 
   const elProd = document.getElementById("lblProducto");
@@ -599,7 +600,7 @@ function reimprimirDesdeHistorial(index) {
     if (elCodigo) elCodigo.textContent = window.etiquetaTemporal.codigo + " (EMERALD) → " + window.etiquetaTemporal.codigoSnap + " " + (window.etiquetaTemporal.nombreSnap || "").toUpperCase();
     if (elObs) elObs.textContent = "EMERALD: " + window.etiquetaTemporal.nombre + (textoObsReimp ? " | " + textoObsReimp : "");
   } else {
-    if (elCodigo) elCodigo.textContent = window.etiquetaTemporal.codigo + " " + window.etiquetaTemporal.nombre.toUpperCase();
+    if (elCodigo) elCodigo.textContent = window.etiquetaTemporal.codigo + " " + (window.etiquetaTemporal.nombre || "").toUpperCase();
     if (elObs) elObs.textContent = textoObsReimp ? "Obs: " + textoObsReimp : "";
   }
 

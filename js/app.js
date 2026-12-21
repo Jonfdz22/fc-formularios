@@ -228,10 +228,15 @@ function buscarParaPreparar() {
   const productoSel = document.getElementById('prepProducto')?.value.trim() || '';
   const cont = document.getElementById('prepResultados');
 
-  const fuente = (window.DATABASE_SW || []);
+  const favoritas = origen === 'FAVORITAS' ? new Set(listaLocal('favoritas')) : null;
+  const fuente = favoritas ? (window.DATABASE_SW || []).filter(f => favoritas.has(idFavorita(f))) : (window.DATABASE_SW || []);
   let hits = [];
 
-  if (!q && origen === 'PROPIAS') {
+  if (!q && favoritas) {
+    hits = fuente.filter(f => (base === 'TODAS' || (f.tipo_pintura || f.linea || 'BASE AGUA') === base)
+      && (brand === 'TODAS' || (f.marca || 'SHERWIN WILLIAMS') === brand)
+      && pasaFiltroProducto(f, productoSel)).slice(0,100);
+  } else if (!q && origen === 'PROPIAS') {
     hits = fuente
       .filter(f => f.esPropia &&
         (base === 'TODAS' || (f.tipo_pintura || f.linea || 'BASE AGUA') === base) &&
@@ -475,6 +480,7 @@ function generarHTMLPreparar(f, i) {
           </label>
         </div>
         <div class="prep-botones">
+          <button class="btn secundario" onclick="alternarFavorita(${i},this)">${textoFavorita(f)}</button>
           ${sug ? `<button class="btn exito" onclick="aplicarSugerenciaPreparar(${i})" title="Carga solos el tamaño, producto, cliente y máquina con los que se guardó">⚡ Preparar (${safe(sugTxt)})</button>` : ''}
           <button class="btn secundario"${estiloSug('LITRO')} onclick="verFormulaPreparar(${i}, 'LITRO', 1, '')">🧪 Litro</button>
           <button class="btn secundario"${estiloSug('GALON')} onclick="verFormulaPreparar(${i}, 'GALON', 4, '')">🥫 Galón</button>
@@ -1608,13 +1614,14 @@ function renderHistorialPaginado() {
               ${h.esEmerald ? `<p style="font-size: 0.9rem; margin: 0 0 5px 0; color:#8b5cf6;"><b>🌿 Emerald:</b> ${safe(h.codigo)} (${safe(h.nombre)}) → ${safe(h.codigoSnap || "")} ${safe(h.nombreSnap || "")}</p>` : ''}
               <p style="font-size: 0.9rem; margin: 0;"><b>Comentarios:</b> ${safe(h.comentarios || "Ninguno")}</p>
               <div style="margin-top: 10px; display: flex; gap: 5px; flex-wrap: wrap;">
-                <button class="btn secundario" style="padding: 5px 10px; font-size: 0.8rem;" onclick="event.stopPropagation(); reimprimirDesdeHistorial(${idxOriginal})">🖨️ Reimprimir</button>
+                 ${(!h.tipo || ["preparacion","igualacion"].includes(h.tipo)) && h.formula && _tabPermitida("tab-prep") ? `<button class="btn secundario" onclick="event.stopPropagation(); repetirTicket(${idxOriginal},this)">Repetir original</button>` : ""}
+              <button class="btn secundario" style="padding: 5px 10px; font-size: 0.8rem;" onclick="event.stopPropagation(); reimprimirDesdeHistorial(${idxOriginal})">🖨️ Reimprimir</button>
                 <button class="btn peligro" style="padding: 5px 10px; font-size: 0.8rem;" onclick="event.stopPropagation(); eliminarRegistroHistorial(${idxOriginal})">🗑️ Eliminar</button>
                 ${!esAjuste ? `<button class="btn exito" style="padding: 5px 10px; font-size: 0.8rem;" onclick="event.stopPropagation(); abrirModalAjuste(${idxOriginal})">➕ Ajuste de Tinte</button>` : ''}
               </div>
             </div>
           </div>
-          ${seguimientoTintes(ajustes)}
+          ${seguimientoTintes(ajustes)}${resumenAcumulado(h, ajustes)}
         </td>
       </tr>
     `;
@@ -1941,7 +1948,7 @@ function pintarInicioMovil(hoy) {
   el("nuevaMovil").hidden = !_tabPermitida("tab-prep");
   const lista = el("trabajosMovil");
   lista.replaceChildren();
-  function agregar(tab, nombre, info, hex, detalle) {
+  function agregar(tab, nombre, info, hex, detalle, retomar) {
     if (!_tabPermitida(tab)) return;
     const fila = document.createElement("div");
     fila.innerHTML = '<i></i><div><b></b><small></small></div><button>Retomar →</button>';
@@ -1951,6 +1958,7 @@ function pintarInicioMovil(hoy) {
     fila.querySelector("button").onclick = () => {
       if (!_tabPermitida(tab)) return;
       irATab(tab);
+      if (retomar) retomar();
       if (detalle) requestAnimationFrame(() => el(detalle)?.scrollIntoView({block:"center"}));
     };
     lista.append(fila);
@@ -1973,6 +1981,9 @@ function pintarInicioMovil(hoy) {
       [el("mezcladorCliente").value, tam?.texto].filter(Boolean).join(" · "),
       tam && obtenerTonoEstimado({colorantes, base_color:el("mezcladorBase").value}).hex);
   }
+  listaLocal("pausas").forEach(({campos,fecha},i) => {
+    agregar("tab-igualar", campos.mezcladorNombreColor || "Igualación", fecha, null, null, () => pausarMezcla(i));
+  });
   el("pausaMovil").textContent = lista.childElementCount;
   if (!lista.childElementCount) lista.innerHTML = "<p>Sin preparaciones en pausa.</p>";
   pintarEnviosMovil();

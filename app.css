@@ -2199,3 +2199,9 @@ body:not(.permite-exportar) :is(button[onclick*="exportarExcel("],button[onclick
 .usr-pc-fila { display:flex; flex-wrap:wrap; gap:8px; align-items:center; padding:10px 0; border-bottom:1px solid var(--borde); }
 .usr-pc-fila > span:first-child { flex:1 1 165px; min-width:0; overflow-wrap:anywhere; }
 .usr-pc-fila .usr-badge { overflow-wrap:anywhere; }
+
+body.moderno #tab-inicio > #busquedaGeneral {display:block}
+#hallazgos button {display:block; text-align:left; width:100%; margin-top:6px; white-space:normal}
+#pausadas button, #capacidad, #definirCapacidad {margin:6px 0}
+#capacidad.exceso {color:var(--peligro,#dc3545);font-weight:bold}
+#tab-igualar input[type=color] {width:65px; padding:2px; height:40px}
