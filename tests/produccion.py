@@ -27,6 +27,21 @@ with sync_playwright() as pw:
       FC_AUTH.user = {uid:'demo'};
       FC_AUTH.perfil = {nombre:'Ana',estado:'activo',esAdmin:true,uid:'demo',sucursal:'shagun'};
       cambiarSesionMezcla();
+      _ocultarOverlay();
+      irATab('tab-prep');
+      window.DATABASE_SW = [{codigo:'SW7102',nombre:'WHITE FLOUR',base_color:'EXTRA WHITE',
+        marca:'SHERWIN WILLIAMS',tipo_pintura:'BASE AGUA',colorantes:[{tinta:'Ocre',oz_galon:1}]}];
+    }""")
+    page.fill('#prepBuscar', '7102')
+    color = page.locator('#prepResultados .prep-titulo')
+    color.wait_for(state='visible', timeout=3000)
+    assert 'WHITE FLOUR' in color.inner_text()
+    page.click('#prepFiltrosToggle')
+    page.select_option('#prepFiltroOrigen', 'FAVORITAS')
+    assert color.count() == 0
+    page.get_by_text('Quitar filtros').first.click()
+    assert 'SW7102' in color.inner_text()
+    page.evaluate("""async () => {
       function check(x,m) {if (!x) throw Error(m)}
       mezcladorNombreColor.value = 'Lima';
       SESION_IGUALAR.tintas = {Rojo:128};
