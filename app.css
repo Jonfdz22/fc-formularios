@@ -2206,3 +2206,60 @@ body.moderno #tab-inicio > #busquedaGeneral {display:block}
 #capacidad.exceso {color:var(--peligro,#dc3545);font-weight:bold}
 #tab-igualar input[type=color] {width:65px; padding:2px; height:40px}
 .total-tintes {grid-column:1/-1;min-width:0;padding:10px}.total-tintes pre {white-space:pre-wrap;overflow-wrap:anywhere}
+
+/* Superficies de cristal. Mantener el color de cada acción y la impresión original. */
+@media screen {
+  body {
+    --reflejo:linear-gradient(165deg,#ffffff26,transparent 49%,#ffffff09);
+    --relieve:inset 0 1px 0 #ffffff50,inset 0 0 0 1px #ffffff20,0 3px 9px #02152f24;
+    --vidrio:color-mix(in srgb,var(--fondo-suave) 76%,var(--primario) 9%);
+  }
+  body.light-mode {
+    --relieve:inset 0 1px 0 #ffffffad,inset 0 0 0 1px #20477622,0 3px 9px #0c355915;
+  }
+  body :is(button,.btn,#detalleEnvios summary):not(:disabled), #inicioMovil #nuevaMovil:not(:disabled) {
+    background-image:var(--reflejo);
+    box-shadow:var(--relieve);
+    border-radius:15px;
+  }
+  body :is(.btn.secundario,.quick-action,.tab-btn,#barraMovil button.seleccion) {
+    background-color:var(--vidrio);
+    -webkit-backdrop-filter:blur(12px) saturate(140%);
+    backdrop-filter:blur(12px) saturate(140%);
+  }
+  body .btn.secundario {color:var(--txt)}
+  body .btn.exito {background-color:#08784de8;color:white}
+  body .btn.peligro {background-color:#bb3044ee;color:white}
+  body .btn:not(.exito,.peligro,.secundario,.advertencia) {background-color:#1257bceb}
+  body .tab-btn.activo,body.moderno #barraMovil button.seleccion {
+    background-color:color-mix(in srgb,var(--primario) 16%,var(--fondo-suave));
+    box-shadow:var(--relieve),inset 0 -2px var(--primario);
+    color:var(--txt);
+  }
+  body #barraMovil button:not(.seleccion) {box-shadow:none;background-image:none}
+  body.moderno #barraMovil,.busqueda-cristal {
+    background-color:var(--fondo-suave);
+    background-color:var(--vidrio);
+    -webkit-backdrop-filter:blur(20px) saturate(150%);
+    backdrop-filter:blur(20px) saturate(150%);
+  }
+  body :is(button,.btn):focus-visible {outline:3px solid var(--primario);outline-offset:2px}
+  #busquedaGeneral {margin:0 auto 18px;max-width:780px}
+  #busquedaGeneral .busqueda-cristal {
+    display:flex;flex-direction:row;align-items:center;gap:10px;padding:0 16px;margin:0;
+    border-radius:28px;box-shadow:var(--relieve);background-image:var(--reflejo);
+    color:var(--txt-suave);cursor:text;
+  }
+  .busqueda-cristal svg {width:20px;flex:none;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round}
+  #consultaGeneral {
+    flex:1;min-width:0;padding:0;height:48px;font:400 16px system-ui,sans-serif;
+    margin:0;border:none;background:transparent;color:var(--txt);box-shadow:none;outline:none;
+  }
+  #consultaGeneral::placeholder {color:var(--txt-suave);opacity:1}
+  .busqueda-cristal:focus-within {outline:2px solid var(--primario);outline-offset:2px}
+  #hallazgos:not(:empty) {margin-top:10px;overflow-wrap:anywhere}
+  #hallazgos button {justify-content:flex-start}
+}
+@media screen and (prefers-reduced-transparency:reduce) {
+  body,body.light-mode {--vidrio:var(--fondo-suave);--reflejo:none}
+}

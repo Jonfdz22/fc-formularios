@@ -13,7 +13,7 @@
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" type="image/png" sizes="192x192" href="icons/icon-192.png">
 <link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
-<link rel="stylesheet" href="app.css?v=29">
+<link rel="stylesheet" href="app.css?v=30">
 </head>
 <body>
 <!-- PANTALLA DE ENTRADA (usuarios). La controla js/auth-service.js -->
@@ -62,7 +62,13 @@
 
   <!-- PANEL PRINCIPAL -->
   <div id="tab-inicio" class="tab-content activo">
-    <section class="panel" id="busquedaGeneral"><label>Buscar en la sucursal<input id="consultaGeneral" type="search" placeholder="Cliente, código, color, fórmula o ticket" oninput="buscarGeneral()"></label><div id="hallazgos"></div></section>
+    <section id="busquedaGeneral" role="search">
+      <label class="busqueda-cristal">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="10" cy="10" r="7"/><path d="m15 15 6 6"/></svg>
+        <input id="consultaGeneral" type="search" aria-label="Buscar en la sucursal" placeholder="Buscar color, cliente o ticket" autocomplete="off" enterkeyhint="search" oninput="buscarGeneral()">
+      </label>
+      <div id="hallazgos"></div>
+    </section>
     <section id="inicioMovil">
       <small id="tiendaMovil"></small>
       <h2>Trabajo de hoy</h2>
@@ -1102,7 +1108,7 @@
   <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore-compat.js"></script>
 
     <!-- Módulos de la Aplicación -->
-  <script src="js/firebase-config.js?v=1401"></script>
+  <script src="js/firebase-config.js?v=1402"></script>
   <script src="js/constants.js?v=140"></script>
   <script src="js/colores-rgb-data.js?v=140"></script>
   <script src="js/rgb-model.js?v=140"></script>
@@ -1111,17 +1117,17 @@
   <script src="js/datos-service.js?v=140"></script>
   <script src="js/storage-service.js?v=140"></script>
   <script src="js/clients-service.js?v=140"></script>
-  <script src="js/mixer-service.js?v=140"></script>
+  <script src="js/mixer-service.js?v=1402"></script>
   <script src="js/vendor/qrcode.js?v=1"></script>
   <script src="js/etiqueta-service.js?v=140"></script>
   <script src="js/dymo-service.js?v=140"></script>
   <script src="js/pdf-service.js?v=140"></script>
   <script src="js/catalog-service.js?v=140"></script>
-  <script src="js/app.js?v=140"></script>
+  <script src="js/app.js?v=1402"></script>
   <script src="js/produccion.js?v=140"></script>
   <script src="js/seguridad.js?v=140"></script>
   <script src="js/ajustes.js?v=140"></script>
-  <script src="js/auth-service.js?v=140"></script>
+  <script src="js/auth-service.js?v=1402"></script>
   <script src="js/sync-service.js?v=140"></script>
   <script src="js/cola-impresion.js?v=140"></script>
   <script src="js/wakelock-service.js?v=140"></script>

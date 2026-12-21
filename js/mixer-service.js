@@ -17,7 +17,7 @@ let SESION_IGUALAR = {
 /**
  * Controla la visualización de campos personalizados (otro producto, base, tamaño, tinta)
  */
-function toggleCustomMezclador(tipo) {
+function toggleCustomMezclador(tipo, enfocar = true) {
   const sel = document.getElementById("mezclador" + tipo);
   let inp = null;
   if (tipo === "Producto") inp = document.getElementById("mezcladorProdCustom");
@@ -28,7 +28,7 @@ function toggleCustomMezclador(tipo) {
   if (sel && inp) {
     const esCustom = sel.value === "__CUSTOM__";
     inp.style.display = esCustom ? "block" : "none";
-    if (esCustom) inp.focus();
+    if (esCustom && enfocar) inp.focus();
   }
 }
 
@@ -67,7 +67,7 @@ function cargarMezclaActiva() {
     const el = document.getElementById(id);
     if (el) el.value = id === "mezcladorTamano" ? "LITRO" : el.defaultValue || "";
   }
-  toggleCustomMezclador("Tamano");
+  toggleCustomMezclador("Tamano", false);
   if (claveMezcla) restaurarSesionIgualar();
   renderizarSesionMezclador();
 }
@@ -93,7 +93,7 @@ function restaurarSesionIgualar() {
     if (Array.isArray(d.pasos)) SESION_IGUALAR.pasos = d.pasos;
     if (typeof llenarSelectoresClientes === "function") llenarSelectoresClientes();
     Object.entries(d.campos || {}).forEach(([id, v]) => { const el = document.getElementById(id); if (el && v !== "") el.value = v; });
-    toggleCustomMezclador("Tamano");
+    toggleCustomMezclador("Tamano", false);
   } catch (e) { console.warn("No se pudo restaurar la igualación en curso", e); }
 }
 

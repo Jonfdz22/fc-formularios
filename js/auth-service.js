@@ -202,7 +202,7 @@ function vistaLogin(mensaje = "", tipo = "error") {
       <a href="#" onclick="event.preventDefault(); vistaRegistro();">Registrarme</a>
       <a href="#" onclick="event.preventDefault(); vistaOlvido();">Olvidé mi contraseña</a>
     </div>`);
-  setTimeout(() => document.getElementById("accCorreo")?.focus(), 50);
+  if (matchMedia("(hover: hover) and (pointer: fine)").matches) setTimeout(() => document.getElementById("accCorreo")?.focus(), 50);
 }
 
 function vistaRegistro() {
@@ -778,7 +778,7 @@ function _pedirQuienEres() {
         </div>
       </form>
     `);
-    setTimeout(() => document.getElementById("qePin")?.focus(), 50);
+    if (matchMedia("(hover: hover) and (pointer: fine)").matches) setTimeout(() => document.getElementById("qePin")?.focus(), 50);
   });
 }
 

@@ -1926,6 +1926,7 @@ document.addEventListener("DOMContentLoaded", () => {
   actualizarResumenPrepFiltros();
   const cerrarTecladoAlBuscar = (id, fn) => document.getElementById(id)?.addEventListener('keydown', ev => { if (ev.key === 'Enter') { ev.preventDefault(); ev.target.blur(); fn(); } });
   cerrarTecladoAlBuscar('prepBuscar', buscarParaPreparar);
+  cerrarTecladoAlBuscar('consultaGeneral', buscarGeneral);
   cerrarTecladoAlBuscar('inputBuscarSW', buscarSW);
   try { const chkC = document.getElementById('convCodigoExacto'); if (chkC && localStorage.getItem('fc_conv_exacto') === '0') chkC.checked = false; } catch (e) {}
   document.getElementById('inputBuscarSW')?.addEventListener('input', buscarSWDebounced);
