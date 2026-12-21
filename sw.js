@@ -2,7 +2,7 @@
    FC FORMULARIOS V4 — SERVICE WORKER (PWA OFFLINE CACHE)
    ========================================================================== */
 
-const CACHE = 'fc-formularios-v4-shell-66';
+const CACHE = 'fc-formularios-v4-shell-67';
 const CORE = [
   './',
   './index.html',
@@ -10,15 +10,15 @@ const CORE = [
   './docs/tarjeta-rgb.pdf',
   './manifest.webmanifest',
   './dymo.connect.framework.js',
-  './js/firebase-config.js?v=1404',
-  './js/seguridad.js?v=140',
+  './js/firebase-config.js?v=141',
+  './js/seguridad.js?v=141',
   './js/ajustes.js?v=140',
   './js/auth-service.js?v=1402',
   './js/sync-service.js?v=140',
   './js/cola-impresion.js?v=140',
   './js/wakelock-service.js?v=140',
   './js/actualizar-service.js?v=140',
-  './js/foto-color.js?v=140',
+  './js/foto-color.js?v=141',
   './js/estadisticas-service.js?v=140',
   './js/vendor/qrcode.js?v=1',
   './js/vendor/exceljs.bare.min.js?v=1',
@@ -32,13 +32,14 @@ const CORE = [
   './js/datos-service.js?v=140',
   './js/storage-service.js?v=140',
   './js/clients-service.js?v=140',
-  './js/mixer-service.js?v=1402',
+  './js/mixer-service.js?v=141',
   './js/etiqueta-service.js?v=140',
   './js/dymo-service.js?v=140',
   './js/pdf-service.js?v=140',
   './js/catalog-service.js?v=1403',
-  './js/app.js?v=1404',
-  './js/produccion.js?v=140',
+  './js/app.js?v=141',
+  './js/produccion.js?v=141',
+  './js/conexiones.js?v=141',
   './icons/icon-192.png',
   './icons/icon-512.png',
   './icons/apple-touch-icon.png'

@@ -18,6 +18,15 @@ service cloud.firestore {
     function escribeSuc(sid) { return activo() && (admin() || miSuc() == sid); }
     function veSuc(sid) { return escribeSuc(sid) || (activo() && sid in miPerfil().get('sucursalesVer', [])); }
 
+    // Solo la propia cuenta en la sucursal autorizada.
+    match /usuarios/{uid}/trabajos/{sid} {
+      allow get: if escribeSuc(sid) && request.auth.uid == uid;
+      allow create, update: if escribeSuc(sid) && request.auth.uid == uid
+        && request.resource.data.keys().hasOnly(["listas"])
+        && request.resource.data.listas is string
+        && request.resource.data.listas.size() <= 850000;
+    }
+
     // Perfiles de usuario
     match /usuarios/{uid} {
       allow read: if (logueado() && request.auth.uid == uid) || admin() || esPC();

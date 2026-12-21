@@ -115,6 +115,7 @@ async function restaurarEntrada(clave) {
 }
 
 function actualizarSeguridad() {
+  prepararDrive();
   const panel = porIdSeg("seguridadLocal");
   panel.hidden = !esAdminActual();
   panel.open=false;

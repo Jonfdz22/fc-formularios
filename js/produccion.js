@@ -10,6 +10,7 @@ function escribirLista(tipo, lista) {
   if (!claveMezcla) return false;
   try {
     localStorage.setItem(claveMezcla + ':' + tipo, JSON.stringify(lista));
+    programarTrabajo();
     return true;
   } catch {
     alert('No se pudo guardar. Revisa el espacio disponible.');
@@ -47,7 +48,7 @@ function pausarMezcla(indice = -1) {
   if (indice < 0 && !activa) return alert('Agrega datos a la igualación antes de pausarla.');
   const siguiente = lista[indice];
   if (indice >= 0 && !siguiente) return;
-  if (activa) lista.push({...actual, fecha:new Date().toLocaleString('es-MX')});
+  if (activa) lista.push({...actual, id:crypto.randomUUID(), fecha:new Date().toLocaleString('es-MX')});
   // Guardar la actual antes de reemplazarla. Si falla, ambas quedan disponibles.
   if (!escribirLista('pausas', lista)) return;
   try {

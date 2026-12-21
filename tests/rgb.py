@@ -52,8 +52,19 @@ with sync_playwright() as pw:
         lienzo.click(position=dict(x=caja['width']*fraccion,y=caja['height']/2))
     page.click('#btnCalibrarBlanco')
     medir(.16)
+    page.fill("#grisObjetivo","118")
+    page.click("#btnGris")
+    medir(.5)
+    for f in [.74,.82,.9]:
+        medir(f)
+    assert page.input_value("#inputRGBColor")=="#767676"
+    page.fill("#grisObjetivo","128")
     page.click('#btnGris')
     medir(.5)
+    page.fill('#codigoControl','#808080')
+    page.click('#probarControl')
+    medir(.84)
+    assert '→ 0.0' in page.inner_text('#resultadoControl')
     for f in [.74,.82,.9]:
         medir(f)
     assert page.input_value('#inputRGBColor')=='#808080'

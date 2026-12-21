@@ -72,8 +72,9 @@
     const n = canales[0].length;
     if (!n) return {aviso:"Zona transparente. Elige otra."};
     const hex = aHex(...canales.map(mediana));
+    const recorte = canales.some(c => c[Math.floor(n*.88)] === 255);
     const dispersion = Math.max(...canales.map(c => c[Math.floor(n*.9)]-c[Math.floor(n*.1)]));
-    const aviso = blancos/n > .12 ? "Posible reflejo o sobreexposición" :
+    const aviso = recorte ? "Canal saturado. Reduce la exposición" : blancos/n > .12 ? "Posible reflejo o sobreexposición" :
       negros/n > .12 ? "Posible sombra o falta de luz" :
       dispersion > 32 ? "Zona irregular. Evita bordes y sombras" : "";
     return {hex,aviso};
@@ -93,7 +94,7 @@
     if (aviso) avisos.push(aviso);
     const listo = !triple || puntos.length === 3;
     const centro = aHex(...[0,1,2].map(i => mediana(puntos.map(p => p[i]))));
-    if (triple && listo && puntos.some(p => deltaE00(rgbLab(aHex(...p)),rgbLab(centro)) > 5))
+    if (triple && listo && puntos.some(p => deltaE00(rgbLab(corregir(aHex(...p))),rgbLab(corregir(centro))) > 5))
       avisos.push("Los puntos difieren. Repite con luz uniforme");
     $("calidadRGB").textContent = puntos.length + (triple ? "/3 · " : "/1 · ") +
       (avisos.length ? "⚠ " + [...new Set(avisos)].join(" · ") : "Zona uniforme") +
@@ -180,7 +181,7 @@
     const { blanco, muestra } = calib;
     const lim = (v, lo, hi) => Math.max(lo, Math.min(hi, v));
     if (muestra?.gris && blanco) {
-      const potencia = blanco.map((v,i) => Math.log(128/BLANCO_PAPEL)/Math.log(muestra.raw[i]/v));
+      const potencia = blanco.map((v,i) => Math.log(muestra.objetivo/BLANCO_PAPEL)/Math.log(muestra.raw[i]/v));
       return {potencia};
     }
     const objB = aLineal(BLANCO_PAPEL);
@@ -217,6 +218,8 @@
   }
 
   function pintarCalibracion() {
+    $("probarControl").textContent = modoCalibrar === "control" ? "Toca el color de control…" : "Comprobar calibración";
+    $("resultadoControl").textContent = "";
     const est = $("fotoCalibEstado"), btn = $("btnCalibrarBlanco"), btn2 = $("btnCalibrarMuestra");
     if (btn) { btn.classList.toggle("activo", modoCalibrar === "blanco"); btn.textContent = modoCalibrar === "blanco" ? "👆 Toca una zona BLANCA…" : "⚪ Calibrar con blanco"; }
     if (btn2) { btn2.classList.toggle("activo", modoCalibrar === "muestra"); btn2.textContent = modoCalibrar === "muestra" ? "👆 Toca un cuadro que conozcas…" : "🎯 Calibrar con un código"; }
@@ -272,6 +275,12 @@
         reiniciarPuntos();
       }
     }).observe($("pantallaAcceso"),{attributes:true,attributeFilter:["style"]});
+    $("probarControl").onclick = () => {
+      if (!parametrosCalibracion()) return alert("Primero calibra la foto.");
+      modoCalibrar = modoCalibrar === "control" ? false : "control";
+      pintarCalibracion();
+    };
+    $("codigoControl").oninput = () => { $("resultadoControl").textContent = ""; };
     $("tripleRGB").onchange = reiniciarPuntos;
     $("repetirRGB").onclick = reiniciarPuntos;
     $("btnGris").onclick = () => {
@@ -313,11 +322,27 @@
       const zona = analizarZona(ctx,ultimoPunto.x,ultimoPunto.y,Math.max(2,Math.round(Math.min(lienzo.width,lienzo.height)*.014)));
       const crudo = zona.hex;
       if (!crudo) return alert(zona.aviso);
+      if (modoCalibrar && zona.aviso) return alert(zona.aviso + ". Elige otra zona para calibrar.");
+      if (modoCalibrar === "control") {
+        const codigo = $("codigoControl").value.trim();
+        const real = /^#[a-f0-9]{6}$/i.test(codigo) ? codigo : hexRealDeCodigo(codigo);
+        if (!real) return alert("Escribe el código SW de un color con RGB conocido o su valor #RRGGBB.");
+        const error = hex => deltaE00(rgbLab(hex),rgbLab(real));
+        const antes = error(crudo), despues = error(corregir(crudo));
+        modoCalibrar = false;
+        pintarCalibracion();
+        $("resultadoControl").textContent = "ΔE00 de control · " + antes.toFixed(1) + " → " + despues.toFixed(1) +
+          (despues > antes + 0.1 ? " · Empeoró. Repite la calibración o quítala." :
+           despues < antes - 0.1 ? " · Mejoró en esta referencia." : " · Sin mejora apreciable.");
+        return;
+      }
       if (modoCalibrar === "gris") {
         const raw = aRGB(crudo);
         if (zona.aviso || raw.some((v,i)=> v/calib.blanco[i] < .27 || v/calib.blanco[i] > .78) ||
             Math.max(...raw)-Math.min(...raw)>60) return alert("Elige el centro del gris neutro sin reflejos.");
-        calib.muestra = {gris:true, raw, codigo:"gris"};
+        const objetivo = Number($("grisObjetivo").value);
+        if (!Number.isInteger(objetivo) || objetivo < 80 || objetivo > 180) return alert("Usa un gris neutro conocido entre 80 y 180.");
+        calib.muestra = {gris:true, raw, objetivo, codigo:"gris " + objetivo};
         modoCalibrar = false; pintarCalibracion();
         if (ultimoCrudo) aplicarColor(ultimoCrudo);
         return;

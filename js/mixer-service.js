@@ -57,6 +57,7 @@ function cambiarSesionMezcla() {
   const clave = p?.estado === "activo" ? "fc_igualar_sesion:" + JSON.stringify([sucursalDestino(), FC_AUTH.user.uid]) : null;
   if (clave === claveMezcla) return;
   claveMezcla = clave;
+  programarTrabajo();
   limpiarBusquedaGeneral();
   window.prepTemporal = null;
   cargarMezclaActiva();
@@ -92,7 +93,7 @@ function restaurarSesionIgualar() {
     if (d.tintas) SESION_IGUALAR.tintas = d.tintas;
     if (Array.isArray(d.pasos)) SESION_IGUALAR.pasos = d.pasos;
     if (typeof llenarSelectoresClientes === "function") llenarSelectoresClientes();
-    Object.entries(d.campos || {}).forEach(([id, v]) => { const el = document.getElementById(id); if (el && v !== "") el.value = v; });
+    Object.entries(d.campos || {}).forEach(([id, v]) => { const el = document.getElementById(id); if (_CAMPOS_IGUALAR.includes(id) && el && v !== "") el.value = v; });
     toggleCustomMezclador("Tamano", false);
   } catch (e) { console.warn("No se pudo restaurar la igualación en curso", e); }
 }
