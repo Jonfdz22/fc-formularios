@@ -1147,6 +1147,31 @@ function quitarCampoComparacion(id) {
   if (row) row.remove();
 }
 
+// Solo para comparar. No quitar códigos desconocidos ni unir familias de tintas.
+const nombresComparacion = new Map();
+for (const [nombre, codigo] of [
+  ["Ocre","Y3"], ["Café","N1"], ["Negro","B1"], ["Amarillo","Y1"],
+  ["Rojo Nuevo","R4"], ["Verde Nuevo","G2"]
+]) {
+  const etiqueta = nombre + " (" + codigo + ")";
+  const base = nombre.toUpperCase().replace("É","E");
+  for (const alias of [base, codigo, base+" "+codigo, base+" ("+codigo+")"]) {
+    nombresComparacion.set(alias, etiqueta);
+  }
+}
+
+function dosisComparacion(f, tamano) {
+  const dosis = new Map();
+  for (const c of f.colorantes || []) {
+    const texto = String(c.tinta || "").normalize("NFD").replace(/[\u0300-\u036f]/g,"")
+      .trim().toUpperCase().replace(/\s+/g," ").replace(/\s*\(\s*/g," (").replace(/\s*\)/g,")");
+    const tinta = nombresComparacion.get(texto) || texto;
+    const oz = tamano === 1 ? c.oz_litro : tamano === 19 ? ozCubeta(f,c) : c.oz_galon;
+    dosis.set(tinta, (dosis.get(tinta) || 0) + Number(oz || 0) * 128);
+  }
+  return dosis;
+}
+
 function hacerComparacion() {
   llenarDatalistComparar();
   const inputs = document.querySelectorAll(".comp-codigo");
@@ -1187,25 +1212,18 @@ function hacerComparacion() {
     }
   });
 
-  formulas.forEach(f => {
+  const dosis = formulas.map(f => dosisComparacion(f, tamano));
+  formulas.forEach((f, i) => {
     let tintasHTML = "";
-    const maquina = 64;
-
-    (f.colorantes || []).forEach(c => {
-      let oz = 0;
-      if (tamano === 1) oz = c.oz_litro;
-      else if (tamano === 19) oz = ozCubeta(f, c);
-      else oz = c.oz_galon;
-
-      const total128 = oz * 128;
+    for (const [tinta, total128] of dosis[i]) {
       if (Math.round(total128 * 4) > 0) {
         tintasHTML += `
           <div class="tinta-row">
-            <span style="color: var(--primario); font-weight: bold;">${safe(c.tinta)}</span>
-            <span style="font-family: monospace;">${formatearOZConMaquina(total128, maquina, false)}</span>
+            <span style="color: var(--primario); font-weight: bold;">${safe(tinta)}</span>
+            <span style="font-family: monospace;">${formatearOZConMaquina(total128, 64, false)}</span>
           </div>`;
       }
-    });
+    }
 
     if (cont) {
       cont.innerHTML += `
@@ -1230,28 +1248,16 @@ function hacerComparacion() {
   formulas.slice(1).forEach(f => difHTML += `<th>${safe(f.codigo)}</th>`);
   difHTML += `<th>Diferencias vs Ref</th></tr></thead><tbody>`;
 
-  const todasTintas = new Set();
-  formulas.forEach(f => (f.colorantes || []).forEach(c => todasTintas.add(c.tinta)));
-
+  const todasTintas = new Set(dosis.flatMap(m => [...m.keys()]));
   todasTintas.forEach(tinta => {
     difHTML += `<tr><td><b>${safe(tinta)}</b></td>`;
-    const cRef = (fRef.colorantes || []).find(x => x.tinta === tinta);
-    let valRef = 0;
-    if (cRef) {
-      let ozRef = tamano === 1 ? cRef.oz_litro : (tamano === 19 ? ozCubeta(fRef, cRef) : cRef.oz_galon);
-      valRef = ozRef * 128;
-    }
+    const valRef = dosis[0].get(tinta) || 0;
     difHTML += `<td style="${valRef < 0.1 ? 'color:var(--alerta)' : ''}">${valRef < 0.1 ? 'N/A' : formatearOZConMaquina(valRef, maquinaRef, false)}</td>`;
 
     const diferenciasTexto = [];
-    formulas.slice(1).forEach(f => {
+    formulas.slice(1).forEach((f, i) => {
       const maquinaF = 64;
-      const c = (f.colorantes || []).find(x => x.tinta === tinta);
-      let val = 0;
-      if (c) {
-        let ozF = tamano === 1 ? c.oz_litro : (tamano === 19 ? ozCubeta(f, c) : c.oz_galon);
-        val = ozF * 128;
-      }
+      const val = dosis[i + 1].get(tinta) || 0;
 
       let celdaEstilo = "color:var(--txt);";
       let badge = "";
@@ -1273,7 +1279,7 @@ function hacerComparacion() {
         const absDif = Math.abs(dif);
         if (absDif > 0.1) {
           const strDif = formatearOZConMaquina(absDif, maquinaF, false);
-          diferenciasTexto.push(`<span style="color:${dif > 0 ? 'var(--exito)' : 'var(--alerta)'}; font-weight:bold;">${safe(f.codigo)}: ${signo}${strDif}</span>`);
+          diferenciasTexto.push(`<span style="color:${dif > 0 ? 'var(--exito)' : 'var(--alerta)'}; font-weight:bold;">${safe(f.codigo)}: ${signo}${strDif.includes(" + ") ? "(" + strDif + ")" : strDif}</span>`);
         }
       }
     });

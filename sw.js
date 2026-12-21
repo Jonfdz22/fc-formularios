@@ -2,7 +2,7 @@
    FC FORMULARIOS V4 — SERVICE WORKER (PWA OFFLINE CACHE)
    ========================================================================== */
 
-const CACHE = 'fc-formularios-v4-shell-65';
+const CACHE = 'fc-formularios-v4-shell-66';
 const CORE = [
   './',
   './index.html',
@@ -10,7 +10,7 @@ const CORE = [
   './docs/tarjeta-rgb.pdf',
   './manifest.webmanifest',
   './dymo.connect.framework.js',
-  './js/firebase-config.js?v=1403',
+  './js/firebase-config.js?v=1404',
   './js/seguridad.js?v=140',
   './js/ajustes.js?v=140',
   './js/auth-service.js?v=1402',
@@ -37,7 +37,7 @@ const CORE = [
   './js/dymo-service.js?v=140',
   './js/pdf-service.js?v=140',
   './js/catalog-service.js?v=1403',
-  './js/app.js?v=1403',
+  './js/app.js?v=1404',
   './js/produccion.js?v=140',
   './icons/icon-192.png',
   './icons/icon-512.png',
