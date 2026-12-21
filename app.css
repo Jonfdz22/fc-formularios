@@ -2205,3 +2205,4 @@ body.moderno #tab-inicio > #busquedaGeneral {display:block}
 #pausadas button, #capacidad, #definirCapacidad {margin:6px 0}
 #capacidad.exceso {color:var(--peligro,#dc3545);font-weight:bold}
 #tab-igualar input[type=color] {width:65px; padding:2px; height:40px}
+.total-tintes {grid-column:1/-1;min-width:0;padding:10px}.total-tintes pre {white-space:pre-wrap;overflow-wrap:anywhere}

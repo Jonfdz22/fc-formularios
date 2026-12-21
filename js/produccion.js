@@ -120,7 +120,7 @@ function resumenAcumulado(h, ajustes) {
     }
   }
   const lineas = [...suma].map(([t,n])=>safe(t)+' = '+formatearOZExacto(n));
-  return '<section class="seguimiento-tintes"><b>Fórmula final acumulada · aprox. a 1/512</b><pre>'+lineas.join('\n')+'</pre></section>';
+  return '<section class="total-tintes"><b>Fórmula final acumulada · aprox. a 1/512</b><pre>'+lineas.join('\n')+'</pre></section>';
 }
 
 async function repetirTicket(i, boton) {
