@@ -480,6 +480,9 @@ function generarHTMLPreparar(f, i) {
           </label>
         </div>
         <div class="prep-botones">
+          ${!f.compartidaDe && (f.agregadaAdmin ? esAdminActual() : f.esPropia && puedeAjustar("editar")) ?
+            `<button class="btn secundario" onclick="editarDesdePreparar(${i})">✏️ Editar fórmula</button>` : ""}
+          ${f.cambios?.length ? `<button class="btn secundario" onclick="verCambiosFormula(window.DATABASE_SW.indexOf(window.busquedaActual[${i}]))">Ver cambios</button>` : ""}
           <button class="btn secundario" onclick="alternarFavorita(${i},this)">${textoFavorita(f)}</button>
           ${sug ? `<button class="btn exito" onclick="aplicarSugerenciaPreparar(${i})" title="Carga solos el tamaño, producto, cliente y máquina con los que se guardó">⚡ Preparar (${safe(sugTxt)})</button>` : ''}
           <button class="btn secundario"${estiloSug('LITRO')} onclick="verFormulaPreparar(${i}, 'LITRO', 1, '')">🧪 Litro</button>

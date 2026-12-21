@@ -148,6 +148,7 @@ function editarFormulaCatalogo(i) {
   if (i !== null) {
     const fx = window.DATABASE_SW[i];
     if (fx && fx.compartidaDe) { alert("🔗 Esta fórmula la compartió otra sucursal. Solo esa sucursal puede modificarla.\n\nSi necesitas una variante, usa \"🧬 Usar como base\"."); return; }
+    if (fx?.agregadaAdmin) return editarAgregada(fx.id);
     if (fx && fx.esPropia) { abrirEditarFormulaPropia(fx); return; }
     if (fx && !fx.esPropia) {
       if (!esAdminParaFabrica()) {
@@ -479,6 +480,7 @@ function renderAgregadasCatalogo() {
     <div class="fila" style="align-items:center; border-bottom:1px solid var(--borde); padding:6px 0; gap:8px;">
       <div style="flex:1;"><b>${safe(f.marca || "")}</b> · ${safe(f.codigo)} — ${safe(f.nombre)}<br><small style="color:var(--txt-suave);">${safe(f.tipo_pintura || "")} · ${safe(f.base_color || "")} · agregada por ${safe(f.agregadoPor || "admin")}</small></div>
       <button class="btn secundario btn-sm" type="button" onclick="verFormulaAgregada('${safe(f.id)}')">Ver</button>
+      ${esAdminActual() ? `<button class="btn secundario btn-sm" type="button" data-id="${safe(f.id)}" onclick="editarAgregada(this.dataset.id)">Editar</button>` : ""}
       <button class="btn peligro btn-sm" type="button" onclick="eliminarFormulaAgregada('${safe(f.id)}')">🗑️</button>
     </div>`).join("");
 }
@@ -722,7 +724,7 @@ function _llenarModalPropia(f, modo) {
   let tamBase = 4;
   const selTam = document.getElementById("fpTamano");
   const tamTxt = String(f.tamano || f.capacidad_madre || "").toUpperCase();
-  if (!f.esPropia || !tamTxt || /GAL[OÓ]N/.test(tamTxt)) { tamBase = 4; set("fpTamano", "4"); }
+  if ((!f.esPropia && !f.agregadaAdmin) || !tamTxt || /GAL[OÓ]N/.test(tamTxt)) { tamBase = 4; set("fpTamano", "4"); }
   else if (tamTxt === "1 LT") { tamBase = 1; set("fpTamano", "1"); }
   else if (/CUBETA/.test(tamTxt)) { tamBase = 19; set("fpTamano", "19"); }
   else {
@@ -739,7 +741,14 @@ function _llenarModalPropia(f, modo) {
   const cont = document.getElementById("fpTintesList");
   if (cont) cont.innerHTML = "";
   let lineas = [];
-  if (f.esPropia && f.formula) {
+  if (f.tipo === "igualacion" && f.colorantes?.length && f.formula?.includes("(~")) {
+    // El texto del ticket redondea la dosis. Recuperar el valor del mezclador.
+    lineas = f.colorantes.map(c => {
+      const oz = Number(c.oz_litro) * tamBase;
+      const dosis = Number.isInteger(oz * 512) ? formatearOZExacto(oz * 128) : oz.toFixed(12) + " OZ";
+      return [c.tinta, dosis];
+    });
+  } else if ((f.esPropia || f.agregadaAdmin) && f.formula) {
     lineas = String(f.formula).split("\n").map(l => l.trim()).filter(Boolean).map(l => {
       const sep = l.includes("=") ? "=" : ":";
       const partes = l.split(sep);
@@ -769,7 +778,7 @@ function _prepararModoModalPropia(modo, f) {
   ["fpFilaClienteProd"].forEach(id => { const e = document.getElementById(id); if (e) e.style.display = esCat ? "none" : ""; });
   if (esCat) {
     if (tit) tit.textContent = "➕ Agregar fórmula faltante al catálogo";
-    if (sub) sub.textContent = "Para una fórmula de fábrica que no se cargó (ej. Comex 764). Queda como fórmula de catálogo para TODOS los celulares, con la marca que elijas. Captura las tintas tal como vienen en el libro.";
+    if (sub) sub.textContent = "Para una fórmula de fábrica que no se cargó (ej. Comex 764). Queda como fórmula de catálogo para los dispositivos de esta sucursal, con la marca que elijas. Captura las tintas tal como vienen en el libro.";
     if (wrap) wrap.style.display = "none";
     const mot0 = document.getElementById("fpMotivo"); if (mot0) mot0.value = "";
     if (btn) btn.textContent = "💾 Guardar en el catálogo";
@@ -786,10 +795,36 @@ function _prepararModoModalPropia(modo, f) {
   if (btn) btn.textContent = modo === "editar" ? "💾 Guardar Cambios" : "💾 Guardar Fórmula";
 }
 
-function abrirEditarFormulaPropia(f) {
+function editarAgregada(id) {
+  if (!esAdminActual()) return alert("Solo un administrador puede modificar el catálogo general.");
+  const f = (window.FORMULAS_AGREGADAS || []).find(x => id && x.id === id);
+  if (!f || f.compartidaDe) return alert("Revisa las fórmulas agregadas en Configuración antes de editar.");
+  abrirEditarFormulaPropia(f, true);
+}
+
+function editarDesdePreparar(i) {
+  const f = window.busquedaActual[i];
+  if (!f || f.compartidaDe || !_tabPermitida("tab-prep")) return;
+  if (f.agregadaAdmin) return editarAgregada(f.id);
+  if (f.esPropia) abrirEditarFormulaPropia(f);
+}
+
+function abrirEditarFormulaPropia(f, agregada = false) {
+  if (f.compartidaDe || (agregada ? !esAdminActual() : !f.esPropia)) return;
   if (!autorizarAccion("editar")) return;
+  if (!agregada) {
+    const propia = (window.FORMULAS_PROPIAS || []).find(x => f.id && x.id === f.id);
+    if (!propia) return alert("No se encontró la fórmula en esta sucursal. Revisa la sincronización.");
+    f = propia;
+  }
   _llenarModalPropia(f, "editar");
   _prepararModoModalPropia("editar", f);
+  Object.assign(window._fpEdit, {agregada, contexto:contextoSeguro(), version:JSON.stringify(f)});
+  if (agregada) {
+    document.getElementById("fpTitulo").textContent = "Editar fórmula del catálogo";
+    document.getElementById("fpSubtitulo").textContent = "El cambio afecta al catálogo de esta sucursal. Indica el motivo.";
+    document.getElementById("fpFilaClienteProd").style.display = "none";
+  }
 }
 
 /** Hace una copia de cualquier fórmula (también las de fábrica) para modificarla sin tocar la original */
@@ -835,13 +870,18 @@ function guardarFormulaPropia() {
   }
   const notas = document.getElementById("fpNotas")?.value.trim() || "";
 
-  const modoCat = !!(window._fpEdit && window._fpEdit.modo === "catalogo");
+  const agregada = window._fpEdit?.agregada === true;
+  const modoCat = agregada || window._fpEdit?.modo === "catalogo";
   if (modoCat && typeof esAdminActual === "function" && !esAdminActual()) return alert("Solo el administrador puede agregar fórmulas al catálogo.");
   const modoEditar = !!(window._fpEdit && window._fpEdit.modo === "editar");
   const motivoCambio = (document.getElementById("fpMotivo")?.value || "").trim();
   if (modoEditar && !autorizarAccion("editar")) return;
-  const original = modoEditar ? (window.FORMULAS_PROPIAS || []).find(x => x && String(x.id) === String(window._fpEdit.id)) : null;
-  if (modoEditar && !original) return alert("No se encontró la fórmula que estás editando. Cierra la ventana e inténtalo de nuevo.");
+  const fuente = agregada ? window.FORMULAS_AGREGADAS : window.FORMULAS_PROPIAS;
+  const original = modoEditar && window._fpEdit.id ? (fuente || []).find(x => x && String(x.id) === String(window._fpEdit.id)) : null;
+  if (modoEditar && (!original || original.compartidaDe || contextoSeguro() !== window._fpEdit.contexto ||
+      JSON.stringify(original) !== window._fpEdit.version)) {
+    return alert("La fórmula o la sesión cambió. Vuelve a abrir la fórmula antes de guardar.");
+  }
   if (modoEditar && motivoCambio.length < 3) {
     document.getElementById("fpMotivo")?.focus();
     return alert("Escribe el motivo del cambio (obligatorio). Ej.: \"Cliente pidió más oscuro\".");
@@ -868,7 +908,8 @@ function guardarFormulaPropia() {
   filasTintes.forEach(fila => {
     const nombreTinta = fila.querySelector(".fp-tinta-nombre").value.trim().toUpperCase();
     const cantTinta = fila.querySelector(".fp-tinta-cant").value.trim();
-    if (!nombreTinta || !cantTinta) return;
+    if (!nombreTinta && !cantTinta) return;
+    if (!nombreTinta || !cantTinta) { errorEnTinta = true; return; }
 
     const total128 = parsearCantidad(cantTinta);
     if (total128 === null) {
@@ -881,7 +922,11 @@ function guardarFormulaPropia() {
     let oz = total128 / 128;
     let oz_litro = 0, oz_galon = 0, oz_cubeta = 0;
 
-    if (tamanoBase === 19) {
+    if (original?.tipo === "igualacion") {
+      oz_litro = oz / tamanoBase;
+      oz_galon = oz_litro * 4;
+      oz_cubeta = oz_litro * 19;
+    } else if (tamanoBase === 19) {
       oz_cubeta = oz;
       oz_galon = oz / 5;
       oz_litro = oz_galon / 4;
@@ -916,7 +961,7 @@ function guardarFormulaPropia() {
   const rgbFinal = rgbManual || calcularRGBDesdeTintas(colorantes, base, linea);
 
   // Auto-registrar cliente si es nuevo
-  const cliObj = registrarClienteSiNuevo(cliente, "Registrado al guardar fórmula propia");
+  const cliObj = modoCat ? null : registrarClienteSiNuevo(cliente, "Registrado al guardar fórmula propia");
   const clienteFinal = cliObj ? cliObj.nombre : cliente;
 
   const nuevaFormula = {
@@ -944,6 +989,14 @@ function guardarFormulaPropia() {
   if (modoCat) { nuevaFormula.agregadaAdmin = true; nuevaFormula.agregadoPor = (typeof FC_AUTH !== "undefined" && FC_AUTH.perfil && FC_AUTH.perfil.nombre) || "admin"; nuevaFormula.cliente = ""; nuevaFormula.clienteId = ""; nuevaFormula.producto = ""; }
 
   if (original) {
+    nuevaFormula.pagina = original.pagina || "";
+    if (agregada) {
+      nuevaFormula.agregadoPor = original.agregadoPor || "admin";
+      if (claveFormula(original) !== claveFormula(nuevaFormula) && window.DATABASE_SW.some(x =>
+          !x.esPropia && x.id !== original.id && claveFormula(x) === claveFormula(nuevaFormula))) {
+        return alert("Ya existe esa combinación de código, marca, base y línea.");
+      }
+    }
     const det = _diffFormula(original, nuevaFormula);
     if (!det.length) {
       cerrarModalPropia();
@@ -956,7 +1009,9 @@ function guardarFormulaPropia() {
     Object.assign(original, nuevaFormula, { cambios: cambios, fechaModificacion: new Date().toISOString() });
     const enDB = (window.DATABASE_SW || []).find(x => x && x.id && String(x.id) === String(original.id));
     if (enDB && enDB !== original) Object.assign(enDB, original);
-    guardarEnStorage("fc_formulas_propias", window.FORMULAS_PROPIAS);
+    if (!enDB) window.DATABASE_SW.push(original);
+    guardarEnStorage(agregada ? "fc_formulas_agregadas" : "fc_formulas_propias", fuente);
+    if (document.getElementById("tab-prep").classList.contains("activo")) buscarParaPreparar();
     guardarEnStorage("fc_conv_db", window.DATABASE_SW);
   } else if (modoCat) {
     const dup = (window.DATABASE_SW || []).find(x => x && !x.esPropia && normalizar(x.codigo) === normalizar(nuevaFormula.codigo) && String(x.marca || "SHERWIN WILLIAMS").toUpperCase() === marca && (x.tipo_pintura || x.linea || "BASE AGUA") === linea && normalizar(x.base_color || "") === normalizar(base));

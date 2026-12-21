@@ -1,5 +1,5 @@
 const FC_VERSION = "1.40";
-const FC_REV = 2;   // sube con cada arreglo que NO cambia el número de versión visible
+const FC_REV = 3;   // sube con cada arreglo que NO cambia el número de versión visible
 const FC_BUILD = "v" + FC_VERSION + " · Producción";
 /* ==========================================================================
    FC FORMULARIOS V4 — CONEXIÓN A FIREBASE
