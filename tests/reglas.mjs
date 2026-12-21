@@ -12,6 +12,20 @@ try {
     });
     const db=env.authenticatedContext('ana').firestore(), ref=doc(db,ruta);
     await perfil([]);
+    const trabajo=doc(db,'usuarios/ana/trabajos/'+sid);
+    const listas={listas:JSON.stringify({favoritas:['SW7102'],pausas:[]})};
+    await assertSucceeds(getDoc(trabajo));
+    await assertSucceeds(setDoc(trabajo,listas));
+    await assertSucceeds(setDoc(trabajo,{listas:'{"favoritas":[],"pausas":[]}'}));
+    await assertFails(setDoc(trabajo,{...listas,esAdmin:true}));
+    await assertFails(setDoc(trabajo,{listas:1}));
+    await assertFails(deleteDoc(trabajo));
+    await assertFails(getDoc(doc(db,'usuarios/ana/trabajos/tercera')));
+    await assertFails(setDoc(doc(db,'usuarios/ana/trabajos/tercera'),listas));
+    const ajeno=doc(db,'usuarios/luis/trabajos/'+sid);
+    await assertFails(getDoc(ajeno));
+    await assertFails(setDoc(ajeno,listas));
+    await assertFails(getDoc(doc(env.unauthenticatedContext().firestore(),'usuarios/ana/trabajos/'+sid)));
     await assertSucceeds(setDoc(ref,{d:'{}'}));
     await assertSucceeds(getDoc(ref));
     await assertFails(setDoc(ref,{d:'{"a":1}'}));
@@ -25,6 +39,7 @@ try {
     await assertSucceeds(setDoc(ref,{borrado:true}));
     await assertFails(setDoc(ref,{d:'{}'}));
     await perfil([],true);
+    await assertFails(getDoc(ajeno));
     await assertSucceeds(setDoc(ref,{d:'{}'}));
   }
 } finally { await env.cleanup(); }

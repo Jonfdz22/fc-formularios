@@ -20,3 +20,17 @@
 Fotografía la pintura seca, el blanco, el gris neutro y una referencia independiente bajo la misma luz difusa, sin flash. En Buscar RGB marca el blanco y después el gris. Usa 128 para la tarjeta de la app o el valor sRGB conocido del gris de tu tarjeta (80 a 180). Si cambias el valor, vuelve a marcar el gris. No introduzcas porcentajes de reflectancia.
 
 Escribe un código SW con RGB conocido o un valor como #A89878 de la referencia independiente. Pulsa Comprobar calibración y toca esa referencia. El primer ΔE00 mide el error original y el segundo el corregido. Si empeora, repite la foto o quita la corrección. Mide la pintura en tres puntos uniformes. La cámara y la impresión de la tarjeta afectan el resultado. Confirma el color físicamente.
+
+## Activación asistida desde Google Cloud Shell
+
+[Abre el repositorio en Cloud Shell](https://shell.cloud.google.com/cloudshell/editor?cloudshell_git_repo=https%3A%2F%2Fgithub.com%2FJonfdz22%2Ffc-formularios&project=fc-formularios-relma) con una cuenta administradora del proyecto. En la terminal, desde la raíz del repositorio, ejecuta lo siguiente.
+
+```sh
+python3 scripts/activar-141.py
+```
+
+El asistente consulta las reglas de producción, guarda una copia en la carpeta personal de Cloud Shell y muestra las líneas que añadiría. Si detecta un formato inesperado o fallan las pruebas del emulador, se detiene. Para aplicar el cambio revisado, escribe PUBLICAR al solicitártelo. Si las reglas activas son más antiguas y fallan las pruebas de permisos, revisa las diferencias antes de seguir. Conserva el archivo de respaldo.
+
+Para habilitar Google Drive API escribe DRIVE cuando se solicite. El registro del cliente OAuth web y la selección de la cuenta de Drive requieren la intervención del administrador. Sigue la sección de Drive de esta guía.
+
+Para probar únicamente las reglas del repositorio sin acceder a producción, usa Node 22, Java 21 y `bash scripts/probar-reglas.sh`. Las pruebas usan un proyecto ficticio.
