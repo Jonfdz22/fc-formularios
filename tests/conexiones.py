@@ -26,7 +26,7 @@ with sync_playwright() as pw:
     page.evaluate("""async () => {
       FC_AUTH.user = {uid:'demo'};
       FC_AUTH.perfil = {nombre:'Ana',estado:'activo',esAdmin:true,uid:'demo',sucursal:'shagun'};
-      cambiarSesionMezcla();
+      await cambiarSesionMezcla();
       _ocultarOverlay();
       const check=(ok,msg)=>{if(!ok)throw Error(msg)};
       const nube = new Map();

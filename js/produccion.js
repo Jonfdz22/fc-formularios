@@ -2,6 +2,7 @@
 const campoProd = id => document.getElementById(id);
 function listaLocal(tipo) {
   if (!claveMezcla) return [];
+  if (tipo==='pausas') return almacenMezcla.pausas.slice();
   const lista = JSON.parse(localStorage.getItem(claveMezcla + ':' + tipo) || '[]');
   if (!Array.isArray(lista)) throw Error('Lista local inválida');
   return lista;
@@ -35,11 +36,13 @@ function alternarFavorita(i, btn) {
   if (campoProd('prepFiltroOrigen').value === 'FAVORITAS') buscarParaPreparar();
 }
 
-function pausarMezcla(indice = -1) {
+async function pausarMezcla(indice = -1) {
   if (!_tabPermitida('tab-igualar') || !claveMezcla) return;
-  if (!guardarSesionIgualar()) return alert('No se pudo guardar la mezcla actual.');
+  const almacen = almacenMezcla;
+  if (!almacen || almacen.bloqueado) return;
+  if (almacen.sincronizando) return alert("Actualizando pausas. Intenta de nuevo en un momento.");
   const lista = listaLocal('pausas');
-  const actual = JSON.parse(localStorage.getItem(claveMezcla));
+  const actual = capturaMezcla();
   const c = actual.campos;
   const activa = actual.pasos.length || Object.keys(actual.tintas).length ||
     c.mezcladorCliente || c.mezcladorProducto || c.mezcladorNotas ||
@@ -49,15 +52,22 @@ function pausarMezcla(indice = -1) {
   const siguiente = lista[indice];
   if (indice >= 0 && !siguiente) return;
   if (activa) lista.push({...actual, id:crypto.randomUUID(), fecha:new Date().toLocaleString('es-MX')});
-  // Guardar la actual antes de reemplazarla. Si falla, ambas quedan disponibles.
-  if (!escribirLista('pausas', lista)) return;
+  if (siguiente) lista.splice(indice,1);
+  almacen.bloqueado = true;
+  campoProd('tab-igualar').inert = true;
   try {
-    localStorage.setItem(claveMezcla, JSON.stringify(siguiente || {}));
-  } catch { return alert('No se pudo cambiar de mezcla. Revisa el espacio disponible.'); }
-  if (siguiente) {
-    lista.splice(indice,1);
-    escribirLista('pausas', lista);
+    await guardarTrabajoIDB(almacen,{activa:siguiente || {}, pausas:lista});
+  } catch {
+    if (almacen===almacenMezcla) campoProd('avisoMezcla').textContent =
+      'No se pudo cambiar de mezcla. Conservamos la actual en pantalla. Libera espacio sin borrar los datos de la app y vuelve a intentar.';
+    return;
+  } finally {
+    almacen.bloqueado = false;
+    if (almacen===almacenMezcla) campoProd('tab-igualar').inert = false;
   }
+  if (almacen !== almacenMezcla) return;
+  campoProd('avisoMezcla').textContent = '';
+  programarTrabajo();
   cargarMezclaActiva();
 }
 

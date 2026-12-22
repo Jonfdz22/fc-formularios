@@ -28,15 +28,17 @@ async function sincronizarTrabajo() {
   const estado = document.getElementById('estadoTrabajo');
   if (!sesion) return;
   const [sid,uid] = JSON.parse(sesion.slice('fc_igualar_sesion:'.length));
-  const vigente = () => sesion === claveMezcla && FC_AUTH.user?.uid === uid &&
+  const almacen = almacenMezcla;
+  const vigente = () => almacen === almacenMezcla && sesion === claveMezcla && FC_AUTH.user?.uid === uid &&
     FC_AUTH.perfil?.estado === 'activo' && sucursalDestino() === sid;
   estado.textContent = 'Guardado local · sincronización pendiente';
   if (!vigente() || !navigator.onLine || !fcDb?.runTransaction) return;
   ocupadoTrabajo = true;
   try {
     estado.textContent = "Sincronizando favoritos y pausas…";
-    const key = sesion+':confirmado';
-    const base = JSON.parse(localStorage.getItem(key) || '{}');
+    await almacen.listo;
+    if (!vigente() || almacen.bloqueado) return;
+    const base = almacen.confirmado;
     const inicio = trabajoLocal();
     const ref = fcDb.collection('usuarios').doc(uid).collection('trabajos').doc(sid);
     const final = await fcDb.runTransaction(async tx => {
@@ -50,13 +52,18 @@ async function sincronizarTrabajo() {
       return union;
     });
     if (!vigente()) return;
+    if (almacen.bloqueado) { repetirTrabajo=true; return; }
     const actual = trabajoLocal();
     const combinado = unirTrabajo(inicio,actual,final);
-    for (const tipo of ['favoritas','pausas']) {
-      if (JSON.stringify(actual[tipo]) !== JSON.stringify(combinado[tipo]))
-        localStorage.setItem(sesion+':'+tipo,JSON.stringify(combinado[tipo]));
+    if (JSON.stringify(actual.favoritas)!==JSON.stringify(combinado.favoritas))
+      localStorage.setItem(sesion+':favoritas',JSON.stringify(combinado.favoritas));
+    if (JSON.stringify(base)!==JSON.stringify(final) || JSON.stringify(actual.pausas)!==JSON.stringify(combinado.pausas)) {
+      almacen.sincronizando = true;
+      try {
+        await guardarTrabajoIDB(almacen,{pausas:combinado.pausas, confirmado:final});
+      } finally { almacen.sincronizando = false; }
+      if (!vigente()) return;
     }
-    localStorage.setItem(key,JSON.stringify(final));
     if (JSON.stringify(actual.pausas)!==JSON.stringify(combinado.pausas)) {
       actualizarProduccion();
       if (document.getElementById('tab-inicio').classList.contains('activo')) actualizarDashboard();

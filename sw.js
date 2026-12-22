@@ -2,7 +2,7 @@
    FC FORMULARIOS V4 — SERVICE WORKER (PWA OFFLINE CACHE)
    ========================================================================== */
 
-const CACHE = 'fc-formularios-v4-shell-67';
+const CACHE = 'fc-formularios-v4-shell-68';
 const CORE = [
   './',
   './index.html',
@@ -10,7 +10,7 @@ const CORE = [
   './docs/tarjeta-rgb.pdf',
   './manifest.webmanifest',
   './dymo.connect.framework.js',
-  './js/firebase-config.js?v=141',
+  './js/firebase-config.js?v=1411',
   './js/seguridad.js?v=141',
   './js/ajustes.js?v=140',
   './js/auth-service.js?v=1402',
@@ -32,14 +32,14 @@ const CORE = [
   './js/datos-service.js?v=140',
   './js/storage-service.js?v=140',
   './js/clients-service.js?v=140',
-  './js/mixer-service.js?v=141',
+  './js/mixer-service.js?v=1411',
   './js/etiqueta-service.js?v=140',
   './js/dymo-service.js?v=140',
   './js/pdf-service.js?v=140',
   './js/catalog-service.js?v=1403',
   './js/app.js?v=141',
-  './js/produccion.js?v=141',
-  './js/conexiones.js?v=141',
+  './js/produccion.js?v=1411',
+  './js/conexiones.js?v=1411',
   './icons/icon-192.png',
   './icons/icon-512.png',
   './icons/apple-touch-icon.png'

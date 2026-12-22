@@ -52,15 +52,81 @@ const _CAMPOS_IGUALAR = ["tonoMeta","tonoReal","mezcladorCliente", "mezcladorPro
 
 /** Guarda la igualación en curso para no perderla si se recarga la página o se cierra la app */
 let claveMezcla = null;
-function cambiarSesionMezcla() {
+let almacenMezcla = null;
+let colaMezclas = Promise.resolve();
+
+function operacionMezcla(operacion) {
+  const turno = colaMezclas.then(operacion);
+  colaMezclas = turno.catch(() => {});
+  return turno;
+}
+
+// Un solo commit para la mezcla activa y las pausas, incluso sin internet.
+function guardarTrabajoIDB(almacen, cambios) {
+  const datos = structuredClone(cambios);
+  return operacionMezcla(async () => {
+    const db = await abrirIDB();
+    try {
+      await new Promise((resolve,reject) => {
+        const tx = db.transaction(IDB_STORE,'readwrite');
+        tx.oncomplete = resolve;
+        tx.onabort = () => reject(tx.error || Error('Guardado cancelado'));
+        const tabla = tx.objectStore(IDB_STORE);
+        for (const [campo,valor] of Object.entries(datos)) tabla.put(valor, almacen.clave+':'+campo);
+      });
+      Object.assign(almacen,datos);
+    } finally { db.close(); }
+  });
+}
+
+async function cambiarSesionMezcla() {
   const p = FC_AUTH.perfil;
   const clave = p?.estado === "activo" ? "fc_igualar_sesion:" + JSON.stringify([sucursalDestino(), FC_AUTH.user.uid]) : null;
-  if (clave === claveMezcla) return;
+  if (clave === claveMezcla && almacenMezcla) return almacenMezcla.listo;
   claveMezcla = clave;
-  programarTrabajo();
   limpiarBusquedaGeneral();
   window.prepTemporal = null;
+  const almacen = almacenMezcla = {clave, pausas:[], bloqueado:true};
+  campoProd('tab-igualar').inert = true;
   cargarMezclaActiva();
+  if (!clave) { programarTrabajo(); return; }
+  almacen.listo = operacionMezcla(async () => {
+    const db = await abrirIDB();
+    try {
+      await new Promise((resolve,reject) => {
+        const tx = db.transaction(IDB_STORE,'readwrite');
+        tx.onabort = () => reject(tx.error || Error('Error de lectura'));
+        tx.oncomplete = resolve;
+        const tabla = tx.objectStore(IDB_STORE);
+        for (const campo of ['activa','pausas','confirmado']) {
+          const k = clave+':'+campo;
+          const leer = tabla.get(k);
+          leer.onsuccess = () => {
+            let valor = leer.result;
+            if (valor === undefined) {
+              valor = JSON.parse(localStorage.getItem(campo==='activa' ? clave : k) || (campo==='pausas'?'[]':'{}'));
+              tabla.put(valor,k);
+            }
+            almacen[campo] = valor;
+          };
+        }
+      });
+      // Solo retirar copias antiguas después de confirmar la migración completa.
+      for (const k of [clave,clave+':pausas',clave+':confirmado']) localStorage.removeItem(k);
+    } finally { db.close(); }
+  }).then(() => {
+    if (almacen !== almacenMezcla) return;
+    almacen.bloqueado = false;
+    campoProd('tab-igualar').inert = false;
+    campoProd('avisoMezcla').textContent = '';
+    cargarMezclaActiva();
+    programarTrabajo();
+    if (campoProd('tab-inicio').classList.contains('activo')) actualizarDashboard();
+  }).catch(() => {
+    if (almacen === almacenMezcla) campoProd('avisoMezcla').textContent =
+      'No se pudo abrir el almacenamiento de mezclas. Cierra otras pestañas y vuelve a abrir la app sin borrar sus datos.';
+  });
+  return almacen.listo;
 }
 function cargarMezclaActiva() {
   SESION_IGUALAR = {tintas:{}, pasos:[]};
@@ -73,23 +139,26 @@ function cargarMezclaActiva() {
   renderizarSesionMezclador();
 }
 
+function capturaMezcla() {
+  const campos = {};
+  for (const id of _CAMPOS_IGUALAR) if (campoProd(id)) campos[id] = campoProd(id).value;
+  return {...SESION_IGUALAR, campos};
+}
+
 function guardarSesionIgualar() {
   actualizarProduccion();
-  if (!claveMezcla) return;
-  try {
-    const campos = {};
-    _CAMPOS_IGUALAR.forEach(id => { const el = document.getElementById(id); if (el) campos[id] = el.value; });
-    localStorage.setItem(claveMezcla, JSON.stringify({ tintas: SESION_IGUALAR.tintas, pasos: SESION_IGUALAR.pasos, campos }));
-    return true;
-  } catch (e) {}
+  const almacen = almacenMezcla;
+  if (!claveMezcla || almacen?.bloqueado) return;
+  guardarTrabajoIDB(almacen,{activa:capturaMezcla()}).catch(() => {
+    if (almacen===almacenMezcla) campoProd('avisoMezcla').textContent =
+      'Mezcla sin guardar. No cierres esta pantalla. Revisa el almacenamiento del dispositivo.';
+  });
 }
 
 function restaurarSesionIgualar() {
   try {
-    if (!claveMezcla) return;
-    const raw = localStorage.getItem(claveMezcla);
-    if (!raw) return;
-    const d = JSON.parse(raw);
+    const d = almacenMezcla?.activa;
+    if (!d) return;
     if (d.tintas) SESION_IGUALAR.tintas = d.tintas;
     if (Array.isArray(d.pasos)) SESION_IGUALAR.pasos = d.pasos;
     if (typeof llenarSelectoresClientes === "function") llenarSelectoresClientes();

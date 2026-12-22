@@ -26,7 +26,7 @@ with sync_playwright() as pw:
     page.evaluate("""async () => {
       FC_AUTH.user = {uid:'demo'};
       FC_AUTH.perfil = {nombre:'Ana',estado:'activo',esAdmin:true,uid:'demo',sucursal:'shagun'};
-      cambiarSesionMezcla();
+      await cambiarSesionMezcla();
       _ocultarOverlay();
       irATab('tab-prep');
       window.DATABASE_SW = [{codigo:'SW7102',nombre:'WHITE FLOUR',base_color:'EXTRA WHITE',
@@ -49,10 +49,10 @@ with sync_playwright() as pw:
       localStorage.setItem(claveLimite(),'20');
       actualizarProduccion();
       check(capacidad.textContent.includes('superado'),'límite');
-      pausarMezcla();
+      await pausarMezcla();
       check(!mezcladorNombreColor.value && pausadas.children.length===1,'pausa');
       mezcladorNombreColor.value = 'Azul';
-      pausarMezcla(0);
+      await pausarMezcla(0);
       check(mezcladorNombreColor.value==='Lima' && SESION_IGUALAR.tintas.Rojo===128 && pausadas.textContent.includes('Azul'),'retomar');
       const h = {contador:'001',codigo:'SW01',nombre:'Lima',formula:'Ocre = 2/64 |',tipo:'preparacion'};
       check(resumenAcumulado(h,[{formula:'Ocre = 1/64'}]).includes('3/64'),'suma');
@@ -73,7 +73,7 @@ with sync_playwright() as pw:
       reimprimirDesdeHistorial(0);
       check(etiquetaTemporal.contador==='001' && etiquetaTemporal.esReimpresion,'reimpresión');
       FC_AUTH.user.uid='otra';
-      cambiarSesionMezcla();
+      await cambiarSesionMezcla();
       check(!listaLocal('favoritas').length && !pausadas.children.length && !hallazgos.children.length,'aislamiento');
     }""")
     assert not errores, errores
