@@ -130,6 +130,8 @@ async function cambiarSesionMezcla() {
 }
 function cargarMezclaActiva() {
   campoProd('buscarRescate').value = '';
+  campoProd('origenRescate').value = '';
+  campoProd('textoRescate').value = '';
   SESION_IGUALAR = {tintas:{}, pasos:[]};
   for (const id of [..._CAMPOS_IGUALAR,"mezcladorTinta","mezcladorCantidad"]) {
     const el = document.getElementById(id);
@@ -350,6 +352,8 @@ function reiniciarSesionMezclador() {
  * Renderiza la interfaz de la sesión actual
  */
 function renderizarSesionMezclador() {
+  campoProd('estadoCargaRescate').textContent = '';
+  campoProd('opcionesRescate').replaceChildren();
   const tablaTintas = document.getElementById("mezcladorTablaTintas");
   const listaPasos = document.getElementById("mezcladorListaPasos");
   const badgeTotal = document.getElementById("mezcladorBadgeTotal");

@@ -63,5 +63,20 @@ with sync_playwright() as pw:
       await pausarMezcla(0);
       if(marcaRescate.value!=='SHERWIN WILLIAMS' || lineaRescate.value!=='BASE SOLVENTE')throw Error('pausa');
     }""")
+    page.select_option('#lineaRescate','BASE AGUA')
+    page.fill('#buscarRescate','B2')
+    page.fill('#origenRescate','a1')
+    page.press('#origenRescate','Enter')
+    assert page.evaluate("SESION_IGUALAR.pasos.length===3 && Object.values(SESION_IGUALAR.tintas).includes(14)"), page.inner_text('#estadoCargaRescate')
+    assert page.input_value('#buscarRescate')=='B2'
+    page.click('#rescate summary')
+    page.fill('#textoRescate','Café (N1) = 2/64\nOcre (Y3) = 14/64\nRojo Nuevo (R4) = 2/64')
+    page.click('#rescate details button')
+    assert page.evaluate("Object.values(SESION_IGUALAR.tintas)")==[4,28,4]
+    page.fill('#textoRescate','Ocre = 1/64\nError')
+    page.click('#rescate details button')
+    assert 'línea 2' in page.inner_text('#estadoCargaRescate')
+    assert page.evaluate("Object.values(SESION_IGUALAR.tintas)")==[4,28,4]
+    assert page.evaluate("buscarRescate instanceof Function && getComputedStyle(document.querySelector('#buscarRescate')).height===getComputedStyle(origenRescate).height")
     assert not errores, errores
     browser.close()

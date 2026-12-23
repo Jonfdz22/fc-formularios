@@ -330,3 +330,55 @@ function buscarRescate() {
     salida.append(ficha);
   }
 }
+
+function cargarMezclaRescate(modo) {
+  if (!_tabPermitida('tab-igualar') || !_tabPermitida('tab-prep')) return;
+  const estado=campoProd('estadoCargaRescate');
+  const avisar=mensaje=>{estado.textContent=mensaje;};
+  if (campoProd('mezcladorCantidad').value.trim()) return avisar('Agrega o limpia la cantidad pendiente del mezclador.');
+  let dosis, origen='Texto pegado';
+  if (modo==='codigo') {
+    const d=datosRescate();
+    const codigo=normalizar(campoProd('origenRescate').value);
+    if (!codigo) return avisar('Escribe el código actual.');
+    if (!d.marca || !d.producto || !d.base || d.base==='NA' || d.linea==='TODAS' ||
+        d.conflicto || d.especial || d.restringida || ![1,4,19].includes(d.litros) ||
+        campoProd('mezcladorTamano').value==='__CUSTOM__')
+      return avisar('Revisa marca, producto, base, línea y presentación de 1, 4 o 19 L.');
+    const opciones=candidatosRescate(d,new Map(),codigo,128)
+      .filter(({f})=>normalizar(f.codigo)===codigo);
+    if (!opciones.length) return avisar('No hay una fórmula compatible con ese código y los datos del envase.');
+    if (opciones.length>1) return avisar('Hay varias fórmulas compatibles. Pega las tintas de la correcta.');
+    const {f}=opciones[0];
+    origen=[f.codigo,f.nombre,d.litros+' L'].filter(Boolean).join(' · ');
+    dosis=dosisComparacion(f,d.litros);
+  } else {
+    const lineas=campoProd('textoRescate').value.split(/\r?\n/);
+    const colorantes=[];
+    for (const [i,linea] of lineas.entries()) {
+      if (!linea.trim()) continue;
+      const m=linea.trim().match(/^([^=:<>]+?)\s*[=:]\s*(.+)$/);
+      const n=m && parsearCantidadA128(m[2]);
+      if (!Number.isFinite(n) || n<=0 || m[2].split('+').some(p=>!p.trim()))
+        return avisar('Revisa la línea '+(i+1)+'. Ejemplo de formato · Ocre (Y3) = 14/64');
+      colorantes.push({tinta:m[1],oz_galon:n/128});
+    }
+    // Las cantidades pegadas ya corresponden al envase completo.
+    dosis=dosisComparacion({colorantes},4);
+  }
+  const pasos=[];
+  const hora=new Date().toLocaleTimeString();
+  for (const [tinta,u128] of dosis) {
+    if (!u128) continue;
+    if (!tinta || /[<>]/.test(tinta) || !Number.isFinite(u128)) return avisar('Revisa las tintas de la fórmula.');
+    pasos.push({tinta,u128,hora,cantidadTexto:formatearOZExacto(u128)});
+  }
+  if (!pasos.length) return avisar('Faltan tintas con cantidad positiva.');
+  if (Object.keys(SESION_IGUALAR.tintas).length &&
+      !confirm('¿Reemplazar las tintas y los ajustes actuales con '+origen+'?')) return;
+  SESION_IGUALAR.tintas=Object.fromEntries(pasos.map(p=>[p.tinta,p.u128]));
+  SESION_IGUALAR.pasos=pasos;
+  campoProd('opcionesRescate').replaceChildren();
+  renderizarSesionMezclador();
+  avisar(origen+' · '+pasos.length+' tintas cargadas. Revisa las cantidades en el mezclador.');
+}

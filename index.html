@@ -385,12 +385,26 @@
     </div>
     <section class="panel" id="rescate" oninput="campoProd('opcionesRescate').replaceChildren()">
       <h3>Rescate de pintura</h3>
-      <p class="small-note">Captura arriba todas las tintas que ya contiene el envase. Busca fórmulas que puedas alcanzar agregando tinta, sin retirar pintura.</p>
+      <p class="small-note">Selecciona arriba la marca, el producto, la base y el tamaño del envase. Carga la fórmula actual o registra las tintas a mano.</p>
+      <div class="fila" style="align-items:end">
+        <label>Código de la pintura actual
+          <input type="text" id="origenRescate" placeholder="Ej. 776 o SW7013" onkeydown="if(event.key==='Enter') cargarMezclaRescate('codigo')">
+        </label>
+        <button class="btn secundario" onclick="cargarMezclaRescate('codigo')">Cargar fórmula</button>
+      </div>
+      <details style="margin:12px 0">
+        <summary style="cursor:pointer">📋 Pegar varias tintas de una vez</summary>
+        <label>Cantidades que ya contiene el envase
+          <textarea id="textoRescate" rows="4" placeholder="Café (N1) = 2/64&#10;Ocre (Y3) = 14/64&#10;Rojo Nuevo (R4) = 2/64"></textarea>
+        </label>
+        <button class="btn secundario" onclick="cargarMezclaRescate('texto')">Cargar tintas</button>
+      </details>
+      <p class="small-note" role="status" id="estadoCargaRescate"></p>
       <div class="fila">
         <label>División mínima de la máquina
           <select id="pasoRescate"><option value="32">1/32</option><option value="64" selected>1/64</option><option value="128">1/128</option></select>
         </label>
-        <label>Color objetivo (opcional)<input id="buscarRescate" placeholder="Código o nombre"></label>
+        <label>Color objetivo (opcional)<input type="text" id="buscarRescate" placeholder="Código o nombre"></label>
       </div>
       <button id="btnRescate" class="btn" onclick="buscarRescate()">Buscar opciones de rescate</button>
       <p class="small-note">Cálculo por dosis. Confirma el producto, los colorantes y el espacio del envase. Prueba en una muestra y deja secar antes de corregir el lote.</p>
@@ -1169,7 +1183,7 @@
   <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore-compat.js"></script>
 
     <!-- Módulos de la Aplicación -->
-  <script src="js/firebase-config.js?v=1421"></script>
+  <script src="js/firebase-config.js?v=1422"></script>
   <script src="js/constants.js?v=140"></script>
   <script src="js/colores-rgb-data.js?v=140"></script>
   <script src="js/rgb-model.js?v=140"></script>
@@ -1178,7 +1192,7 @@
   <script src="js/datos-service.js?v=140"></script>
   <script src="js/storage-service.js?v=1421"></script>
   <script src="js/clients-service.js?v=140"></script>
-  <script src="js/mixer-service.js?v=142"></script>
+  <script src="js/mixer-service.js?v=1422"></script>
   <script src="js/vendor/qrcode.js?v=1"></script>
   <script src="js/etiqueta-service.js?v=1421"></script>
   <script src="js/dymo-service.js?v=1421"></script>
@@ -1186,7 +1200,7 @@
   <script src="js/catalog-service.js?v=1421"></script>
   <script src="js/app.js?v=142"></script>
   <script src="js/equipo.js?v=1421"></script>
-  <script src="js/produccion.js?v=142"></script>
+  <script src="js/produccion.js?v=1422"></script>
   <script src="js/conexiones.js?v=1411"></script>
   <script src="js/seguridad.js?v=141"></script>
   <script src="js/ajustes.js?v=1421"></script>
