@@ -90,6 +90,7 @@ function definirLimite() {
   actualizarProduccion();
 }
 function actualizarProduccion() {
+  campoProd('opcionesRescate').replaceChildren();
   const panel = campoProd('pausadas');
   panel.replaceChildren();
   if (!claveMezcla) return;
@@ -101,12 +102,7 @@ function actualizarProduccion() {
     panel.append(btn);
   });
   campoProd('definirCapacidad').hidden = !esAdminActual();
-  const key = claveLimite();
-  const max = key && Number(localStorage.getItem(key));
-  const ml = Object.values(SESION_IGUALAR.tintas).reduce((a,b)=>a+b,0)/128*(964/32);
-  const info = campoProd('capacidad');
-  info.classList.toggle('exceso', !!max && ml > max);
-  info.textContent = 'Tinta · ' + ml.toFixed(2) + ' ml' + (max ? ' de ' + max + ' ml' + (ml > max ? ' · ⚠ Límite superado' : '') : ' · Sin límite configurado');
+  pintarCapacidad();
   const lab = id => rgbLab(campoProd(id).value);
   campoProd('distancia').textContent = ' ΔE00 ' + deltaE00(lab('tonoMeta'), lab('tonoReal')).toFixed(2);
 }
@@ -199,4 +195,138 @@ function buscarGeneral() {
     limpiarPrepFiltros();
   });
   if (!panel.childElementCount) panel.textContent = 'Sin coincidencias';
+}
+
+// Máximos observados en los libros SW, en unidades de 1/128 oz para 1, 4 y 19 L.
+// No extrapolar a otras presentaciones ni tratarlos como límites del fabricante.
+const referenciasSW = {
+  'BASE AGUA': {
+    EXTRAWHITE:[129,516,2580], DEEP:[387,1548,7740], ULTRADEEP:[386,1542,7710],
+    REALRED:[429,1716,8580], VIVIDYELLOW:[449,1793,8965], LIGHTYELLOW:[499,1994,9971]
+  },
+  'BASE SOLVENTE': {
+    EXTRAWHITE:[129,515,2692], DEEP:[385,1541,7801], ULTRADEEP:[385,1541,7824],
+    VIVIDYELLOW:[384,1536,7680]
+  }
+};
+const mlTinta = unidades => unidades / 128 * (964/32);
+function datosRescate() {
+  const producto = campoProd('mezcladorProducto').value.trim();
+  const base = normalizar(campoProd('mezcladorBase').value);
+  const litros = leerTamanoIgualacion()?.litros;
+  const marca = campoProd('marcaRescate').value;
+  const detectada = lineaDeProducto(producto);
+  const linea = campoProd('lineaRescate').value || detectada;
+  const conflicto = detectada !== 'TODAS' && detectada !== linea;
+  const especial = /^(PROCONSTRUCTOR|PABMETALICO|MINWAX)/.test(normalizar(producto));
+  const cromatica = ['VIVIDYELLOW','REALRED','LIGHTYELLOW'].includes(base) && linea==='BASE AGUA';
+  const restringida = cromatica && !['KEMTONEACABADOPERFECTOSATIN','SUPERKEMTONEAUTOLAVABLE'].includes(normalizar(producto));
+  const k = claveLimite();
+  const manual = k && Number(localStorage.getItem(k));
+  const libro = marca==='SHERWIN WILLIAMS' && producto && !conflicto && !especial && !restringida
+    ? referenciasSW[linea]?.[base]?.[[1,4,19].indexOf(litros)] : null;
+  const max = manual || (libro && mlTinta(libro));
+  return {producto,base,litros,marca,linea,conflicto,especial,restringida,max,manual};
+}
+
+function pintarCapacidad() {
+  const {max,manual} = datosRescate();
+  const ml = mlTinta(Object.values(SESION_IGUALAR.tintas).reduce((a,b)=>a+b,0));
+  const texto = campoProd('capacidad'), barra = campoProd('barraTinta');
+  barra.hidden = !max;
+  texto.classList.toggle('exceso', !!max && ml>max);
+  texto.textContent = 'Tinta · '+ml.toFixed(2)+' ml';
+  if (!max) {
+    texto.textContent += ' · Sin referencia. Revisa marca, producto, línea y tamaño.';
+    return;
+  }
+  const porcentaje = ml/max*100;
+  barra.value = Math.min(100,porcentaje);
+  barra.style.accentColor = ml>max ? '#dc3545' : porcentaje>=80 ? '#d88a00' : '#139562';
+  texto.textContent += ' de '+max.toFixed(2)+' ml ('+(max*32/964).toFixed(2)+' oz) · '+porcentaje.toFixed(1)+' % · '+
+    (manual?'Límite configurado':'Referencia orientativa SW')+' · '+
+    (ml>max ? (manual?'Límite superado':'Referencia superada')+' por '+(ml-max).toFixed(2)+' ml' :
+      (porcentaje>=80?'Precaución · ':'')+(max-ml).toFixed(2)+' ml hasta la referencia');
+}
+
+function candidatosRescate(datos, actual, filtro, paso) {
+  const {marca,base,producto,linea,litros,max} = datos;
+  const opciones = [];
+  for (const f of window.DATABASE_SW || []) {
+    if (!f || normalizar(f.marca || 'SHERWIN WILLIAMS')!==normalizar(marca) ||
+        normalizar(f.base_color || f.base)!==base ||
+        normalizar(f.tipo_pintura || f.linea)!==normalizar(linea) ||
+        !f.colorantes?.length || (f.producto && normalizar(f.producto)!==normalizar(producto)) ||
+        (filtro && !normalizar(f.codigo).includes(filtro) && !normalizar(f.nombre).includes(filtro))) continue;
+    const dosis = f.colorantes.map(c=>litros===1 ? c.oz_litro : litros===19 ? ozCubeta(f,c) : c.oz_galon);
+    if (dosis.some((n,i)=>!String(f.colorantes[i].tinta||'').trim() || n==null || n==='' || !Number.isFinite(+n) || +n<0)) continue;
+    const objetivo = dosisComparacion(f,litros);
+    if ([...actual].some(([t,n])=>(objetivo.get(t)||0)<n-1e-8)) continue;
+    const agregar = [];
+    let total=0, extra=0, exacta=true;
+    for (const [tinta,n] of objetivo) {
+      total+=n;
+      const diferencia=n-(actual.get(tinta)||0);
+      if (diferencia<=1e-8) continue;
+      extra+=diferencia;
+      const pasos=diferencia*paso/128;
+      if (Math.abs(pasos-Math.round(pasos))>1e-8) exacta=false;
+      agregar.push([tinta,diferencia]);
+    }
+    opciones.push({f,agregar,extra,exacta,excede:!!max && mlTinta(total)>max+1e-8});
+  }
+  return opciones.sort((a,b)=>a.extra-b.extra);
+}
+
+function buscarRescate() {
+  const salida = campoProd('opcionesRescate');
+  salida.replaceChildren();
+  if (!_tabPermitida('tab-igualar') || !_tabPermitida('tab-prep')) {
+    salida.textContent='Se requiere acceso a Igualar y Preparar.';
+    return;
+  }
+  const d = datosRescate();
+  const tintas=Object.entries(SESION_IGUALAR.tintas).filter(([,n])=>n>0);
+  if (!tintas.length || !d.producto || !d.marca || !d.base || d.base==='NA' || d.linea==='TODAS') {
+    salida.textContent='Agrega las tintas actuales y confirma producto, marca, base y línea.';
+    return;
+  }
+  if (d.conflicto || d.restringida || d.especial) {
+    salida.textContent='Revisa la línea y el producto. Esta combinación necesita un formulario compatible.';
+    return;
+  }
+  if (![1,4,19].includes(d.litros) || campoProd('mezcladorTamano').value==='__CUSTOM__') {
+    salida.textContent='Selecciona la presentación de 1, 4 o 19 L para comparar dosis del catálogo.';
+    return;
+  }
+  if (campoProd('mezcladorCantidad').value.trim()) {
+    salida.textContent='Hay una cantidad sin registrar. Agrégala o limpia el campo antes de buscar.';
+    return;
+  }
+  const actual=dosisComparacion({colorantes:tintas.map(([tinta,n])=>({tinta,oz_galon:n/128}))},4);
+  const opciones=candidatosRescate(d,actual,normalizar(campoProd('buscarRescate').value),Number(campoProd('pasoRescate').value));
+  const resumen=document.createElement('p');
+  resumen.textContent=opciones.length ? d.linea+' · '+d.litros+' L · '+opciones.length+' opciones. Se muestran hasta 10 con menor adición.' :
+    'Sin opciones para estos datos. Se excluyen fórmulas incompatibles, incompletas o que requieren retirar tinta.';
+  salida.append(resumen);
+  for (const {f,agregar,extra,exacta,excede} of opciones.slice(0,10)) {
+    const ficha=document.createElement('article');
+    ficha.className='seguimiento-tintes';
+    const titulo=document.createElement('strong');
+    titulo.textContent=[f.codigo,f.nombre].filter(Boolean).join(' · ');
+    ficha.append(titulo);
+    const detalle=document.createElement('p');
+    detalle.textContent=extra ? 'Agregar '+mlTinta(extra).toFixed(3)+' ml en total' : 'Las dosis ya coinciden';
+    if (!exacta) detalle.textContent+=' · La máquina no dosifica esta diferencia exacta. No redondees sin revisar.';
+    if (excede) detalle.textContent+=' · Supera la referencia de capacidad';
+    if (!d.max) detalle.textContent+=' · Capacidad sin verificar';
+    ficha.append(detalle);
+    for (const [tinta,n] of agregar) {
+      const renglon=document.createElement('div');
+      const cantidad=Math.abs(n*4-Math.round(n*4))<1e-8 ? formatearOZExacto(n) : (n/128).toPrecision(6)+' oz aprox.';
+      renglon.textContent=tinta+' · + '+cantidad;
+      ficha.append(renglon);
+    }
+    salida.append(ficha);
+  }
 }

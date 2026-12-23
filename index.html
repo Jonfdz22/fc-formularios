@@ -23,7 +23,7 @@
   <div class="header-app">
     <div class="marca-movil"><b>RELMA</b> FC Formularios</div>
     <button class="tema-movil" onclick="toggleTema()">Tema <span>claro</span><span>oscuro</span></button>
-    <div class="header-brand"><h2>🧪 FC Formularios</h2><button type="button" id="chipVersion" class="version-chip" onclick="revisarActualizacion()" title="Toca para buscar una versión nueva">RELMA · v1.41</button></div>
+    <div class="header-brand"><h2>🧪 FC Formularios</h2><button type="button" id="chipVersion" class="version-chip" onclick="revisarActualizacion()" title="Toca para buscar una versión nueva">RELMA · v1.42</button></div>
     <div class="header-actions">
       <span id="estadoConexion" class="status-chip">● Listo</span>
       <button id="chipOperador" class="chip-operador" style="display:none;" onclick="clicChipOperador()" title="Operador actual en la PC TIENDA"></button>
@@ -266,7 +266,7 @@
   <!-- PESTAÑA IGUALAR COLOR (TALLER) -->
   <div id="tab-igualar" class="tab-content">
     <div role="alert" id="avisoMezcla"></div>
-    <section class="panel"><button class="btn secundario" onclick="pausarMezcla()">Pausar y empezar otra</button> <span id="pausadas"></span><div id="capacidad" role="status"></div><button id="definirCapacidad" hidden class="btn secundario" onclick="definirLimite()">Configurar límite de tinta</button><details><summary>Comparar muestras RGB</summary><label>Objetivo <input type="color" id="tonoMeta" value="#ffffff" oninput="guardarSesionIgualar()"></label><label>Resultado <input type="color" id="tonoReal" value="#ffffff" oninput="guardarSesionIgualar()"></label><output id="distancia"></output><p>Comparación orientativa. Usa muestras tomadas con la misma iluminación.</p></details></section>
+    <section class="panel"><button class="btn secundario" onclick="pausarMezcla()">Pausar y empezar otra</button> <span id="pausadas"></span><div id="capacidad" role="status"></div><progress id="barraTinta" hidden max="100" aria-label="Porcentaje de la referencia de tinta" style="width:100%"></progress><button id="definirCapacidad" hidden class="btn secundario" onclick="definirLimite()">Configurar límite de tinta</button><details><summary>Comparar muestras RGB</summary><label>Objetivo <input type="color" id="tonoMeta" value="#ffffff" oninput="guardarSesionIgualar()"></label><label>Resultado <input type="color" id="tonoReal" value="#ffffff" oninput="guardarSesionIgualar()"></label><output id="distancia"></output><p>Comparación orientativa. Usa muestras tomadas con la misma iluminación.</p></details></section>
     <div class="panel">
       <div style="display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 10px; margin-bottom: 15px;">
         <div>
@@ -284,6 +284,14 @@
 
       <!-- Configuración de la pieza -->
       <div class="card-config-igualar" style="background: var(--fondo-suave); border: 1px solid var(--borde); border-radius: 10px; padding: 15px; margin-bottom: 20px;">
+        <div class="fila">
+        <label>Marca
+          <select id="marcaRescate"><option value="">Seleccionar</option><option>SHERWIN WILLIAMS</option><option>COMEX</option><option>BEREL</option></select>
+        </label>
+        <label>Línea
+          <select id="lineaRescate"><option value="">Según producto</option><option>BASE AGUA</option><option>BASE SOLVENTE</option></select>
+        </label>
+        </div>
         <div class="fila">
           <label style="flex: 1.2;">Cliente (Opcional):
             <div style="display:flex; gap:6px;">
@@ -332,7 +340,7 @@
               <input type="text" id="mezcladorTinta" list="listaTintasDatalist" placeholder="Selecciona o escribe tinta..." style="font-size: 1.05rem; padding: 10px; text-transform: uppercase;">
             </label>
             <label>Cantidad a agregar:
-              <input type="text" id="mezcladorCantidad" placeholder="Ej: 1/64, 1/128, 2/64 o 1 HOZ" style="font-size: 1.05rem; padding: 10px;" onkeypress="if(event.key === 'Enter') agregarAjusteMezclador()">
+              <input type="text" id="mezcladorCantidad" oninput="campoProd('opcionesRescate').replaceChildren()" placeholder="Ej: 1/64, 1/128, 2/64 o 1 HOZ" style="font-size: 1.05rem; padding: 10px;" onkeypress="if(event.key === 'Enter') agregarAjusteMezclador()">
             </label>
             <div style="display: flex; gap: 6px; flex-wrap: wrap; margin-bottom: 5px;">
               <span style="font-size: 0.8rem; color: var(--txt-suave); width: 100%;">Fracciones de taller:</span>
@@ -375,6 +383,19 @@
         </div>
       </div>
     </div>
+    <section class="panel" id="rescate" oninput="campoProd('opcionesRescate').replaceChildren()">
+      <h3>Rescate de pintura</h3>
+      <p class="small-note">Captura arriba todas las tintas que ya contiene el envase. Busca fórmulas que puedas alcanzar agregando tinta, sin retirar pintura.</p>
+      <div class="fila">
+        <label>División mínima de la máquina
+          <select id="pasoRescate"><option value="32">1/32</option><option value="64" selected>1/64</option><option value="128">1/128</option></select>
+        </label>
+        <label>Color objetivo (opcional)<input id="buscarRescate" placeholder="Código o nombre"></label>
+      </div>
+      <button id="btnRescate" class="btn" onclick="buscarRescate()">Buscar opciones de rescate</button>
+      <p class="small-note">Cálculo por dosis. Confirma el producto, los colorantes y el espacio del envase. Prueba en una muestra y deja secar antes de corregir el lote.</p>
+      <div id="opcionesRescate" aria-live="polite"></div>
+    </section>
   </div>
 
 
@@ -1123,7 +1144,7 @@
   <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore-compat.js"></script>
 
     <!-- Módulos de la Aplicación -->
-  <script src="js/firebase-config.js?v=1411"></script>
+  <script src="js/firebase-config.js?v=142"></script>
   <script src="js/constants.js?v=140"></script>
   <script src="js/colores-rgb-data.js?v=140"></script>
   <script src="js/rgb-model.js?v=140"></script>
@@ -1132,14 +1153,14 @@
   <script src="js/datos-service.js?v=140"></script>
   <script src="js/storage-service.js?v=140"></script>
   <script src="js/clients-service.js?v=140"></script>
-  <script src="js/mixer-service.js?v=1411"></script>
+  <script src="js/mixer-service.js?v=142"></script>
   <script src="js/vendor/qrcode.js?v=1"></script>
   <script src="js/etiqueta-service.js?v=140"></script>
   <script src="js/dymo-service.js?v=140"></script>
   <script src="js/pdf-service.js?v=140"></script>
   <script src="js/catalog-service.js?v=1403"></script>
-  <script src="js/app.js?v=141"></script>
-  <script src="js/produccion.js?v=1411"></script>
+  <script src="js/app.js?v=142"></script>
+  <script src="js/produccion.js?v=142"></script>
   <script src="js/conexiones.js?v=1411"></script>
   <script src="js/seguridad.js?v=141"></script>
   <script src="js/ajustes.js?v=140"></script>

@@ -1151,10 +1151,11 @@ function quitarCampoComparacion(id) {
 const nombresComparacion = new Map();
 for (const [nombre, codigo] of [
   ["Ocre","Y3"], ["Café","N1"], ["Negro","B1"], ["Amarillo","Y1"],
-  ["Rojo Nuevo","R4"], ["Verde Nuevo","G2"]
+  ["Rojo Nuevo","R4"], ["Verde Nuevo","G2"], ["Blanco","W1"],
+  ["Azul","L1"], ["Rojo Óxido","R2"], ["Magenta","R3"]
 ]) {
   const etiqueta = nombre + " (" + codigo + ")";
-  const base = nombre.toUpperCase().replace("É","E");
+  const base = nombre.toUpperCase().normalize("NFD").replace(/[\u0300-\u036f]/g,"");
   for (const alias of [base, codigo, base+" "+codigo, base+" ("+codigo+")"]) {
     nombresComparacion.set(alias, etiqueta);
   }

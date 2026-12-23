@@ -48,7 +48,7 @@ function leerTamanoIgualacion() {
   return { litros: n, texto: n + " LT" };
 }
 
-const _CAMPOS_IGUALAR = ["tonoMeta","tonoReal","mezcladorCliente", "mezcladorProducto", "mezcladorBase", "mezcladorTamano", "mezcladorTamanoCustom", "mezcladorNotas", "mezcladorNombreColor", "mezcladorCodigoColor"];
+const _CAMPOS_IGUALAR = ["marcaRescate","lineaRescate","tonoMeta","tonoReal","mezcladorCliente", "mezcladorProducto", "mezcladorBase", "mezcladorTamano", "mezcladorTamanoCustom", "mezcladorNotas", "mezcladorNombreColor", "mezcladorCodigoColor"];
 
 /** Guarda la igualación en curso para no perderla si se recarga la página o se cierra la app */
 let claveMezcla = null;
@@ -129,6 +129,7 @@ async function cambiarSesionMezcla() {
   return almacen.listo;
 }
 function cargarMezclaActiva() {
+  campoProd('buscarRescate').value = '';
   SESION_IGUALAR = {tintas:{}, pasos:[]};
   for (const id of [..._CAMPOS_IGUALAR,"mezcladorTinta","mezcladorCantidad"]) {
     const el = document.getElementById(id);
@@ -460,9 +461,9 @@ function guardarIgualacionComoFormula() {
     id: "fp_" + Date.now().toString(36) + Math.random().toString(36).slice(2, 6),
     codigo: codigoColor,
     nombre: nombreColor,
-    marca: "SHERWIN WILLIAMS",
-    linea: "ARQUITECTONICA",
-    tipo_pintura: "BASE AGUA",
+    marca: datosRescate().marca || "SHERWIN WILLIAMS",
+    linea: lineaMezcla(),
+    tipo_pintura: lineaMezcla(),
     producto: producto,
     base_color: base,
     tamano: tamano,
@@ -550,7 +551,8 @@ async function imprimirTicketIgualacion() {
     cliente: cliente,
     clienteId: (typeof clienteIdPorNombre === "function" ? clienteIdPorNombre(cliente) : ""),
     tipo: "igualacion",
-    marca: "SHERWIN WILLIAMS",
+    tipo_pintura: lineaMezcla(),
+    marca: datosRescate().marca || "SHERWIN WILLIAMS",
     cantidad: 1,
     imprimirFormula: true,
     imprimirCliente: true,
@@ -609,4 +611,10 @@ function abrirModalEtiquetaDirecta(etiqueta) {
       actualizarVistaMovil();
     }
   }
+}
+
+
+function lineaMezcla() {
+  const {linea} = datosRescate();
+  return linea === "TODAS" ? "BASE AGUA" : linea;
 }
