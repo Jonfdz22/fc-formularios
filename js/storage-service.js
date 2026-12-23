@@ -106,6 +106,11 @@ async function recuperarRespaldoLocal() {
       console.warn('No se pudo recuperar', clave, e);
     }
   };
+  try {
+    const copia = await idbGet('fc_equivalencias');
+    if (copia) DB_EQUIVALENCIAS = agregarFaltantesEmerald(DB_EQUIVALENCIAS,
+      typeof copia==='string' ? JSON.parse(copia) : copia).resultado;
+  } catch(e) { console.warn('Copia Emerald no disponible',e); }
   await recuperar('fc_conv_db', v => { window.DATABASE_SW = v; });
   await recuperar('fc_hist_prep', v => { window.HISTORIAL_PREP = v; });
   await recuperar('fc_formulas_propias', v => { window.FORMULAS_PROPIAS = v; });
@@ -488,6 +493,7 @@ async function crearRespaldoLocal(sid) {
       if (valor !== null) respaldo[clave] = valor;
     });
 
+    if (Object.keys(DB_EQUIVALENCIAS || {}).length) respaldo.fc_equivalencias=JSON.stringify(DB_EQUIVALENCIAS);
     // En dispositivos con poco espacio el catálogo puede estar solo en IndexedDB.
     if (!respaldo.fc_conv_db) {
       const catalogo = await idbGet("fc_conv_db");

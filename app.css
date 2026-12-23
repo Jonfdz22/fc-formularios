@@ -2263,3 +2263,16 @@ body.moderno #tab-inicio > #busquedaGeneral {display:block}
 @media screen and (prefers-reduced-transparency:reduce) {
   body,body.light-mode {--vidrio:var(--fondo-suave);--reflejo:none}
 }
+@media screen {
+  #elegirSalida {background:var(--fondo-suave);color:var(--txt);border:1px solid var(--borde);border-radius:18px;margin:auto;padding:20px;width:min(94vw,460px)}
+  #elegirSalida::backdrop {background:#031329b8}
+  #elegirSalida p,#elegirSalida label,#opTeclas label {margin:12px 0}
+  #opTeclas {border:1px solid var(--borde);padding:12px;border-radius:14px;min-width:0}
+  #opTeclas label,#recordarSalida:not([hidden]) {display:flex;flex-direction:row;gap:8px}
+  #recordarSalida[hidden],#teclasMovil[hidden] {display:none}
+  #teclasMovil {position:fixed;left:0;right:0;bottom:0;z-index:2147483646;box-shadow:0 -4px 15px #00142933}
+  .teclas {background:var(--fondo-suave);touch-action:manipulation}
+  .teclas div {display:flex;padding:3px;gap:2px}
+  .teclas button {flex:1;min-width:0;color:var(--txt);background-color:var(--borde);padding:0;border:0;font:bold 15px system-ui;min-height:40px;border-radius:8px}
+  #ejemploTeclas button {font-size:11px;min-height:27px}
+}

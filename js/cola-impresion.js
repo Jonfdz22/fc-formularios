@@ -201,7 +201,6 @@ async function _imprimirPedido(id) {
   const cantidad = Math.max(1, Math.min(10, parseInt(datos.cantidad, 10) || 1));
 
   try {
-    if (!(await _esperarDymo())) throw new Error("No se detectó DYMO Connect en la PC. Ábrelo y vuelve a mandar el pedido.");
     await _imprimirEnDymo(etq, cantidad);
     etq.id = "h_pedido_" + id;
     _registrarHistorialRemoto(etq, cantidad);

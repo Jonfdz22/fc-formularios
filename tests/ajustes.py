@@ -65,7 +65,7 @@ with sync_playwright() as pw:
           setObjectText:(k,v)=>campos[k]=v, print:()=>{}}),
         getPrinters:()=>[{name:'LabelWriter'}],createLabelWriterPrintParamsXml:()=>''
       }}};
-      await _imprimirEnDymoXml(ejemplo,1,null,null);
+      await _imprimirEnDymoXml(ejemplo,1,null,null,'LabelWriter',contextoSeguro());
       window.dymo = previo;
       verificar(campos.COLOR === 'SW7102 WHITE FLOUR' && campos.COMENTARIOS.includes('Interior de sala'), 'DYMO clásica');
       verificar(ejemplo.nombre.endsWith('** Interiores'), 'registro original intacto');
@@ -115,12 +115,15 @@ with sync_playwright() as pw:
       _escucharConfig();
       recibir({exists:true, metadata:{fromCache:true}, data:()=>({etiquetas:base})});
       window._imprimirEnDymoXml = async (_,n,v,cfg) => { impreso = cfg; };
+      window.dymo={label:{framework:{getPrinters:()=>[{name:'LabelWriter',isConnected:true}]}}};
+      localStorage.setItem(claveSalida(),'dymo:LabelWriter');
       const impresion = _imprimirEnDymo({},1);
       await new Promise(resolve=>setTimeout(resolve,20));
       verificar(!impreso, 'no imprimir con configuración anterior');
       Object.assign(base.suc.shagun, cambio.suc.shagun);
       recibir({exists:true,metadata:{fromCache:false},data:()=>({etiquetas:base})});
       await impresion;
+      window.dymo = previo;
       verificar(impreso.diseno === 'C' && impreso.logo === 'local','PC usa el nuevo diseño');
       fcDb = db;
       window._imprimirEnDymoXml = xml;

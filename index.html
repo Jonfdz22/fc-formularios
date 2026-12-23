@@ -13,7 +13,7 @@
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" type="image/png" sizes="192x192" href="icons/icon-192.png">
 <link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
-<link rel="stylesheet" href="app.css?v=30">
+<link rel="stylesheet" href="app.css?v=31">
 </head>
 <body>
 <!-- PANTALLA DE ENTRADA (usuarios). La controla js/auth-service.js -->
@@ -278,7 +278,7 @@
         <div style="display: flex; gap: 8px; flex-wrap: wrap;">
           <button class="btn secundario" onclick="reiniciarSesionMezclador()">🔄 Reiniciar</button>
           <button class="btn" onclick="guardarIgualacionComoFormula()">💾 Guardar Fórmula</button>
-          <button class="btn exito" onclick="imprimirTicketIgualacion()">🖨️ Imprimir Ticket DYMO</button>
+          <button class="btn exito" onclick="imprimirTicketIgualacion()">🖨️ Imprimir ticket</button>
         </div>
       </div>
 
@@ -522,12 +522,15 @@
       </p>
       <div class="fila">
         <label style="flex: 2;">Buscar Código Emerald:
-          <input type="text" id="emeraldBuscar" placeholder="Ej. SW9697 o 9697" style="text-transform: uppercase;">
+          <input type="text" id="emeraldBuscar" enterkeyhint="search" oninput="limpiarEmerald()" onkeydown="if(event.key==='Enter'){event.preventDefault();this.blur();buscarEmerald()}" placeholder="Ej. SW9697 o 9697" style="text-transform: uppercase;">
         </label>
         <label style="justify-content: flex-end;">
           <button class="btn" onclick="buscarEmerald()" style="width: 100%;">Buscar Equivalencia</button>
         </label>
       </div>
+      <button class="btn secundario" id="recuperarEq" onclick="recuperarEmerald(this)">Recuperar equivalencias</button>
+      <button class="btn secundario" id="compartirEq" hidden onclick="compartirEmerald(this)">Compartir este código</button>
+      <span id="estadoEmerald" role="status"></span>
       <div id="emeraldResultados" style="margin-top: 15px;"></div>
     </div>
   </div>
@@ -764,6 +767,12 @@
           </div>
           <p class="small-note">El estilo, el color y el orden de pestañas se guardan en tu cuenta. En PC puedes arrastrar las pestañas.</p>
           <p id="estadoVista" role="status" style="margin:12px 0"></p>
+          <fieldset id="opTeclas"><legend>Captura móvil · este dispositivo</legend>
+            <label><input type="checkbox" value="numeros"> Fila de números</label>
+            <label><input type="checkbox" value="codigos"> Acceso rápido SW</label>
+            <label><input type="checkbox" value="fracciones"> Fracciones y unidades de tinta</label>
+            <div id="ejemploTeclas" class="teclas"></div>
+          </fieldset>
           <button class="btn secundario" onclick="sincronizarTrabajo()">Sincronizar favoritos y pausas</button>
           <p id="estadoTrabajo" role="status"></p>
           <button class="btn secundario" id="pinPersonal" onclick="cambiarMiPIN()">Cambiar mi PIN</button>
@@ -771,7 +780,7 @@
         </div>
       </details>
       <details class="config-group" data-ajuste="impresora" hidden>
-        <summary>Impresora · Solo este equipo</summary>
+        <summary>Impresoras · Este equipo y sucursal</summary><div class="config-content"><p id="miSalida"></p><button class="btn" onclick="ajustarSalida()">Detectar y elegir predeterminada</button><p class="small-note">DYMO Connect permite detección directa. Brother y PDF usan el diálogo del sistema.</p></div>
         <div class="config-content"><label>Margen inicial DYMO (normal 450)
           <input type="number" id="margenLocal" min="0" max="1000" step="50" onchange="etqGuardarMargen(this.value);this.value=etqMargenInicio()"></label>
           <p class="small-note">Si se corta el borde izquierdo, aumenta el margen de 50 en 50.</p>
@@ -1126,7 +1135,8 @@
         </div>
       </div>
       <button class="btn secundario" onclick="cerrarModalEtiqueta()">Cancelar</button>
-      <button class="btn exito" onclick="dispararDYMO()" id="btnImprimirDYMO">🖨️ Imprimir en DYMO (PC)</button>
+      <button class="btn exito" onclick="dispararDYMO()" id="btnImprimirDYMO">🖨️ Imprimir (PC)</button>
+      <button class="btn secundario" id="otraSalida" onclick="dispararDYMO(true)">Otra impresora / PDF</button>
       <button class="btn" onclick="enviarAImprimirEnPC()" id="btnMandarPC">📡 Mandar a imprimir en la PC</button>
     </div>
     <p id="estadoEnvioPC" class="mobile-view-note" hidden></p>
@@ -1134,6 +1144,21 @@
   </div>
 
   <div id="toastExito" class="toast-exito">✅ Etiqueta enviada</div>
+  <div class="teclas" id="teclasMovil" hidden></div>
+  <dialog id="elegirSalida">
+    <form method="dialog">
+      <h3>Elegir impresora</h3>
+      <p id="avisoSalida"></p>
+      <label>Destino<select id="listaSalida" required></select></label>
+      <label id="recordarSalida"><input id="fijarSalida" type="checkbox"> Predeterminada en esta PC y sucursal</label>
+      <p class="small-note">Para Brother y otras marcas, selecciona la impresora en el diálogo del sistema. Para PDF elige Guardar como PDF.</p>
+      <div class="fila">
+        <button type="button" class="btn secundario" onclick="detectarSalida()">Volver a detectar</button>
+        <button type="submit" class="btn secundario" value="cancelar" formnovalidate>Cancelar</button>
+        <button type="submit" class="btn" value="usar" id="usarSalida">Continuar</button>
+      </div>
+    </form>
+  </dialog>
 
   <!-- Bibliotecas Externas -->
   <script src="dymo.connect.framework.js"></script>
@@ -1144,29 +1169,30 @@
   <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore-compat.js"></script>
 
     <!-- Módulos de la Aplicación -->
-  <script src="js/firebase-config.js?v=142"></script>
+  <script src="js/firebase-config.js?v=1421"></script>
   <script src="js/constants.js?v=140"></script>
   <script src="js/colores-rgb-data.js?v=140"></script>
   <script src="js/rgb-model.js?v=140"></script>
   <script src="js/color-math.js?v=140"></script>
   <script src="js/paginas-sw.js?v=140"></script>
   <script src="js/datos-service.js?v=140"></script>
-  <script src="js/storage-service.js?v=140"></script>
+  <script src="js/storage-service.js?v=1421"></script>
   <script src="js/clients-service.js?v=140"></script>
   <script src="js/mixer-service.js?v=142"></script>
   <script src="js/vendor/qrcode.js?v=1"></script>
-  <script src="js/etiqueta-service.js?v=140"></script>
-  <script src="js/dymo-service.js?v=140"></script>
+  <script src="js/etiqueta-service.js?v=1421"></script>
+  <script src="js/dymo-service.js?v=1421"></script>
   <script src="js/pdf-service.js?v=140"></script>
-  <script src="js/catalog-service.js?v=1403"></script>
+  <script src="js/catalog-service.js?v=1421"></script>
   <script src="js/app.js?v=142"></script>
+  <script src="js/equipo.js?v=1421"></script>
   <script src="js/produccion.js?v=142"></script>
   <script src="js/conexiones.js?v=1411"></script>
   <script src="js/seguridad.js?v=141"></script>
-  <script src="js/ajustes.js?v=140"></script>
+  <script src="js/ajustes.js?v=1421"></script>
   <script src="js/auth-service.js?v=1402"></script>
-  <script src="js/sync-service.js?v=140"></script>
-  <script src="js/cola-impresion.js?v=140"></script>
+  <script src="js/sync-service.js?v=1421"></script>
+  <script src="js/cola-impresion.js?v=1421"></script>
   <script src="js/wakelock-service.js?v=140"></script>
   <script src="js/actualizar-service.js?v=140"></script>
   <script src="js/foto-color.js?v=141"></script>

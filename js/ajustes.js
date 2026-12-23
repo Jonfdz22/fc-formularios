@@ -8,6 +8,7 @@ function puedeAjustar(k) {
 }
 
 function actualizarAjustes() {
+  cargarEquipo();
   cambiarSesionMezcla();
   actualizarSeguridad();
   document.querySelectorAll("[data-ajuste]").forEach(el => {

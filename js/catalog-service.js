@@ -1159,25 +1159,116 @@ function importarEquivalenciasJSON(event) {
   reader.readAsText(file);
 }
 
-function buscarEmerald() {
-  let q = document.getElementById("emeraldBuscar").value.trim().toUpperCase();
-  const cont = document.getElementById("emeraldResultados");
-  if (!q || !cont) return;
+function codigoEmerald(valor) {
+  const c = String(valor ?? '').trim().toUpperCase().replace(/^SW[\s-]*/, '');
+  return /^\d{4}$/.test(c) ? 'SW'+c : '';
+}
 
-  if (/^\d{4}$/.test(q)) q = "SW" + q;
-  const eqData = DB_EQUIVALENCIAS[q];
+function limpiarEmerald() {
+  window.busquedaEmerald = [];
+  window.emeraldContexto = null;
+  if (window.prepTemporal?.prefix==='em-') window.prepTemporal=null;
+  document.getElementById('emeraldResultados').replaceChildren();
+}
 
-  if (!eqData) {
-    cont.innerHTML = `
-      <div style="background: rgba(239, 68, 68, 0.1); border: 1px solid var(--alerta); padding: 15px; border-radius: 8px; color: var(--alerta);">
-        ❌ El código <b>${safe(q)}</b> no se encontró en la base de datos Emerald. Verifica que esté bien escrito.
-      </div>`;
+let consultaEmerald = 0;
+function agregarFaltantesEmerald(local, origen) {
+  const presentes = new Set(Object.entries(local || {}).filter(([,v])=>destinoEmerald(v)).map(([k])=>codigoEmerald(k)));
+  const resultado = {...local};
+  let cantidad=0;
+  for (const [k,v] of Object.entries(origen || {})) {
+    const codigo=codigoEmerald(k);
+    if (!codigo || presentes.has(codigo) || !destinoEmerald(v)) continue;
+    resultado[k]=v;
+    cantidad++;
+  }
+  return {resultado,cantidad};
+}
+
+async function compartirEmerald(boton) {
+  if (!esAdminActual() || !_tabPermitida('tab-emerald')) return;
+  const estado=document.getElementById('estadoEmerald');
+  const codigo=codigoEmerald(document.getElementById('emeraldBuscar').value);
+  const entradas=Object.entries(DB_EQUIVALENCIAS||{}).filter(([k,v])=>codigo && codigoEmerald(k)===codigo && destinoEmerald(v));
+  if (entradas.length!==1) {estado.textContent='Busca primero un código con una única equivalencia local.';return;}
+  const valor=entradas[0][1];
+  if (!confirm('¿Compartir '+codigo+' → '+destinoEmerald(valor)+' con todas las sucursales si falta en la nube?')) return;
+  boton.disabled=true;
+  try {
+    const ref=fcDb.collection('catalogo').doc('equivalencias');
+    const creado=await fcDb.runTransaction(async tx=>{
+      const snap=await tx.get(ref);
+      const datos=snap.exists ? JSON.parse(snap.data().d) : {};
+      if (!datos || typeof datos!=='object' || Array.isArray(datos)) throw Error('Formato remoto inválido.');
+      const actuales=Object.keys(datos).filter(k=>codigoEmerald(k)===codigo);
+      if (actuales.some(k=>destinoEmerald(datos[k])!==destinoEmerald(valor))) throw Error('Hay otro destino en la nube. No se modificó.');
+      if (actuales.length) return false;
+      tx.set(ref,{d:JSON.stringify({...datos,[codigo]:valor})},{merge:true});
+      return true;
+    });
+    estado.textContent=creado ? 'Equivalencia compartida. Pulsa Recuperar equivalencias en el otro equipo.' : 'La equivalencia ya está en la nube.';
+  } catch(e) {estado.textContent='No se pudo compartir. '+e.message;}
+  finally {boton.disabled=false;}
+}
+
+async function recuperarEmerald(boton) {
+  if (!_tabPermitida('tab-emerald')) return;
+  const estado=document.getElementById('estadoEmerald');
+  boton.disabled=true;
+  try {
+    if (!fcDb || !navigator.onLine) throw Error('Sin conexión. Conservamos los datos locales.');
+    const doc=await fcDb.collection('catalogo').doc('equivalencias').get({source:'server'});
+    const datos=doc.exists && JSON.parse(doc.data().d);
+    if (!datos || !Object.keys(datos).some(k=>codigoEmerald(k) && destinoEmerald(datos[k])))
+      throw Error('Falta el archivo de equivalencias en la nube. El administrador puede importarlo desde Configuración.');
+    if (!_tabPermitida('tab-emerald')) return;
+    const {resultado,cantidad}=agregarFaltantesEmerald(DB_EQUIVALENCIAS,datos);
+    if (cantidad) {
+      DB_EQUIVALENCIAS=resultado;
+      guardarEnStorage('fc_equivalencias',DB_EQUIVALENCIAS);
+    }
+    estado.textContent='Recuperadas · '+cantidad+' · En el equipo · '+Object.keys(resultado).length;
+    if (document.getElementById('emeraldBuscar').value.trim()) buscarEmerald(false);
+  } catch(e) {
+    if (!_tabPermitida('tab-emerald')) return;
+    if (document.getElementById('emeraldBuscar').value.trim()) buscarEmerald(false);
+    estado.textContent='No se pudo recuperar Emerald. '+e.message;
+  }
+  finally {boton.disabled=false;}
+}
+
+function destinoEmerald(eq) {
+  return codigoEmerald(typeof eq==='object' ? eq?.codigo_snap ?? eq?.codigoSnap : eq);
+}
+
+function buscarEmerald(consultar=true) {
+  limpiarEmerald();
+  document.getElementById('compartirEq').hidden=!esAdminActual();
+  const q=codigoEmerald(document.getElementById('emeraldBuscar').value);
+  const cont=document.getElementById('emeraldResultados');
+  if (!q) {cont.textContent='Escribe un código de cuatro números, por ejemplo SW9697.';return;}
+  const entradas=Object.entries(DB_EQUIVALENCIAS || {});
+  const datos=entradas.filter(([k])=>codigoEmerald(k)===q).map(([,v])=>v).filter(destinoEmerald);
+  if (!datos.length) {
+    const boton=document.getElementById('recuperarEq');
+    if (consultar && navigator.onLine && fcDb && !boton.disabled && Date.now()-consultaEmerald>60000) {
+      consultaEmerald=Date.now();
+      cont.textContent='Revisando equivalencias en la nube…';
+      return recuperarEmerald(boton);
+    }
+    cont.textContent=entradas.length ? 'Sin equivalencia válida para '+q+'. Intenta recuperar las equivalencias.' :
+      'No hay equivalencias Emerald en este dispositivo. Pulsa Recuperar equivalencias.';
     return;
   }
-
-  const snapCode = eqData.codigo_snap;
-  const cleanSnap = snapCode.toString().replace("SW", "").trim();
-  const resEq = (window.DATABASE_SW || []).filter(f => f.codigo && f.codigo.toString().replace("SW", "").trim() === cleanSnap);
+  if (new Set(datos.map(destinoEmerald)).size>1) {
+    cont.textContent='Hay equivalencias distintas para este código. Revisa el archivo antes de preparar.';
+    return;
+  }
+  const eq=datos[0], snapCode=destinoEmerald(eq);
+  const resEq=(window.DATABASE_SW || []).filter(f=>f && codigoEmerald(f.codigo)===snapCode &&
+    normalizar(f.marca || 'SHERWIN WILLIAMS')==='SHERWINWILLIAMS');
+  const eqData={nombre_emerald:eq.nombre_emerald || eq.nombreEmerald || q,
+    nombre_snap:eq.nombre_snap || eq.nombreSnap || resEq[0]?.nombre || snapCode};
 
   if (resEq.length === 0) {
     cont.innerHTML = `

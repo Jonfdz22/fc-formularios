@@ -654,8 +654,7 @@ async function etqQuitarPersonalizada() {
 
 async function etqImprimirPrueba() {
   const est = document.getElementById("etqEstado"); if (!_etqBorrador) return;
-  if (!(await _esperarDymo())) { if (est) est.textContent = "⚠️ Esta PC no tiene DYMO Connect abierto. La prueba se imprime desde la PC de la tienda."; return; }
-  try { await _imprimirEnDymo(Object.assign({}, ETQ_MUESTRA, { timestamp: Date.now() }), 1, etqDisenoNuevo(_etqBorrador.cfg)); if (est) est.textContent = "✅ Prueba enviada a la DYMO."; }
+  try { await _imprimirEnDymo(Object.assign({}, ETQ_MUESTRA, { timestamp: Date.now() }), 1, etqDisenoNuevo(_etqBorrador.cfg)); if (est) est.textContent = "✅ Prueba enviada."; }
   catch (e) { if (est) est.textContent = "❌ " + e.message; }
 }
 

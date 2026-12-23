@@ -26,6 +26,7 @@ function actualizarVistaMovil() {
     }
   }
   const btn = document.getElementById('btnImprimirDYMO');
+  document.getElementById("otraSalida").hidden=movil;
   if (btn) btn.disabled = movil;
 }
 
@@ -331,7 +332,7 @@ function generarDymoXml(etiqueta) {
 /**
  * Dispara la impresión de etiqueta: valida móvil, luego conecta a DYMO o usa fallback.
  */
-function dispararDYMO() {
+function dispararDYMO(forzar = false) {
   if (esMovil()) {
     alert('La impresión de etiquetas está habilitada únicamente desde una computadora con DYMO Connect instalado. En el celular puedes consultar la fórmula y la vista previa.');
     return;
@@ -340,7 +341,7 @@ function dispararDYMO() {
   const cantInput = document.getElementById('cantEtiquetas');
   const n = Math.max(1, Math.min(10, parseInt(cantInput?.value, 10) || 1));
   if (cantInput) cantInput.value = n;
-  dispararDYMOOriginal();
+  dispararDYMOOriginal(forzar);
 }
 
 /**
@@ -359,17 +360,24 @@ async function _esperarDymo() {
  * Arma la etiqueta y la manda a la DYMO. Lanza un error si no se puede.
  * No toca pantallas ni historial (lo usan la impresión local y la cola remota).
  */
-async function _imprimirEnDymo(etq, cantidad, cfg) {
+async function _imprimirEnDymo(etq, cantidad, cfg, forzar=false) {
+  const sesion=contextoSeguro();
   if (cfg === undefined) {
     await etqEsperarConfig();
     cfg = etqDisenoNuevo();
   }
-  // Los diseños de imagen no tienen las variantes XML de los objetos de texto.
-  if (cfg) return _imprimirEnDymoXml(etq, cantidad, null, cfg);
-  return _imprimirEnDymoVariantes(etq, cantidad, null);
+  const destino=await elegirSalida(forzar,false,etq.contador);
+  if (sesion!==contextoSeguro()) throw Error("Cambió la cuenta o sucursal.");
+  if (destino===sistema) {
+    if (!cfg && !confirm('La impresión del sistema usa el diseño A en lugar del XML clásico de DYMO. ¿Continuar?')) throw Error('Cancelado');
+    return salidaSistema(etq,cantidad,cfg);
+  }
+  const nombre=destino.slice(5);
+  if (cfg) return _imprimirEnDymoXml(etq,cantidad,null,cfg,nombre,sesion);
+  return _imprimirEnDymoVariantes(etq,cantidad,null,nombre,sesion);
 }
 
-async function _imprimirEnDymoVariantes(etq, cantidad, disenoCfg) {
+async function _imprimirEnDymoVariantes(etq, cantidad, disenoCfg, nombre, sesion) {
   // Cada versión del software DYMO instalada en la PC acepta una forma distinta de la etiqueta
   // (A = estándar de DYMO, B = corta, C = la original). Se prueban en orden, se recuerda la que
   // funcionó en este aparato y, si ninguna sirve, se muestran todos los errores juntos.
@@ -381,13 +389,13 @@ async function _imprimirEnDymoVariantes(etq, cantidad, disenoCfg) {
   const errores = [];
   for (const variante of orden) {
     try {
-      await _imprimirEnDymoXml(etq, cantidad, variante, disenoCfg);
+      await _imprimirEnDymoXml(etq, cantidad, variante, disenoCfg, nombre, sesion);
       try { localStorage.setItem("fc_dymo_xml2", variante); } catch (err) {}
       return;
     } catch (e) {
       const msg = String((e && e.message) || e);
       // Errores que no tienen que ver con la forma de la etiqueta: no tiene caso reintentar
-      if (/No hay impresoras/i.test(msg)) throw e;
+      if (e.sinReintento || /No hay impresoras/i.test(msg)) throw e;
       errores.push("[" + variante + "] " + msg);
     }
   }
@@ -395,7 +403,7 @@ async function _imprimirEnDymoVariantes(etq, cantidad, disenoCfg) {
   throw new Error(errores.join("\n\n"));
 }
 
-async function _imprimirEnDymoXml(etq, cantidad, variante, disenoCfg) {
+async function _imprimirEnDymoXml(etq, cantidad, variante, disenoCfg, nombre, sesion) {
   let labelXml = disenoCfg ? await etqGenerarXml(etq, disenoCfg) : generarDymoXml(etq);
   const tagOriginal = "<UseFullFontHeightForHeadline>False</UseFullFontHeightForHeadline>";
   if (variante === "A") {
@@ -442,27 +450,16 @@ async function _imprimirEnDymoXml(etq, cantidad, variante, disenoCfg) {
     setTextIfExists("COMENTARIOS", textoObsDymo ? 'Obs: ' + textoObsDymo : "");
   }
 
-  const printers = dymo.label.framework.getPrinters();
-  if (printers.length === 0) throw new Error("No hay impresoras DYMO conectadas en el sistema.");
-
-  let nombreImpresora = printers[0].name;
-  for (let p of printers) {
-    if (p.name.includes("450") || p.name.includes("LabelWriter")) {
-      nombreImpresora = p.name;
-      break;
-    }
-  }
-
-  await new Promise(r => setTimeout(r, 300));
+  if (sesion!==contextoSeguro()) throw Error("No hay impresoras de esta sesión.");
   const params = dymo.label.framework.createLabelWriterPrintParamsXml({ copies: cantidad });
-
-  label.print(nombreImpresora, params);
+  try { await label.print(nombre, params); }
+  catch(e) { throw Object.assign(new Error(e.message || String(e)),{sinReintento:true}); }
 }
 
 /**
  * Rutina nativa de conexión con DYMO Label Framework.
  */
-async function dispararDYMOOriginal() {
+async function dispararDYMOOriginal(forzar = false) {
   if (!window.etiquetaTemporal) return;
 
   const cantidad = parseInt(document.getElementById("cantEtiquetas")?.value, 10) || 1;
@@ -472,22 +469,15 @@ async function dispararDYMOOriginal() {
   const botonImprimir = document.querySelector('#modalEtiqueta .btn.exito');
   if (botonImprimir) {
     botonImprimir.disabled = true;
-    botonImprimir.textContent = "⏳ Conectando con DYMO...";
+    botonImprimir.textContent = "⏳ Preparando impresión...";
   }
 
-  if (!(await _esperarDymo())) {
-    alert("⚠️ No se detectó el software DYMO Connect.\n\nAsegúrate de que el programa esté abierto en tu PC.\n\nSe abrirá la ventana de impresión normal del navegador.");
-    usarImpresionNormal();
-    if (botonImprimir) {
-      botonImprimir.disabled = false;
-      botonImprimir.textContent = "🖨️ Imprimir en DYMO";
-    }
-    return;
-  }
-
+  const etiqueta=window.etiquetaTemporal;
+  const otro=document.getElementById('otraSalida');
+  otro.disabled=true;
   try {
-    await _imprimirEnDymo(window.etiquetaTemporal, cantidad);
-
+    await _imprimirEnDymo(etiqueta, cantidad, undefined, forzar);
+    if (window.etiquetaTemporal!==etiqueta) return;
     if (!window.etiquetaTemporal.esReimpresion) {
       if (window.etiquetaTemporal.tipo === "ajuste") {
         if (typeof guardarAjusteEnHistorial === 'function') guardarAjusteEnHistorial(window.etiquetaTemporal);
@@ -500,16 +490,15 @@ async function dispararDYMOOriginal() {
     if (typeof aplicarFiltrosHistorial === 'function') aplicarFiltrosHistorial();
     if (typeof limpiarProductoTrasPreparar === 'function') limpiarProductoTrasPreparar();
     cerrarModalEtiqueta();
-    if (typeof mostrarToast === 'function') mostrarToast(`✅ ${cantidad} etiqueta(s) enviada(s) a DYMO`);
+    if (typeof mostrarToast === 'function') mostrarToast(`✅ ${cantidad} etiqueta(s) enviada(s)`);
 
   } catch (e) {
-    console.error("Error DYMO:", e);
-    alert("❌ ERROR AL IMPRIMIR CON DYMO:\n\n" + e.message + "\n\nSe usará la impresión normal.");
-    usarImpresionNormal();
+    alert(e.message);
   } finally {
+    otro.disabled=false;
     if (botonImprimir) {
       botonImprimir.disabled = false;
-      botonImprimir.textContent = "🖨️ Imprimir en DYMO (PC)";
+      botonImprimir.textContent = "🖨️ Imprimir (PC)";
     }
   }
 }

@@ -631,8 +631,8 @@ async function bajarCatalogo(meta) {
     window.DATABASE_SW = propias.concat(lista);
     _guardarOriginal("fc_conv_db", window.DATABASE_SW);
     if (eq && typeof eq === "object") {
-      DB_EQUIVALENCIAS = eq;
-      _guardarOriginal("fc_equivalencias", eq);
+      DB_EQUIVALENCIAS = agregarFaltantesEmerald(eq,DB_EQUIVALENCIAS).resultado;
+      _guardarOriginal("fc_equivalencias", DB_EQUIVALENCIAS);
     }
     localStorage.setItem("fc_catalogo_version", String(meta.version));
     _estadoNube("☁️ Sincronizado · catálogo " + lista.length.toLocaleString() + " fórmulas");
