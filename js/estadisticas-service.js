@@ -894,7 +894,9 @@ async function _estImagenADataURL(url) {
 }
 
 async function descargarPDFEstadisticas(imprimir=false) {
-  const sesion=contextoSeguro(), destino=salidaReporte();
+  const sesion=contextoSeguro();
+  if (imprimir) await recuperarDestino(claveReporte());
+  const destino=salidaReporte();
   if (!autorizarAccion("exportar")) return;
   const { desde, hasta } = estRangoPeriodo();
   const btns = document.querySelectorAll(".est-btn-desc"); btns.forEach(b => b.disabled = true);

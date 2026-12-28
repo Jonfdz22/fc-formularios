@@ -2,8 +2,48 @@ const equipoEl = id=>document.getElementById(id);
 const claveTeclas = ()=> 'teclas:'+FC_AUTH.user?.uid;
 const claveSalida = ()=> 'salida:'+sucursalTrabajo();
 const claveReporte=()=> 'reportes:'+sucursalTrabajo();
-const salidaReporte=()=>localStorage.getItem(claveReporte()) || 'sistema';
+const salidaReporte=()=>leerDestino(claveReporte()) || 'sistema';
 const sistema = 'sistema';
+// Ningún fallo al guardar una preferencia debe cancelar un trabajo de impresión.
+const destinosAlternos=new Map();
+const lecturasDestino=new Map();
+function destinoLocal(clave) {
+  try { return localStorage.getItem(clave); } catch { return null; }
+}
+function leerDestino(clave) {
+  return destinosAlternos.get(clave) || destinoLocal(clave);
+}
+function recuperarDestino(clave) {
+  if (leerDestino(clave)) return Promise.resolve();
+  if (!lecturasDestino.has(clave)) {
+    const lectura=idbGet('impresora:'+clave).then(id=>{
+      if (!leerDestino(clave) && typeof id==='string' && /^(sistema$|dymo:.|qz:.)/.test(id))
+        destinosAlternos.set(clave,id);
+    }).catch(e=>console.warn('Preferencia de impresión no disponible',e));
+    lecturasDestino.set(clave,lectura);
+  }
+  return lecturasDestino.get(clave);
+}
+function guardarDestino(clave,id) {
+  const anterior=destinoLocal(clave);
+  try {
+    localStorage.setItem(clave,id);
+    destinosAlternos.delete(clave);
+    return;
+  } catch {
+    destinosAlternos.set(clave,id);
+  }
+  const k='impresora:'+clave;
+  idbSet(k,id).then(()=>idbGet(k)).then(copia=>{
+    if (destinosAlternos.get(clave)!==id) return;
+    if (copia!==id) throw Error('Sin espacio para la impresora');
+    // Si la nueva selección era más larga, retira solo la preferencia obsoleta.
+    if (anterior && destinoLocal(clave)===anterior) localStorage.removeItem(clave);
+  }).catch(()=>{
+    if (destinosAlternos.get(clave)===id && typeof mostrarToast==='function')
+      mostrarToast('Impresora disponible en esta sesión. No se pudo guardar para la próxima.');
+  });
+}
 function nombreSalida(id) {
   if (id?.startsWith('qz:')) return id.slice(3)+' · QZ Tray';
   return id===sistema ? 'Sistema · Brother, otras o PDF' : id?.slice(5) || 'Sin predeterminada';
@@ -15,13 +55,19 @@ function cargarEquipo() {
   document.querySelectorAll('#opTeclas input').forEach(el=>el.checked=lista.includes(el.value));
   dibujarTeclas(null);
   const clave=claveSalida();
+  Promise.all([recuperarDestino(clave),recuperarDestino(claveReporte())]).then(()=>{
+    if (clave!==claveSalida()) return;
+    mostrarSalida(leerDestino(clave));
+    equipoEl('miReporte').textContent=nombreSalida(salidaReporte());
+  });
   equipoEl('miReporte').textContent=nombreSalida(salidaReporte());
-  mostrarSalida(localStorage.getItem(clave));
-  if (FC_AUTH.perfil?.estado==='activo' && !esMovil() && !localStorage.getItem(clave) && !sondeos.has(clave)) {
+  mostrarSalida(leerDestino(clave));
+  if (FC_AUTH.perfil?.estado==='activo' && !esMovil() && !leerDestino(clave) && !sondeos.has(clave)) {
     sondeos.add(clave);
-    setTimeout(()=>{
+    setTimeout(async()=>{
+      await recuperarDestino(clave);
       if (clave===claveSalida() && FC_AUTH.perfil?.estado==='activo' &&
-          !localStorage.getItem(clave) && !equipoEl('elegirSalida').open)
+          !leerDestino(clave) && !equipoEl('elegirSalida').open)
         detectarUnicaDymo(impresorasDymo());
     },800);
   }
@@ -96,16 +142,16 @@ function impresorasDymo() {
   return {todas,conectadas};
 }
 function guardarSalida(id) {
-  localStorage.setItem(claveSalida(),id);
+  guardarDestino(claveSalida(),id);
   mostrarSalida(id);
   return id;
 }
 function detectarUnicaDymo({todas,conectadas}) {
-  if (todas.size===1 && conectadas.size===1 && !localStorage.getItem(claveSalida()))
+  if (todas.size===1 && conectadas.size===1 && !leerDestino(claveSalida()))
     return guardarSalida([...conectadas][0]);
 }
 function salidaImpresion() {
-  const pred=localStorage.getItem(claveSalida());
+  const pred=leerDestino(claveSalida());
   if (pred===sistema || pred?.startsWith('qz:')) return pred;
   const equipos=impresorasDymo();
   if (pred) {
@@ -122,7 +168,7 @@ function detectarSalida(reporte=false) {
   const conectadas=reporte ? new Set() : impresorasDymo().conectadas;
   for (const id of conectadas) lista.add(new Option(nombreSalida(id),id));
   lista.add(new Option(nombreSalida(sistema),sistema));
-  const pred=reporte ? salidaReporte() : localStorage.getItem(claveSalida());
+  const pred=reporte ? salidaReporte() : leerDestino(claveSalida());
   if (pred?.startsWith('qz:')) {
     lista.add(new Option(nombreSalida(pred),pred));
     conectadas.add(pred);
@@ -139,6 +185,8 @@ async function configurarSalida(reporte) {
   if (dialogo.open || !puedeAjustar('impresora')) return;
   const sesion=contextoSeguro();
   const clave=claveSalida();
+  await recuperarDestino(reporte ? claveReporte() : clave);
+  if (dialogo.open || sesion!==contextoSeguro() || !puedeAjustar('impresora')) return;
   dialogo.querySelector('h3').textContent=reporte?'Impresora de reportes':'Impresora de etiquetas';
   equipoEl('volverDymo').hidden=reporte;
   detectarSalida(reporte);
@@ -150,7 +198,7 @@ async function configurarSalida(reporte) {
   if (dialogo.returnValue!=='usar' || !id || contextoSeguro()!==sesion ||
       clave!==claveSalida() || !puedeAjustar('impresora')) return;
   if (reporte) {
-    localStorage.setItem(claveReporte(),id);
+    guardarDestino(claveReporte(),id);
     equipoEl('miReporte').textContent=nombreSalida(id);
   } else guardarSalida(id);
   mostrarToast('Impresora guardada · '+nombreSalida(id));
@@ -190,6 +238,7 @@ async function probarSalida(boton) {
   const sesion=contextoSeguro();
   boton.disabled=true;
   try {
+    await recuperarDestino(claveSalida());
     const destino=salidaImpresion();
     if (!confirm('¿Enviar una etiqueta de prueba a '+nombreSalida(destino)+' sin registrar una venta?')) return;
     await etqEsperarConfig();
@@ -275,7 +324,9 @@ async function imprimirReporte(doc,destino,sesion,permiso='exportar') {
 }
 
 async function probarReporte(boton) {
-  const sesion=contextoSeguro(), destino=salidaReporte();
+  const sesion=contextoSeguro();
+  await recuperarDestino(claveReporte());
+  const destino=salidaReporte();
   if (!puedeAjustar('impresora') || !confirm('¿Imprimir una hoja de prueba en '+nombreSalida(destino)+'?')) return;
   boton.disabled=true;
   try {

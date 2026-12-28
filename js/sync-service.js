@@ -782,15 +782,20 @@ async function siguienteFolio() {
       });
       const n = await Promise.race([tx, new Promise((_, rej) => setTimeout(() => rej(new Error("tiempo")), 5000))]);
       window.CONTADOR_SUCURSAL = n;
-      localStorage.setItem("fc_contador", n);
+      try { localStorage.setItem("fc_contador", n); } catch { /* El folio ya quedó reservado en Firebase. */ }
       return "No. " + (typeof prefijoSucursal === "function" ? prefijoSucursal(sucursalTrabajo()) + "-" : "") + String(n).padStart(4, "0");
     } catch (e) {
       console.warn("Folio provisional:", e && (e.code || e.message));
     }
   }
   const p = (parseInt(localStorage.getItem("fc_folio_prov") || "0", 10) + 1) % 1000;
-  localStorage.setItem("fc_folio_prov", p);
-  return "No. P" + _codigoAparato() + String(p).padStart(3, "0");
+  try {
+    localStorage.setItem("fc_folio_prov", p);
+    return "No. P" + _codigoAparato() + String(p).padStart(3, "0");
+  } catch {
+    // Sin contador local persistente, evita repetir el mismo folio provisional.
+    return "No. P" + crypto.randomUUID().slice(0,12).toUpperCase();
+  }
 }
 
 // Usar las mismas huellas locales que empujar(), sin consultas adicionales a Firestore.

@@ -365,6 +365,8 @@ async function _imprimirEnDymo(etq, cantidad, cfg) {
     await etqEsperarConfig();
     cfg = etqDisenoNuevo();
   }
+  await recuperarDestino(claveSalida());
+  if (sesion!==contextoSeguro()) throw Error("Cambió la cuenta o sucursal.");
   const destino=salidaImpresion();
   if (sesion!==contextoSeguro()) throw Error("Cambió la cuenta o sucursal.");
   if (destino.startsWith('qz:')) {
