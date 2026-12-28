@@ -59,13 +59,28 @@ with sync_playwright() as pw:
       window.fetch=async(url,opt)=>{
         check(opt.headers.Authorization==='Bearer temporal','token');
         if(opt.body){
-          copia=await opt.body.get('file').text();
+          const tipo=opt.headers['Content-Type'];
+          check(tipo.startsWith('multipart/related; boundary='),'tipo de carga');
+          const partes=(await opt.body.text()).split('--'+tipo.split('boundary=')[1]);
+          check(partes.length===4 && partes[1].includes('RELMA_shagun_'),'metadatos');
+          copia=partes[2].split('\\r\\n\\r\\n')[1].trimEnd();
           return Response.json({id:'respaldo'});
         }
         return new Response(copia);
       };
       const nombre=await subirDriveWeb('temporal',sesion);
       check(nombre.endsWith('.json') && JSON.parse(copia).sucursalId==='shagun','copia verificada');
+      const guardar=Storage.prototype.setItem;
+      Storage.prototype.setItem=()=>{throw new DOMException('Lleno','QuotaExceededError')};
+      let oauth;
+      window.google={accounts:{oauth2:{initTokenClient:config=>{
+        oauth=config;
+        return {requestAccessToken:()=>config.callback({access_token:'temporal'})};
+      }}}};
+      try { await conectarDriveWeb(document.createElement('button')); }
+      finally { Storage.prototype.setItem=guardar; }
+      check(oauth.client_id===CLIENTE_DRIVE && oauth.scope==='https://www.googleapis.com/auth/drive.file','OAuth Drive');
+      check(estadoDriveWeb.textContent.includes('Copia verificada'),'respaldo con almacenamiento lleno');
       window.fetch=async(url,opt)=>opt.body?Response.json({id:'otro'}):new Response('alterado');
       let fallo=false;
       try {await subirDriveWeb('temporal',sesion)} catch(e){fallo=e.message.includes('sin verificar')}

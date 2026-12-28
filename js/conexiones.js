@@ -88,24 +88,26 @@ window.addEventListener('online',programarTrabajo);
 document.addEventListener('visibilitychange',()=>{if (!document.hidden) programarTrabajo();});
 
 // Google Identity Services. El token solo vive durante una copia manual.
+const CLIENTE_DRIVE='710047841215-qdmu0j0s4fv32e7k6sl5cre4elgnr17d.apps.googleusercontent.com';
 function prepararDrive() {
-  campoProd('origenDrive').textContent=location.origin;
-  const input = campoProd('clienteDrive');
   const ultima=esAdminActual() && leerJSONSeguro('driveVerificado:'+contextoSeguro(),null);
   campoProd('estadoDriveWeb').textContent = ultima ? 'Última copia verificada en esta PC · '+new Date(ultima.fecha).toLocaleString('es-MX')+' · '+ultima.nombre : '';
-  input.value = esAdminActual() ? localStorage.getItem('driveOAuth:'+contextoSeguro()) || '' : '';
 }
 async function subirDriveWeb(token,sesion) {
   const sid = sucursalTrabajo();
   const contenido = JSON.stringify(await crearRespaldoLocal(sid));
   const nombre = 'RELMA_'+sid+'_'+new Date().toISOString().replace(/:/g,'-')+'.json';
-  const body = new FormData();
-  body.append('metadata',new Blob([JSON.stringify({name:nombre,mimeType:'application/json'})],{type:'application/json'}));
-  body.append('file',new Blob([contenido],{type:'application/json'}),nombre);
+  const limite='relma_'+crypto.randomUUID();
+  const metadata=JSON.stringify({name:nombre,mimeType:'application/json'});
+  const body=new Blob([
+    '--'+limite+'\r\nContent-Type: application/json; charset=UTF-8\r\n\r\n',metadata,
+    '\r\n--'+limite+'\r\nContent-Type: application/json\r\n\r\n',contenido,
+    '\r\n--'+limite+'--\r\n'
+  ]);
   const headers = {Authorization:'Bearer '+token};
   if (!esAdminActual() || contextoSeguro()!==sesion) throw Error('Cambió la sesión');
   const r = await fetch('https://www.googleapis.com/upload/drive/v3/files?uploadType=multipart&fields=id',
-    {method:'POST',headers,body});
+    {method:'POST',headers:{...headers,'Content-Type':'multipart/related; boundary='+limite},body});
   if (!r.ok) throw Error('Drive rechazó la copia ('+r.status+'). Revisa la cuenta y Drive API.');
   const {id} = await r.json();
   if (!id) throw Error('Drive no confirmó el archivo');
@@ -113,7 +115,8 @@ async function subirDriveWeb(token,sesion) {
     {headers,cache:'no-store'});
   if (!copia.ok || await copia.text()!==contenido) throw Error('Archivo creado sin verificar. Revisa '+nombre);
   if (contextoSeguro()===sesion) {
-    localStorage.setItem('driveVerificado:'+sesion,JSON.stringify({nombre,fecha:Date.now()}));
+    try { localStorage.setItem('driveVerificado:'+sesion,JSON.stringify({nombre,fecha:Date.now()})); }
+    catch { console.warn('Copia verificada. Sin espacio para guardar la fecha en esta PC.'); }
     auditar('Drive web verificado',nombre);
   }
   return nombre;
@@ -121,14 +124,8 @@ async function subirDriveWeb(token,sesion) {
 async function conectarDriveWeb(btn) {
   if (!esAdminActual()) return;
   const sesion = contextoSeguro(), estado = campoProd('estadoDriveWeb');
-  const cliente = campoProd('clienteDrive').value.trim();
-  if (!/^[\w-]+\.apps\.googleusercontent\.com$/.test(cliente)) {
-    estado.textContent='Falta el ID de cliente OAuth web de Google Cloud. Nunca introduzcas un secreto.';
-    return;
-  }
   btn.disabled=true;
   try {
-    localStorage.setItem('driveOAuth:'+sesion,cliente);
     if (!window.google?.accounts?.oauth2) {
       await new Promise((ok,mal)=>{
         const script=document.createElement('script');
@@ -144,7 +141,7 @@ async function conectarDriveWeb(btn) {
     estado.textContent='Esperando autorización de Google…';
     const token = await new Promise((ok,mal)=>{
       google.accounts.oauth2.initTokenClient({
-        client_id:cliente, scope:'https://www.googleapis.com/auth/drive.file',
+        client_id:CLIENTE_DRIVE, scope:'https://www.googleapis.com/auth/drive.file',
         include_granted_scopes:false,
         callback:r=>r.access_token ? ok(r.access_token) : mal(Error('Google no autorizó la copia.')),
         error_callback:()=>mal(Error('Autorización cancelada o ventana bloqueada.'))

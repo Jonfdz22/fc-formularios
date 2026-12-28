@@ -11,7 +11,7 @@
 
 1. En Google Cloud selecciona el proyecto de la tienda y habilita Google Drive API. En Google Auth Platform configura la pantalla de consentimiento y el alcance drive.file. Añade a los administradores como usuarios de prueba si la aplicación está en pruebas.
 2. Crea un cliente OAuth de tipo Aplicación web. Registra el origen JavaScript exacto del sitio. Para GitHub Pages usa https://jonfdz22.github.io sin ruta si es donde está la app. Para otro dominio usa el origen correspondiente.
-3. Entra como administrador en Configuración → Seguridad y sincronización. Pega solo el ID público que termina en .apps.googleusercontent.com. Se conserva en este navegador por cuenta y sucursal. Nunca pegues un secreto.
+3. Entra como administrador en Configuración → Seguridad y sincronización. El ID público de RELMA ya está integrado. Nunca pegues un secreto.
 4. Pulsa Conectar y respaldar. Cuando Google esté listo, pulsa otra vez y autoriza la cuenta privada correcta. Cada copia genera un JSON nuevo en Mi unidad. Se vuelve a descargar y se compara antes de confirmar. El token no se guarda en disco por la aplicación.
 5. Verifica el archivo en Drive. Contiene datos sensibles de la copia local de la sucursal, no una exportación completa de Firebase. No incluye las listas personales. Para copias diarias sigue usando [Drive para escritorio](seguridad-139.md). Controla el espacio disponible.
 
