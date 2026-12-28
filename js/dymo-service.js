@@ -367,6 +367,11 @@ async function _imprimirEnDymo(etq, cantidad, cfg) {
   }
   const destino=salidaImpresion();
   if (sesion!==contextoSeguro()) throw Error("Cambió la cuenta o sucursal.");
+  if (destino.startsWith('qz:')) {
+    const canvas=document.createElement('canvas');
+    await etqDibujar(canvas,etqDatos(etq),cfg || _etqCompletar({diseno:'A'}));
+    return imprimirQZ(destino,sesion,'image',canvas.toDataURL('image/png').split(',')[1],cantidad);
+  }
   if (destino===sistema) {
     if (!cfg && !confirm('La impresión del sistema usa el diseño A en lugar del XML clásico de DYMO. ¿Continuar?')) throw Error('Cancelado');
     return salidaSistema(etq,cantidad,cfg);

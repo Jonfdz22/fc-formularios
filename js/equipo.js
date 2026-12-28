@@ -1,8 +1,11 @@
 const equipoEl = id=>document.getElementById(id);
 const claveTeclas = ()=> 'teclas:'+FC_AUTH.user?.uid;
 const claveSalida = ()=> 'salida:'+sucursalTrabajo();
+const claveReporte=()=> 'reportes:'+sucursalTrabajo();
+const salidaReporte=()=>localStorage.getItem(claveReporte()) || 'sistema';
 const sistema = 'sistema';
 function nombreSalida(id) {
+  if (id?.startsWith('qz:')) return id.slice(3)+' · QZ Tray';
   return id===sistema ? 'Sistema · Brother, otras o PDF' : id?.slice(5) || 'Sin predeterminada';
 }
 function cargarEquipo() {
@@ -12,6 +15,7 @@ function cargarEquipo() {
   document.querySelectorAll('#opTeclas input').forEach(el=>el.checked=lista.includes(el.value));
   dibujarTeclas(null);
   const clave=claveSalida();
+  equipoEl('miReporte').textContent=nombreSalida(salidaReporte());
   mostrarSalida(localStorage.getItem(clave));
   if (FC_AUTH.perfil?.estado==='activo' && !esMovil() && !localStorage.getItem(clave) && !sondeos.has(clave)) {
     sondeos.add(clave);
@@ -102,7 +106,7 @@ function detectarUnicaDymo({todas,conectadas}) {
 }
 function salidaImpresion() {
   const pred=localStorage.getItem(claveSalida());
-  if (pred===sistema) return pred;
+  if (pred===sistema || pred?.startsWith('qz:')) return pred;
   const equipos=impresorasDymo();
   if (pred) {
     if (equipos.conectadas.has(pred)) return pred;
@@ -112,13 +116,17 @@ function salidaImpresion() {
   if (unica) return unica;
   throw Error('Configura una impresora para esta PC y sucursal en Configuración → Impresoras.');
 }
-function detectarSalida() {
+function detectarSalida(reporte=false) {
   const lista=equipoEl('listaSalida');
   lista.replaceChildren(new Option('Elige un destino',''));
-  const {conectadas}=impresorasDymo();
+  const conectadas=reporte ? new Set() : impresorasDymo().conectadas;
   for (const id of conectadas) lista.add(new Option(nombreSalida(id),id));
   lista.add(new Option(nombreSalida(sistema),sistema));
-  const pred=localStorage.getItem(claveSalida());
+  const pred=reporte ? salidaReporte() : localStorage.getItem(claveSalida());
+  if (pred?.startsWith('qz:')) {
+    lista.add(new Option(nombreSalida(pred),pred));
+    conectadas.add(pred);
+  }
   const encontrada=pred===sistema || conectadas.has(pred);
   equipoEl('avisoSalida').textContent=pred && !encontrada ?
     'No se encontró '+nombreSalida(pred)+'. Puedes volver a detectar o guardar otra impresora.' :
@@ -126,12 +134,14 @@ function detectarSalida() {
   if (encontrada) lista.value=pred;
   else if (!pred && conectadas.size===1) lista.value=[...conectadas][0];
 }
-async function configurarSalida() {
+async function configurarSalida(reporte) {
   const dialogo=equipoEl('elegirSalida');
   if (dialogo.open || !puedeAjustar('impresora')) return;
   const sesion=contextoSeguro();
   const clave=claveSalida();
-  detectarSalida();
+  dialogo.querySelector('h3').textContent=reporte?'Impresora de reportes':'Impresora de etiquetas';
+  equipoEl('volverDymo').hidden=reporte;
+  detectarSalida(reporte);
   dialogo.returnValue='';
   const cerrado=new Promise(resolve=>dialogo.addEventListener('close',resolve,{once:true}));
   dialogo.showModal();
@@ -139,12 +149,15 @@ async function configurarSalida() {
   const id=equipoEl('listaSalida').value;
   if (dialogo.returnValue!=='usar' || !id || contextoSeguro()!==sesion ||
       clave!==claveSalida() || !puedeAjustar('impresora')) return;
-  guardarSalida(id);
+  if (reporte) {
+    localStorage.setItem(claveReporte(),id);
+    equipoEl('miReporte').textContent=nombreSalida(id);
+  } else guardarSalida(id);
   mostrarToast('Impresora guardada · '+nombreSalida(id));
 }
-async function ajustarSalida() {
+async function ajustarSalida(reporte=false) {
   if (!puedeAjustar('impresora')) return;
-  try { await configurarSalida(); } catch(e) { mostrarToast(e.message); }
+  try { await configurarSalida(reporte); } catch(e) { mostrarToast(e.message); }
 }
 
 // Un documento aislado evita sustituir la vista previa de otro ticket al recibir pedidos.
@@ -184,6 +197,93 @@ async function probarSalida(boton) {
       throw Error('Cambió la sesión o la impresora.');
     await _imprimirEnDymo({...ETQ_MUESTRA,contador:'PRUEBA',nombre:'PRUEBA DE IMPRESIÓN',codigo:'TEST',cliente:'',comentarios:'',imprimirFormula:false,formula:'',timestamp:Date.now()},1,etqDisenoNuevo());
     if (sesion===contextoSeguro()) mostrarToast('Prueba enviada. Verifica la etiqueta física.');
+  } catch(e) { alert(e.message); }
+  finally { boton.disabled=false; }
+}
+
+let conexionQZ;
+async function impresorasQZ() {
+  if (!conexionQZ) conexionQZ=(async()=>{
+    if (!window.qz) await _estCargarScript('js/vendor/qz-tray.js?v=230');
+    if (!qz.websocket.isActive()) await qz.websocket.connect({retries:0});
+  })().finally(()=>{conexionQZ=null;});
+  try {
+    await conexionQZ;
+    return await qz.printers.find();
+  } catch {
+    throw Error('Abre QZ Tray en esta PC y autoriza la conexión. Se conserva tu impresora guardada.');
+  }
+}
+
+async function buscarQZ(boton) {
+  const sesion=contextoSeguro(), dialogo=equipoEl('elegirSalida');
+  const aviso=equipoEl('avisoSalida'), lista=equipoEl('listaSalida');
+  const reporte=equipoEl('volverDymo').hidden;
+  if (!puedeAjustar('impresora')) return;
+  boton.disabled=true;
+  aviso.textContent='Buscando impresoras en esta PC…';
+  try {
+    const nombres=await impresorasQZ();
+    if (!dialogo.open || sesion!==contextoSeguro() || reporte!==equipoEl('volverDymo').hidden) return;
+    const previa=lista.value;
+    for (const opcion of Array.from(lista.options)) if (opcion.value.startsWith('qz:')) opcion.remove();
+    for (const nombre of nombres) lista.add(new Option(nombre+' · QZ Tray','qz:'+nombre));
+    lista.value=previa;
+    aviso.textContent=nombres.length?'Elige la impresora de '+(reporte?'reportes.':'etiquetas.'):'No hay impresoras instaladas en el sistema.';
+  } catch(e) { aviso.textContent=e.message; }
+  finally { boton.disabled=false; }
+}
+
+async function imprimirQZ(destino,sesion,formato,data,copias=1,permiso='exportar') {
+  const nombre=destino.slice(3);
+  const disponibles=await impresorasQZ();
+  if (!nombre || !disponibles.includes(nombre)) throw Error('No se encontró '+nombre+'. Revisa la conexión y el controlador.');
+  const reporte=formato==='pdf';
+  if (sesion!==contextoSeguro() || (reporte && !puedeAjustar(permiso)) ||
+      destino!==(reporte?salidaReporte():salidaImpresion())) throw Error('Cambió la sesión o el destino de impresión.');
+  const opciones={copies:copias,scaleContent:true,jobName:reporte?'Reporte RELMA':'Etiqueta RELMA'};
+  if (reporte) Object.assign(opciones,{units:'in',size:{width:8.5,height:11}});
+  else Object.assign(opciones,{orientation:'landscape',margins:0});
+  await qz.print(qz.configs.create(nombre,opciones),[{type:'pixel',format:formato,flavor:'base64',data}]);
+}
+
+async function imprimirReporte(doc,destino,sesion,permiso='exportar') {
+  if (destino.startsWith('qz:'))
+    return imprimirQZ(destino,sesion,'pdf',doc.output('datauristring').split(',')[1],1,permiso);
+  if (destino!==sistema || sesion!==contextoSeguro() || destino!==salidaReporte() || !puedeAjustar(permiso))
+    throw Error('Revisa la sesión y la impresora de reportes.');
+  const visor=document.createElement('iframe');
+  const url=URL.createObjectURL(doc.output('blob'));
+  visor.style.cssText='position:fixed;bottom:0;right:0;width:1px;height:1px;border:0';
+  const limpiar=()=>{visor.remove();URL.revokeObjectURL(url);};
+  await new Promise((ok,fallo)=>{
+    const timer=setTimeout(()=>{limpiar();fallo(Error('Descarga el PDF para imprimirlo desde tu visor.'));},15000);
+    visor.onload=()=>{
+      clearTimeout(timer);
+      try {
+        if (sesion!==contextoSeguro() || !puedeAjustar(permiso) || salidaReporte()!==destino)
+          throw Error('Cambió la sesión o el destino.');
+        visor.contentWindow.focus();
+        visor.contentWindow.print();
+        setTimeout(limpiar,90000);
+        ok();
+      } catch(e) { limpiar(); fallo(e); }
+    };
+    visor.src=url;
+    document.body.append(visor);
+  });
+}
+
+async function probarReporte(boton) {
+  const sesion=contextoSeguro(), destino=salidaReporte();
+  if (!puedeAjustar('impresora') || !confirm('¿Imprimir una hoja de prueba en '+nombreSalida(destino)+'?')) return;
+  boton.disabled=true;
+  try {
+    await _estLibPDF();
+    const doc=new jspdf.jsPDF({unit:'pt',format:'letter'});
+    doc.text('RELMA · Prueba de reportes',50,60);
+    doc.text('Papel carta · '+nombreSalida(destino),50,95);
+    await imprimirReporte(doc,destino,sesion,'impresora');
   } catch(e) { alert(e.message); }
   finally { boton.disabled=false; }
 }

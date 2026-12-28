@@ -798,7 +798,19 @@
         </div>
       </details>
       <details class="config-group" data-ajuste="impresora" hidden>
-        <summary>Impresoras · Este equipo y sucursal</summary><div class="config-content"><p id="miSalida"></p><button class="btn" onclick="ajustarSalida()">Detectar y elegir predeterminada</button> <button class="btn secundario" onclick="probarSalida(this)">Imprimir prueba</button><p class="small-note">Si hay una sola DYMO LabelWriter, se guarda automáticamente. La elección se conserva en esta PC por sucursal. Brother y PDF usan el diálogo del sistema.</p></div>
+        <summary>Impresoras · Este equipo y sucursal</summary>
+        <div class="config-content">
+          <h4>Etiquetas</h4>
+          <p id="miSalida"></p>
+          <button class="btn" onclick="ajustarSalida()">Elegir etiquetadora</button>
+          <button class="btn secundario" onclick="probarSalida(this)">Imprimir prueba</button>
+          <p class="small-note">Una sola DYMO se guarda automáticamente con DYMO Connect. Para otras etiquetadoras configura el tamaño del rollo en el controlador de la impresora. Con QZ Tray el diseño clásico de DYMO se imprime como diseño A.</p>
+          <h4>Reportes · Carta</h4>
+          <p id="miReporte"></p>
+          <button class="btn" onclick="ajustarSalida(true)">Elegir impresora de reportes</button>
+          <button class="btn secundario" onclick="probarReporte(this)">Imprimir prueba de reporte</button>
+          <p class="small-note">Para guardar una Brother por nombre instala <a href="https://qz.io/download/" target="_blank" rel="noopener">QZ Tray</a> en esta PC y autoriza la conexión. También puedes usar el diálogo del sistema.</p>
+        </div>
         <div class="config-content"><label>Margen inicial DYMO (normal 450)
           <input type="number" id="margenLocal" min="0" max="1000" step="50" onchange="etqGuardarMargen(this.value);this.value=etqMargenInicio()"></label>
           <p class="small-note">Si se corta el borde izquierdo, aumenta el margen de 50 en 50.</p>
@@ -888,6 +900,7 @@
           <p class="small-note" id="estVistaPrevia"></p>
           <div class="est-botones">
             <button class="btn exito est-btn-desc" onclick="descargarExcelEstadisticas()">📗 Descargar Excel (10 hojas con gráficas)</button>
+            <button class="btn est-btn-desc" onclick="descargarPDFEstadisticas(true)">🖨️ Imprimir reporte</button>
             <button class="btn est-btn-desc" onclick="descargarPDFEstadisticas()">📕 Descargar PDF (reporte ejecutivo)</button>
           </div>
           <p class="small-note" id="estEstado" style="min-height:1.2em;"></p>
@@ -1167,9 +1180,10 @@
       <h3>Elegir impresora</h3>
       <p id="avisoSalida"></p>
       <label>Destino<select id="listaSalida" required></select></label>
-      <p class="small-note">Para Brother y otras marcas, selecciona la impresora en el diálogo del sistema. Para PDF elige Guardar como PDF.</p>
+      <p class="small-note">Para elegir una impresora instalada por nombre, abre QZ Tray y pulsa Detectar con QZ Tray. Puede solicitar autorización en esta PC.</p>
       <div class="fila">
-        <button type="button" class="btn secundario" onclick="detectarSalida()">Volver a detectar</button>
+        <button type="button" class="btn secundario" onclick="buscarQZ(this)">Detectar con QZ Tray</button>
+        <button type="button" class="btn secundario" id="volverDymo" onclick="detectarSalida()">Detectar DYMO</button>
         <button type="submit" class="btn secundario" value="cancelar" formnovalidate>Cancelar</button>
         <button type="submit" class="btn" value="usar" id="usarSalida">Guardar predeterminada</button>
       </div>
@@ -1185,7 +1199,7 @@
   <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore-compat.js"></script>
 
     <!-- Módulos de la Aplicación -->
-  <script src="js/firebase-config.js?v=143"></script>
+  <script src="js/firebase-config.js?v=1431"></script>
   <script src="js/constants.js?v=140"></script>
   <script src="js/colores-rgb-data.js?v=140"></script>
   <script src="js/rgb-model.js?v=140"></script>
@@ -1197,11 +1211,11 @@
   <script src="js/mixer-service.js?v=1422"></script>
   <script src="js/vendor/qrcode.js?v=1"></script>
   <script src="js/etiqueta-service.js?v=1421"></script>
-  <script src="js/dymo-service.js?v=1423"></script>
+  <script src="js/dymo-service.js?v=1431"></script>
   <script src="js/pdf-service.js?v=140"></script>
   <script src="js/catalog-service.js?v=1421"></script>
   <script src="js/app.js?v=143"></script>
-  <script src="js/equipo.js?v=143"></script>
+  <script src="js/equipo.js?v=1431"></script>
   <script src="js/produccion.js?v=143"></script>
   <script src="js/conexiones.js?v=143"></script>
   <script src="js/seguridad.js?v=141"></script>
@@ -1212,6 +1226,6 @@
   <script src="js/wakelock-service.js?v=140"></script>
   <script src="js/actualizar-service.js?v=143"></script>
   <script src="js/foto-color.js?v=143"></script>
-  <script src="js/estadisticas-service.js?v=140"></script>
+  <script src="js/estadisticas-service.js?v=1431"></script>
 </body>
 </html>

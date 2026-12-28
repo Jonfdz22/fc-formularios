@@ -98,6 +98,40 @@ with sync_playwright() as pw:
       localStorage.setItem(claveSalida(),'sistema');
       if(salidaImpresion()!=='sistema') throw Error('Sistema');
     }''')
+    page.evaluate("""async ()=>{
+      await _estCargarScript('js/vendor/qz-tray.js?v=230');
+      if(typeof qz.printers.find!=='function') throw Error('Conector');
+      window.trabajos=[];
+      qz.websocket.isActive=()=>true;
+      qz.printers.find=async()=>['Brother Carta','Brother Rollo'];
+      qz.configs.create=(nombre,op)=>({nombre,op});
+      qz.print=async (config,datos)=>trabajos.push([config.nombre,config.op.copies,datos[0].format,datos[0].data.slice(0,5)]);
+      ajustarSalida(true);
+    }""")
+    page.click('#elegirSalida button:has-text("Detectar con QZ")')
+    page.select_option('#listaSalida','qz:Brother Carta')
+    page.click('#usarSalida')
+    page.wait_for_function("salidaReporte()==='qz:Brother Carta'")
+    assert page.evaluate('salidaImpresion()')=='sistema'
+    page.evaluate('()=>{ajustarSalida()}')
+    page.click('#elegirSalida button:has-text("Detectar con QZ")')
+    page.select_option('#listaSalida','qz:Brother Rollo')
+    page.click('#usarSalida')
+    page.wait_for_function("salidaImpresion()==='qz:Brother Rollo'")
+    page.evaluate("""async ()=>{
+      await _imprimirEnDymo(ETQ_MUESTRA,2,null);
+      await probarReporte(document.createElement('button'));
+      const historial=window.HISTORIAL_PREP;
+      window.HISTORIAL_PREP=[{tipo:'preparacion',timestamp:Date.now(),cantidad:1,tamano:'4 LT',codigo:'SW7001',producto:'Ejemplo'}];
+      await descargarPDFEstadisticas(true);
+      window.HISTORIAL_PREP=historial;
+      if(trabajos.length!==3) throw Error(estEstado.textContent);
+      qz.printers.find=async()=>['Brother Rollo'];
+      let error='';
+      try {await imprimirQZ(salidaReporte(),contextoSeguro(),'pdf','prueba')} catch(e) {error=e.message}
+      if(!error.includes('Brother Carta')) throw Error('Falta de impresora');
+    }""")
+    assert page.evaluate('trabajos')==[['Brother Rollo',2,'image','iVBOR'],['Brother Carta',1,'pdf','JVBER'],['Brother Carta',1,'pdf','JVBER']]
     page.evaluate("""()=>{
       esMovil=()=>true;
       document.querySelector('#opTeclas input').click();
@@ -116,7 +150,7 @@ with sync_playwright() as pw:
       SYNC.ciclo++;
       terminar([{id:'c000',data:()=>({d:'[{"codigo":"ANTERIOR"}]'})}]);
       if(await anterior || window.DATABASE_SW!==db) throw Error('Descarga de otra sesión');
-      return [claveSalida(),claveTeclas()];
+      return [claveSalida(),claveReporte(),claveTeclas()];
     }""")
     preferencias=page.evaluate('keys=>keys.map(k=>localStorage.getItem(k))',claves)
     assert all(preferencias)

@@ -893,7 +893,8 @@ async function _estImagenADataURL(url) {
   } catch (e) { return null; }
 }
 
-async function descargarPDFEstadisticas() {
+async function descargarPDFEstadisticas(imprimir=false) {
+  const sesion=contextoSeguro(), destino=salidaReporte();
   if (!autorizarAccion("exportar")) return;
   const { desde, hasta } = estRangoPeriodo();
   const btns = document.querySelectorAll(".est-btn-desc"); btns.forEach(b => b.disabled = true);
@@ -1035,11 +1036,17 @@ async function descargarPDFEstadisticas() {
     }
 
     if (aviso) aviso.textContent = "⏳ Generando archivo…";
+    if (sesion!==contextoSeguro() || !puedeAjustar('exportar')) return;
+    if (imprimir) {
+      await imprimirReporte(doc,destino,sesion);
+      if (aviso) aviso.textContent=destino===sistema?'Revisa el diálogo de impresión.':'Reporte enviado a '+nombreSalida(destino);
+      return;
+    }
     _estDescargar(doc.output("blob"), _estNombreArchivo("pdf", desde, hasta, E.sucursalTexto));
     if (aviso) aviso.textContent = "✅ PDF listo (" + n + " páginas).";
   } catch (e) {
     console.error(e);
-    if (aviso) aviso.textContent = "❌ No se pudo crear el PDF: " + (e && e.message ? e.message : e);
+    if (aviso) aviso.textContent = "❌ No se pudo completar el reporte: " + (e && e.message ? e.message : e);
   } finally {
     btns.forEach(b => b.disabled = false);
   }
