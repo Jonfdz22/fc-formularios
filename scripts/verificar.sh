@@ -12,4 +12,5 @@ for ruta in core:
 for ruta in re.findall(r'(?:src|href)="((?:js/|app\.css)[^"]+)"',html):
     assert ruta in core, "Falta actualizar la caché de "+ruta
 PY
+node tests/central.mjs
 for caso in tests/*.py; do python3 "$caso"; done

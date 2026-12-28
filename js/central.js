@@ -1,0 +1,178 @@
+// El cliente consulta metadatos. Google solo autoriza al administrador de Apps Script.
+async function copiarCentral(btn,archivo) {
+  if(!esAdminActual() || !['appsscript.json','Codigo.js'].includes(archivo)) return;
+  const texto=btn.textContent;
+  try {
+    const r=await fetch('./central/'+archivo,{cache:'no-store'});
+    const contenido=await r.text();
+    if(!r.ok || !contenido.startsWith(archivo==='Codigo.js'?'// RELMA':'{')) throw Error();
+    await navigator.clipboard.writeText(contenido);
+    btn.textContent='Copiado ✓';
+  } catch {
+    window.open('./central/'+archivo,'_blank','noopener');
+    btn.textContent='Copia el contenido del archivo';
+  }
+  setTimeout(()=>btn.textContent=texto,4000);
+}
+function fechaCentral(fecha) {
+  return new Date(fecha).toLocaleString('es-MX',{dateStyle:'medium',timeStyle:'short'});
+}
+async function consultarCentral() {
+  if(!esAdminActual()) return;
+  const sesion=contextoSeguro(), panel=porIdSeg('listaCentral'), aviso=porIdSeg('estadoCentral');
+  panel.replaceChildren();
+  aviso.textContent='Consultando Firebase…';
+  try {
+    const snap=await fcDb.collection('config').doc('respaldoCentral').get({source:'server'});
+    if(!sesionDriveValida(sesion)) return;
+    if(!snap.exists) {
+      aviso.textContent='Sin ejecuciones registradas. Activa el servicio central con el administrador.';
+      return;
+    }
+    const {fecha,grupos,lecturas}=JSON.parse(snap.data().resumen);
+    const tiendas=listaSucursales().map(s=>({nombre:s.nombre,clave:'suc-'+s.id}));
+    tiendas.push({nombre:'Catálogo y configuración general',clave:'general'});
+    const antiguas=tiendas.filter(t=>{
+      const grupo=grupos[t.clave],ultima=grupo?.copias?.[0];
+      return grupo?.error || !ultima || Date.now()-Date.parse(ultima.fecha)>36*3600000;
+    });
+    aviso.textContent=(antiguas.length?'⚠ Pendientes de revisar · '+antiguas.length:'✓ Copias recientes verificadas')+
+      ' · Última ejecución '+fechaCentral(fecha)+' · Lecturas estimadas del servicio hoy '+lecturas;
+    for(const t of tiendas) {
+      const grupo=grupos[t.clave], copias=grupo?.copias||[];
+      const bloque=document.createElement('details'), titulo=document.createElement('summary');
+      titulo.textContent=(antiguas.includes(t)?'⚠ ':'✓ ')+t.nombre+' · '+
+        (copias.length?fechaCentral(copias[0].fecha):'Sin copia')+(grupo?.error?' · '+grupo.error:'');
+      bloque.append(titulo);
+      if(copias.length) controlesCentral(bloque,t.clave,copias,sesion);
+      panel.append(bloque);
+    }
+  } catch(e) {
+    if(sesionDriveValida(sesion)) aviso.textContent='No se pudo consultar el estado. '+e.message;
+  }
+}
+function controlesCentral(panel,clave,copias,sesion) {
+  const fecha=document.createElement('select'), enlace=document.createElement('a');
+  fecha.setAttribute('aria-label','Fecha del respaldo');
+  copias.forEach((c,i)=>fecha.add(new Option(fechaCentral(c.fecha)+' · '+(c.bytes/1024).toFixed(1)+' KB',i)));
+  enlace.textContent='Abrir y descargar en Drive ↗';
+  enlace.target='_blank';
+  enlace.rel='noopener noreferrer';
+  const archivo=document.createElement('input'), resultado=document.createElement('div');
+  archivo.type='file';
+  archivo.accept='.gz';
+  archivo.setAttribute('aria-label','Verificar el archivo descargado');
+  fecha.onchange=()=>{
+    enlace.href='https://drive.google.com/open?id='+encodeURIComponent(copias[fecha.value].id);
+    resultado.replaceChildren();
+    archivo.value='';
+  };
+  fecha.onchange();
+  panel.append(fecha,enlace);
+  const ayuda=document.createElement('p');
+  panel.append(ayuda);
+  if(clave==='general') {
+    ayuda.textContent='Archivo de referencia de catálogo, equivalencias y configuración. Requiere recuperación técnica.';
+    return;
+  }
+  const sid=clave.slice(4);
+  if(sid!==sucursalTrabajo()) {
+    ayuda.textContent='Para recuperar registros cambia primero a esta sucursal desde tu perfil.';
+    return;
+  }
+  ayuda.textContent='Descarga el archivo y selecciónalo aquí sin descomprimir. Verificaremos el contenido antes de mostrar los registros recuperables.';
+  panel.append(archivo,resultado);
+  archivo.onchange=async()=>{
+    const file=archivo.files[0], copia=copias[fecha.value];
+    if(!file) return;
+    resultado.textContent='Verificando…';
+    try {
+      const datos=await verificarCentral(file,copia,sid);
+      if(!sesionDriveValida(sesion) || archivo.files[0]!==file || copia!==copias[fecha.value]) return;
+      previsualizarCentral(datos,resultado,sesion);
+    } catch(e) { resultado.textContent=e.message; }
+  };
+}
+async function verificarCentral(file,copia,sid) {
+  if(file.size!==copia.bytes || file.size>4500000) throw Error('El tamaño no coincide con la copia seleccionada.');
+  const bytes=await crypto.subtle.digest('SHA-256',await file.arrayBuffer());
+  const sha=Array.from(new Uint8Array(bytes),n=>n.toString(16).padStart(2,'0')).join('');
+  if(sha!==copia.sha) throw Error('El archivo no coincide con la copia verificada.');
+  const flujo=file.stream().pipeThrough(new DecompressionStream('gzip'));
+  const datos=await new Response(flujo).json();
+  if(datos.formato!=='relma-central-1'|| datos.sucursalId!==sid || datos.fecha!==copia.fecha)
+    throw Error('Revisa la sucursal y la fecha de la copia.');
+  return datos;
+}
+function previsualizarCentral(datos,panel,sesion) {
+  panel.textContent='Archivo verificado. Selecciona los registros faltantes. Los existentes se conservan.';
+  const candidatos=[];
+  for(const [k,titulo] of Object.entries({clientes:'Clientes',propias:'Fórmulas propias',agregadas:'Catálogo agregado',historial:'Historial'})) {
+    const c=SYNC_COLS[k], actuales=c.get()||[], ids=new Set(actuales.map(r=>r.id));
+    const claves=new Set(actuales.map(r=>claveRegistro(k,r)));
+    const lista=datos[c.clave];
+    if(!Array.isArray(lista)) throw Error('Copia incompleta.');
+    const grupo=document.createElement('details'), resumen=document.createElement('summary');
+    grupo.append(resumen);
+    let cantidad=0;
+    for(const registro of lista) {
+      if(!registro.id || registro.id.includes('/') || ids.has(registro.id)) continue;
+      const clave=claveRegistro(k,registro);
+      if(claves.has(clave)) continue;
+      claves.add(clave);
+      ids.add(registro.id);
+      const fila=document.createElement('label'), input=document.createElement('input');
+      input.type='checkbox';
+      input.style.width='auto';
+      fila.append(input,' '+descripcionRegistro(registro));
+      grupo.append(fila);
+      candidatos.push({k,registro,input});
+      cantidad++;
+    }
+    resumen.textContent=titulo+' · '+cantidad+' ausentes en esta PC de '+lista.length;
+    panel.append(grupo);
+  }
+  if(!candidatos.length) return;
+  const boton=document.createElement('button'), estado=document.createElement('p');
+  boton.className='btn';
+  boton.textContent='Recuperar selección';
+  panel.append(boton,estado);
+  boton.onclick=async()=>{
+    const filas=candidatos.filter(c=>c.input.checked);
+    if(!filas.length || filas.length>100) {estado.textContent='Selecciona entre 1 y 100 registros.';return;}
+    if(!confirm('¿Descargar una copia local preventiva y recuperar '+filas.length+' registros en '+nombreSucursal(datos.sucursalId)+'? Los cambios se sincronizarán con la sucursal.')) return;
+    boton.disabled=true;
+    try {
+      validarRecuperacion(datos.sucursalId,sesion);
+      if(!await descargarRespaldo() || !confirm('¿Se descargó la copia preventiva? Acepta para recuperar los datos.')) return;
+      const n=await recuperarCentral(filas,datos.sucursalId,sesion);
+      estado.textContent='Recuperados · '+n+' · Ya existentes en Firebase · '+(filas.length-n);
+      auditar('Recuperación central',datos.fecha+' · '+n);
+      filas.forEach(f=>{f.input.checked=false;f.input.disabled=true;});
+    } catch(e) {estado.textContent=e.message;}
+    finally {boton.disabled=false;}
+  };
+}
+function validarRecuperacion(sid,sesion) {
+  if(!sesionDriveValida(sesion)||sucursalTrabajo()!==sid||!SYNC.listo||!SYNC.activo||!navigator.onLine)
+    throw Error('Confirma la sucursal y espera a que termine la sincronización.');
+}
+async function recuperarCentral(filas,sid,sesion) {
+  validarRecuperacion(sid,sesion);
+  const refs=filas.map(({k,registro})=>fcCol(SYNC_COLS[k].col,sid).doc(registro.id));
+  return fcDb.runTransaction(async tx=>{
+    const documentos=await Promise.all(refs.map(ref=>tx.get(ref)));
+    validarRecuperacion(sid,sesion);
+    let n=0;
+    documentos.forEach((doc,i)=>{
+      const {k,registro}=filas[i], c=SYNC_COLS[k];
+      if(doc.exists && doc.data().borrado!==true) return;
+      if((c.get()||[]).some(r=>r.id===registro.id||claveRegistro(k,r)===claveRegistro(k,registro))) return;
+      if(SYNC.known[k]?.[registro.id]==="pendiente") throw Error("Hay eliminaciones pendientes. Sincroniza antes de recuperar.");
+      if(k==="propias") registro.compartida=false;
+      tx.set(refs[i],{d:JSON.stringify(registro),t:c.ts(registro),por:_quienSync(),act:firebase.firestore.FieldValue.serverTimestamp()});
+      n++;
+    });
+    return n;
+  });
+}

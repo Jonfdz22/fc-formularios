@@ -23,7 +23,7 @@
   <div class="header-app">
     <div class="marca-movil"><b>RELMA</b> FC Formularios</div>
     <button class="tema-movil" onclick="toggleTema()">Tema <span>claro</span><span>oscuro</span></button>
-    <div class="header-brand"><h2>🧪 FC Formularios</h2><button type="button" id="chipVersion" class="version-chip" onclick="revisarActualizacion()" title="Toca para buscar una versión nueva">RELMA · v1.43</button></div>
+    <div class="header-brand"><h2>🧪 FC Formularios</h2><button type="button" id="chipVersion" class="version-chip" onclick="revisarActualizacion()" title="Toca para buscar una versión nueva">RELMA · v1.44</button></div>
     <div class="header-actions">
       <span id="estadoConexion" class="status-chip">● Listo</span>
       <button id="chipOperador" class="chip-operador" style="display:none;" onclick="clicChipOperador()" title="Operador actual en la PC TIENDA"></button>
@@ -756,7 +756,26 @@
       <details id="seguridadLocal" class="config-group" hidden ontoggle="mostrarSeguridad()">
         <summary>Seguridad y sincronización</summary>
         <div class="config-content">
-          <h4>Google Drive en línea</h4>
+          <section id="centroCopias">
+            <h4>Centro de respaldos · Todas las sucursales</h4>
+            <p class="small-note">La cuenta administradora guarda los datos sincronizados de Firebase en Drive. Los equipos de mostrador pueden permanecer apagados.</p>
+            <button class="btn" onclick="consultarCentral()">Consultar respaldos</button>
+            <p id="estadoCentral" role="status"></p>
+            <div id="listaCentral"></div>
+            <details>
+              <summary>Activar el servicio central una sola vez</summary>
+              <p>Desde la cuenta de Google que administra Firebase, crea un <a href="https://script.google.com/home/projects/create" target="_blank" rel="noopener">proyecto privado de Apps Script</a>. No lo compartas ni lo publiques como aplicación web.</p>
+              <ol>
+                <li>En ⚙ Configuración del proyecto, activa «Mostrar el archivo de manifiesto appsscript.json». En Proyecto de Google Cloud usa el número <b>710047841215</b>.</li>
+                <li>En el editor sustituye el contenido de ambos archivos con estos botones y guarda.</li>
+              </ol>
+              <button class="btn secundario" onclick="copiarCentral(this,'appsscript.json')">Copiar appsscript.json</button>
+              <button class="btn secundario" onclick="copiarCentral(this,'Codigo.js')">Copiar Código.gs</button>
+              <p>Ejecuta <b>instalar</b> y autoriza el acceso. Después pulsa Consultar respaldos. Para desactivar la programación ejecuta <b>detener</b> en ese mismo proyecto.</p>
+              <a href="https://github.com/Jonfdz22/fc-formularios/blob/main/docs/central-144.md" target="_blank" rel="noopener">Guía, permisos y límites</a>
+            </details>
+          </section>
+          <h4>Google Drive en línea · Copia manual opcional</h4>
           <strong id="destinoDriveWeb"></strong>
           <p class="small-note">Copia manual de la sucursal activa en Mi unidad. Elige la cuenta de Google que administra Firebase. Si aparece «Google listo», pulsa el botón otra vez.</p>
           <button class="btn" onclick="conectarDriveWeb(this)">Conectar y respaldar en Google Drive</button>
@@ -1207,7 +1226,7 @@
   <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore-compat.js"></script>
 
     <!-- Módulos de la Aplicación -->
-  <script src="js/firebase-config.js?v=1435"></script>
+  <script src="js/firebase-config.js?v=144"></script>
   <script src="js/constants.js?v=140"></script>
   <script src="js/colores-rgb-data.js?v=140"></script>
   <script src="js/rgb-model.js?v=140"></script>
@@ -1225,8 +1244,9 @@
   <script src="js/app.js?v=143"></script>
   <script src="js/equipo.js?v=1432"></script>
   <script src="js/produccion.js?v=143"></script>
+  <script src="js/central.js?v=144"></script>
   <script src="js/conexiones.js?v=1435"></script>
-  <script src="js/seguridad.js?v=1435"></script>
+  <script src="js/seguridad.js?v=144"></script>
   <script src="js/ajustes.js?v=1421"></script>
   <script src="js/auth-service.js?v=1402"></script>
   <script src="js/sync-service.js?v=1432"></script>
