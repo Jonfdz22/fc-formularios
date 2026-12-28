@@ -11,7 +11,16 @@ function cargarEquipo() {
   const lista=leerJSONSeguro(claveTeclas(),[]);
   document.querySelectorAll('#opTeclas input').forEach(el=>el.checked=lista.includes(el.value));
   dibujarTeclas(null);
-  equipoEl('miSalida').textContent='Predeterminada · '+nombreSalida(localStorage.getItem(claveSalida()));
+  const clave=claveSalida();
+  mostrarSalida(localStorage.getItem(clave));
+  if (FC_AUTH.perfil?.estado==='activo' && !esMovil() && !localStorage.getItem(clave) && !sondeos.has(clave)) {
+    sondeos.add(clave);
+    setTimeout(()=>{
+      if (clave===claveSalida() && FC_AUTH.perfil?.estado==='activo' &&
+          !localStorage.getItem(clave) && !equipoEl('elegirSalida').open)
+        detectarUnicaDymo(impresorasDymo());
+    },800);
+  }
 }
 equipoEl('opTeclas').onchange=()=>{
   const opciones=Array.from(document.querySelectorAll('#opTeclas input:checked'),el=>el.value);
@@ -66,50 +75,76 @@ document.addEventListener('focusout',()=>equipoEl('teclasMovil').hidden=true);
 window.visualViewport?.addEventListener('resize',ubicarTeclas);
 window.visualViewport?.addEventListener('scroll',ubicarTeclas);
 
+const sondeos=new Set();
+function mostrarSalida(id) {
+  equipoEl('miSalida').textContent='Predeterminada · '+nombreSalida(id);
+}
+function impresorasDymo() {
+  const todas=new Set(), conectadas=new Set();
+  try {
+    for (const p of Array.from(dymo.label.framework.getPrinters())) {
+      if (!p.name || (p.printerType && p.printerType!=='LabelWriterPrinter')) continue;
+      const id='dymo:'+p.name;
+      todas.add(id);
+      if (String(p.isConnected).toLowerCase()!=='false') conectadas.add(id);
+    }
+  } catch { return {todas:new Set(),conectadas:new Set()}; }
+  return {todas,conectadas};
+}
+function guardarSalida(id) {
+  localStorage.setItem(claveSalida(),id);
+  mostrarSalida(id);
+  return id;
+}
+function detectarUnicaDymo({todas,conectadas}) {
+  if (todas.size===1 && conectadas.size===1 && !localStorage.getItem(claveSalida()))
+    return guardarSalida([...conectadas][0]);
+}
+function salidaImpresion() {
+  const pred=localStorage.getItem(claveSalida());
+  if (pred===sistema) return pred;
+  const equipos=impresorasDymo();
+  if (pred) {
+    if (equipos.conectadas.has(pred)) return pred;
+    throw Error('No se encontró '+nombreSalida(pred)+'. Revisa la conexión y DYMO Connect. Si cambiaste de equipo, entra en Configuración → Impresoras.');
+  }
+  const unica=detectarUnicaDymo(equipos);
+  if (unica) return unica;
+  throw Error('Configura una impresora para esta PC y sucursal en Configuración → Impresoras.');
+}
 function detectarSalida() {
   const lista=equipoEl('listaSalida');
   lista.replaceChildren(new Option('Elige un destino',''));
-  try {
-    const disponibles=dymo.label.framework.getPrinters();
-    for (const p of Array.from(disponibles)) {
-      if (p.name && p.isConnected!==false && p.isConnected!=='False' && (!p.printerType || p.printerType==='LabelWriterPrinter'))
-        lista.add(new Option(p.name,'dymo:'+p.name));
-    }
-  } catch {}
+  const {conectadas}=impresorasDymo();
+  for (const id of conectadas) lista.add(new Option(nombreSalida(id),id));
   lista.add(new Option(nombreSalida(sistema),sistema));
   const pred=localStorage.getItem(claveSalida());
-  const encontrada=Array.from(lista.options).some(o=>o.value===pred);
+  const encontrada=pred===sistema || conectadas.has(pred);
   equipoEl('avisoSalida').textContent=pred && !encontrada ?
-    'No se encontró '+nombreSalida(pred)+'. Selecciona otra impresora o cancela.' :
+    'No se encontró '+nombreSalida(pred)+'. Puedes volver a detectar o guardar otra impresora.' :
     'Predeterminada · '+nombreSalida(pred);
   if (encontrada) lista.value=pred;
-  return encontrada ? pred : null;
+  else if (!pred && conectadas.size===1) lista.value=[...conectadas][0];
 }
-async function elegirSalida(forzar=false, configurar=false, ticket='') {
+async function configurarSalida() {
   const dialogo=equipoEl('elegirSalida');
-  if (dialogo.open) throw Error('Hay una selección de impresora pendiente.');
+  if (dialogo.open || !puedeAjustar('impresora')) return;
   const sesion=contextoSeguro();
-  const pred=detectarSalida();
-  if (pred && !forzar) return pred;
-  equipoEl('recordarSalida').hidden=configurar || !puedeAjustar('impresora');
-  equipoEl('fijarSalida').checked=false;
-  equipoEl('usarSalida').textContent=configurar?'Guardar':'Continuar';
-  dialogo.querySelector('h3').textContent='Elegir impresora '+ticket;
+  const clave=claveSalida();
+  detectarSalida();
   dialogo.returnValue='';
   const cerrado=new Promise(resolve=>dialogo.addEventListener('close',resolve,{once:true}));
   dialogo.showModal();
   await cerrado;
   const id=equipoEl('listaSalida').value;
-  if (dialogo.returnValue!=='usar' || !id || contextoSeguro()!==sesion) throw Error('Selección cancelada.');
-  if ((configurar || equipoEl('fijarSalida').checked) && puedeAjustar('impresora')) {
-    localStorage.setItem(claveSalida(),id);
-    equipoEl('miSalida').textContent='Predeterminada · '+nombreSalida(id);
-  }
-  return id;
+  if (dialogo.returnValue!=='usar' || !id || contextoSeguro()!==sesion ||
+      clave!==claveSalida() || !puedeAjustar('impresora')) return;
+  guardarSalida(id);
+  mostrarToast('Impresora guardada · '+nombreSalida(id));
 }
 async function ajustarSalida() {
   if (!puedeAjustar('impresora')) return;
-  try { await elegirSalida(true,true); } catch(e) { mostrarToast(e.message); }
+  try { await configurarSalida(); } catch(e) { mostrarToast(e.message); }
 }
 
 // Un documento aislado evita sustituir la vista previa de otro ticket al recibir pedidos.

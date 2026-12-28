@@ -26,7 +26,6 @@ function actualizarVistaMovil() {
     }
   }
   const btn = document.getElementById('btnImprimirDYMO');
-  document.getElementById("otraSalida").hidden=movil;
   if (btn) btn.disabled = movil;
 }
 
@@ -332,7 +331,7 @@ function generarDymoXml(etiqueta) {
 /**
  * Dispara la impresión de etiqueta: valida móvil, luego conecta a DYMO o usa fallback.
  */
-function dispararDYMO(forzar = false) {
+function dispararDYMO() {
   if (esMovil()) {
     alert('La impresión de etiquetas está habilitada únicamente desde una computadora con DYMO Connect instalado. En el celular puedes consultar la fórmula y la vista previa.');
     return;
@@ -341,7 +340,7 @@ function dispararDYMO(forzar = false) {
   const cantInput = document.getElementById('cantEtiquetas');
   const n = Math.max(1, Math.min(10, parseInt(cantInput?.value, 10) || 1));
   if (cantInput) cantInput.value = n;
-  dispararDYMOOriginal(forzar);
+  dispararDYMOOriginal();
 }
 
 /**
@@ -360,13 +359,13 @@ async function _esperarDymo() {
  * Arma la etiqueta y la manda a la DYMO. Lanza un error si no se puede.
  * No toca pantallas ni historial (lo usan la impresión local y la cola remota).
  */
-async function _imprimirEnDymo(etq, cantidad, cfg, forzar=false) {
+async function _imprimirEnDymo(etq, cantidad, cfg) {
   const sesion=contextoSeguro();
   if (cfg === undefined) {
     await etqEsperarConfig();
     cfg = etqDisenoNuevo();
   }
-  const destino=await elegirSalida(forzar,false,etq.contador);
+  const destino=salidaImpresion();
   if (sesion!==contextoSeguro()) throw Error("Cambió la cuenta o sucursal.");
   if (destino===sistema) {
     if (!cfg && !confirm('La impresión del sistema usa el diseño A en lugar del XML clásico de DYMO. ¿Continuar?')) throw Error('Cancelado');
@@ -459,7 +458,7 @@ async function _imprimirEnDymoXml(etq, cantidad, variante, disenoCfg, nombre, se
 /**
  * Rutina nativa de conexión con DYMO Label Framework.
  */
-async function dispararDYMOOriginal(forzar = false) {
+async function dispararDYMOOriginal() {
   if (!window.etiquetaTemporal) return;
 
   const cantidad = parseInt(document.getElementById("cantEtiquetas")?.value, 10) || 1;
@@ -473,10 +472,8 @@ async function dispararDYMOOriginal(forzar = false) {
   }
 
   const etiqueta=window.etiquetaTemporal;
-  const otro=document.getElementById('otraSalida');
-  otro.disabled=true;
   try {
-    await _imprimirEnDymo(etiqueta, cantidad, undefined, forzar);
+    await _imprimirEnDymo(etiqueta, cantidad);
     if (window.etiquetaTemporal!==etiqueta) return;
     if (!window.etiquetaTemporal.esReimpresion) {
       if (window.etiquetaTemporal.tipo === "ajuste") {
@@ -495,7 +492,6 @@ async function dispararDYMOOriginal(forzar = false) {
   } catch (e) {
     alert(e.message);
   } finally {
-    otro.disabled=false;
     if (botonImprimir) {
       botonImprimir.disabled = false;
       botonImprimir.textContent = "🖨️ Imprimir (PC)";

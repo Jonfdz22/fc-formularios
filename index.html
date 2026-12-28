@@ -794,7 +794,7 @@
         </div>
       </details>
       <details class="config-group" data-ajuste="impresora" hidden>
-        <summary>Impresoras · Este equipo y sucursal</summary><div class="config-content"><p id="miSalida"></p><button class="btn" onclick="ajustarSalida()">Detectar y elegir predeterminada</button><p class="small-note">DYMO Connect permite detección directa. Brother y PDF usan el diálogo del sistema.</p></div>
+        <summary>Impresoras · Este equipo y sucursal</summary><div class="config-content"><p id="miSalida"></p><button class="btn" onclick="ajustarSalida()">Detectar y elegir predeterminada</button><p class="small-note">Si hay una sola DYMO LabelWriter, se guarda automáticamente. La elección se conserva en esta PC por sucursal. Brother y PDF usan el diálogo del sistema.</p></div>
         <div class="config-content"><label>Margen inicial DYMO (normal 450)
           <input type="number" id="margenLocal" min="0" max="1000" step="50" onchange="etqGuardarMargen(this.value);this.value=etqMargenInicio()"></label>
           <p class="small-note">Si se corta el borde izquierdo, aumenta el margen de 50 en 50.</p>
@@ -1150,7 +1150,6 @@
       </div>
       <button class="btn secundario" onclick="cerrarModalEtiqueta()">Cancelar</button>
       <button class="btn exito" onclick="dispararDYMO()" id="btnImprimirDYMO">🖨️ Imprimir (PC)</button>
-      <button class="btn secundario" id="otraSalida" onclick="dispararDYMO(true)">Otra impresora / PDF</button>
       <button class="btn" onclick="enviarAImprimirEnPC()" id="btnMandarPC">📡 Mandar a imprimir en la PC</button>
     </div>
     <p id="estadoEnvioPC" class="mobile-view-note" hidden></p>
@@ -1164,12 +1163,11 @@
       <h3>Elegir impresora</h3>
       <p id="avisoSalida"></p>
       <label>Destino<select id="listaSalida" required></select></label>
-      <label id="recordarSalida"><input id="fijarSalida" type="checkbox"> Predeterminada en esta PC y sucursal</label>
       <p class="small-note">Para Brother y otras marcas, selecciona la impresora en el diálogo del sistema. Para PDF elige Guardar como PDF.</p>
       <div class="fila">
         <button type="button" class="btn secundario" onclick="detectarSalida()">Volver a detectar</button>
         <button type="submit" class="btn secundario" value="cancelar" formnovalidate>Cancelar</button>
-        <button type="submit" class="btn" value="usar" id="usarSalida">Continuar</button>
+        <button type="submit" class="btn" value="usar" id="usarSalida">Guardar predeterminada</button>
       </div>
     </form>
   </dialog>
@@ -1183,7 +1181,7 @@
   <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore-compat.js"></script>
 
     <!-- Módulos de la Aplicación -->
-  <script src="js/firebase-config.js?v=1422"></script>
+  <script src="js/firebase-config.js?v=1423"></script>
   <script src="js/constants.js?v=140"></script>
   <script src="js/colores-rgb-data.js?v=140"></script>
   <script src="js/rgb-model.js?v=140"></script>
@@ -1195,11 +1193,11 @@
   <script src="js/mixer-service.js?v=1422"></script>
   <script src="js/vendor/qrcode.js?v=1"></script>
   <script src="js/etiqueta-service.js?v=1421"></script>
-  <script src="js/dymo-service.js?v=1421"></script>
+  <script src="js/dymo-service.js?v=1423"></script>
   <script src="js/pdf-service.js?v=140"></script>
   <script src="js/catalog-service.js?v=1421"></script>
   <script src="js/app.js?v=142"></script>
-  <script src="js/equipo.js?v=1421"></script>
+  <script src="js/equipo.js?v=1423"></script>
   <script src="js/produccion.js?v=1422"></script>
   <script src="js/conexiones.js?v=1411"></script>
   <script src="js/seguridad.js?v=141"></script>

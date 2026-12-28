@@ -66,14 +66,32 @@ with sync_playwright() as pw:
       if(!DB_EQUIVALENCIAS['9501'])throw Error('copia Emerald');
       window.dymo={label:{framework:{getPrinters:()=>[{name:'A',isConnected:false},{name:'B',isConnected:true}]}}};
       localStorage.setItem(claveSalida(),'dymo:A');
-      window.destinoTest=elegirSalida();
+      let aviso='';
+      try { salidaImpresion(); } catch(e) { aviso=e.message; }
+      if (!aviso.includes('No se encontró A') || localStorage.getItem(claveSalida())!=='dymo:A' ||
+          document.querySelector('#elegirSalida').open) throw Error('Cambio sin autorización');
+      ajustarSalida();
     }""")
     assert page.is_visible('#elegirSalida')
     assert page.input_value('#listaSalida')==''
     page.select_option('#listaSalida','dymo:B')
     page.click('#usarSalida')
-    assert page.evaluate('destinoTest')=='dymo:B'
-    assert page.evaluate("localStorage.getItem(claveSalida())")== 'dymo:A'
+    page.wait_for_function("localStorage.getItem(claveSalida())==='dymo:B'")
+    page.evaluate('''async ()=>{
+      const enviados=[];
+      window._imprimirEnDymoXml=async (etq,n,v,cfg,nombre)=>enviados.push(nombre);
+      await _imprimirEnDymo({},1,{});
+      await _imprimirEnDymo({},1,{});
+      if(enviados.join()!=='B,B' || document.querySelector('dialog[open]') || document.querySelector('#otraSalida')) throw Error('Impresión directa');
+      localStorage.removeItem(claveSalida());
+      let aviso='';
+      try { salidaImpresion(); } catch(e) { aviso=e.message; }
+      if(!aviso.includes('Configuración')) throw Error('Ambigüedad');
+      dymo.label.framework.getPrinters=()=>[{name:'C',isConnected:true}];
+      if(salidaImpresion()!=='dymo:C' || localStorage.getItem(claveSalida())!=='dymo:C') throw Error('Detección');
+      localStorage.setItem(claveSalida(),'sistema');
+      if(salidaImpresion()!=='sistema') throw Error('Sistema');
+    }''')
     page.evaluate("""()=>{
       esMovil=()=>true;
       document.querySelector('#opTeclas input').click();
