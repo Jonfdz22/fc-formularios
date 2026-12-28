@@ -145,7 +145,8 @@ with sync_playwright() as pw:
       window.CLIENTES = [{nombre:'Demo'}];
       await respaldarEnGoogleDrive();
       let n = 0;
-      for await (const [key, entry] of dir.entries()) {
+      const carpetaSucursal=await (await dir.getDirectoryHandle('fc-formularios')).getDirectoryHandle('suc-shagun');
+      for await (const [key, entry] of carpetaSucursal.entries()) {
         if (!key.endsWith('.json')) continue;
         const d = JSON.parse(await (await entry.getFile()).text());
         if (JSON.parse(d.fc_clientes)[0].nombre === 'Demo' && d.sucursalId === 'shagun') n++;
