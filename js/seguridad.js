@@ -124,7 +124,7 @@ function actualizarSeguridad() {
   }
   porIdSeg("listaPapelera").replaceChildren();
   porIdSeg("listaEventos").replaceChildren();
-  porIdSeg("estadoAuto").textContent="";
+  for (const id of ["estadoAuto","avisoCarpeta","rutaDrive"]) porIdSeg(id).textContent="";
   porIdSeg("resumenSync").textContent="";
   if (esAdminActual()) revisarCopia();
 }
@@ -145,54 +145,112 @@ async function mostrarSeguridad() {
     fila.append(btn); papel.append(fila);
   }
   porIdSeg("listaEventos").textContent = d?.eventos.map(e=>[new Date(e.fecha).toLocaleString(),e.cuenta,e.operador,e.accion,e.detalle].filter(Boolean).join(" · ")).join("\n") || "Aún no hay movimientos";
-  porIdSeg("autoDrive").checked=localStorage.getItem("autoDrive:"+sesion)==="1";
+
   pintarCopia();
   pintarPendientes();
 }
 
-let copiando = false;
-function pintarCopia() {
-  const sesion=contextoSeguro();
-  const ultimo=Number(localStorage.getItem("ultimaDrive:"+sesion));
-  porIdSeg("estadoAuto").textContent = localStorage.getItem("errorDrive:"+sesion) ||
-    (ultimo ? "Última copia verificada en carpeta · "+new Date(ultimo).toLocaleString() : "Sin copia diaria verificada");
+let copiando=false;
+const sesionDriveValida=s=>esAdminActual() && s===contextoSeguro();
+async function estadoCarpeta(s) {
+  return await idbGet('planDrive:'+s) || {
+    activo:localStorage.getItem('autoDrive:'+s)==='1',
+    fecha:Number(localStorage.getItem('ultimaDrive:'+s)) || 0
+  };
 }
-async function activarAutoDrive() {
-  if (!esAdminActual()) return;
-  const sesion=contextoSeguro(), box=porIdSeg("autoDrive");
-  if (box.checked) {
-    const carpeta=await obtenerHandleDrive() || await seleccionarCarpetaGoogleDrive();
-    if (!carpeta || !esAdminActual() || sesion!==contextoSeguro()) { box.checked=false; return; }
-    if (await carpeta.requestPermission({mode:"readwrite"})!=="granted") {
-      box.checked=false; return alert("Autoriza la escritura en la carpeta.");
-    }
+async function salvarPlan(s,plan) {
+  const clave='planDrive:'+s;
+  plan.revision=crypto.randomUUID();
+  await idbSet(clave,plan);
+  if ((await idbGet(clave))?.revision!==plan.revision)
+    throw Error('No se pudo guardar la programación. Revisa el espacio disponible.');
+}
+async function pintarCopia() {
+  const s=contextoSeguro();
+  if (!sesionDriveValida(s)) return;
+  try {
+    const [plan,dir]=await Promise.all([estadoCarpeta(s),obtenerHandleDrive()]);
+    const permiso=dir && await dir.queryPermission({mode:'readwrite'});
+    if (!sesionDriveValida(s)) return;
+    porIdSeg('autoDrive').checked=!!plan.activo;
+    porIdSeg('rutaDrive').textContent=dir ? 'Carpeta · '+dir.name+' · '+(permiso==='granted'?'Escritura autorizada':'Vuelve a elegir la carpeta para autorizarla') : 'Sin carpeta vinculada en este navegador.';
+    porIdSeg('estadoAuto').textContent=(plan.activo?'Diario activado':'Diario desactivado')+' · '+
+      (plan.fecha?'Última copia local verificada · '+new Date(plan.fecha).toLocaleString('es-MX')+' · '+(plan.nombre||''):'Sin copia local verificada')+
+      (plan.error?' · '+plan.error:'');
+  } catch(e) {
+    if (sesionDriveValida(s)) porIdSeg('estadoAuto').textContent='No se pudo consultar la carpeta. '+e.message;
   }
-  if (sesion!==contextoSeguro() || !esAdminActual()) return;
-  localStorage.setItem("autoDrive:"+sesion,box.checked?"1":"0");
-  auditar("Respaldo diario",box.checked?"Activado":"Desactivado");
-  revisarCopia();
 }
-async function revisarCopia() {
+async function configurarCarpeta(elegir=false) {
+  const s=contextoSeguro(), box=porIdSeg('autoDrive'), aviso=porIdSeg('avisoCarpeta');
+  if (!sesionDriveValida(s) || copiando) return;
+  const activar=box.checked;
+  copiando=true;
+  porIdSeg('accionesCarpeta').disabled=true;
+  aviso.textContent='';
+  let iniciar=false;
+  try {
+    // Abrir el selector durante el clic, antes de cualquier consulta asíncrona.
+    if (elegir || activar) {
+      if (!window.showDirectoryPicker) throw Error('Usa Chrome o Edge en PC para elegir una carpeta.');
+      const dir=await seleccionarCarpetaGoogleDrive();
+      if (!dir) { aviso.textContent='Selección cancelada. Se conserva la configuración anterior.'; return; }
+    }
+    if (!sesionDriveValida(s)) return;
+    const plan=await estadoCarpeta(s);
+    if (!sesionDriveValida(s)) return;
+    if (!elegir) plan.activo=activar;
+    if (elegir || activar) { plan.fecha=0; plan.nombre=''; }
+    plan.error='';
+    await salvarPlan(s,plan);
+    iniciar=plan.activo;
+    auditar('Respaldo diario',plan.activo?'Activado':'Desactivado');
+  } catch(e) { if(sesionDriveValida(s)) aviso.textContent=e.message; }
+  finally {
+    if(sesionDriveValida(s)) await pintarCopia();
+    copiando=false;
+    porIdSeg('accionesCarpeta').disabled=false;
+  }
+  if(iniciar && sesionDriveValida(s)) await revisarCopia();
+}
+function activarAutoDrive() { return configurarCarpeta(false); }
+async function revisarCopia(manual=false) {
+  manual=manual===true;
   if (!esAdminActual() || copiando) return;
-  const sesion=contextoSeguro(), clave="ultimaDrive:"+sesion;
-  if (localStorage.getItem("autoDrive:"+sesion)!=="1") return;
+  const s=contextoSeguro(), aviso=porIdSeg('avisoCarpeta');
   const hacer=async()=>{
-    if (!esAdminActual() || sesion!==contextoSeguro() || localStorage.getItem("autoDrive:"+sesion)!=="1") return;
-    if (Date.now()-Number(localStorage.getItem(clave))<86400000) return;
+    const plan=await estadoCarpeta(s);
+    if (!sesionDriveValida(s) || (!manual && (!plan.activo || Date.now()-plan.fecha<86400000))) return;
+    aviso.textContent='Guardando y verificando en la carpeta…';
     try {
-      if (!SYNC.activo || !SYNC.listo || !["clientes","propias","historial"].every(k=>SYNC.primeraCarga[k]))
-        throw Error("Esperando la carga de la sucursal");
-      await respaldarEnGoogleDrive(true);
-      localStorage.setItem(clave,String(Date.now()));
-      localStorage.removeItem("errorDrive:"+sesion);
-    } catch(e) { localStorage.setItem("errorDrive:"+sesion,"Copia pendiente · "+e.message); }
-    if (sesion===contextoSeguro() && esAdminActual()) pintarCopia();
+      if (!manual && (!SYNC.activo || !SYNC.listo || !['clientes','propias','historial'].every(k=>SYNC.primeraCarga[k])))
+        throw Error('Esperando la carga de la sucursal');
+      if (manual && !await obtenerHandleDrive()) throw Error('Primero pulsa Elegir carpeta.');
+      if (!sesionDriveValida(s)) return;
+      const archivo=await respaldarEnGoogleDrive(!manual,true);
+      if (!archivo) throw Error('No se guardó la copia.');
+      plan.fecha=Date.now();
+      plan.nombre=archivo;
+      plan.error='';
+      aviso.textContent='Archivo verificado en disco. Comprueba la subida en Drive para escritorio.';
+    } catch(e) {
+      if(!sesionDriveValida(s)) return;
+      plan.error='Copia pendiente · '+e.message;
+      aviso.textContent='';
+    }
+    await salvarPlan(s,plan);
   };
   copiando=true;
+  porIdSeg('accionesCarpeta').disabled=true;
   try {
-    if (navigator.locks) await navigator.locks.request(clave,hacer);
+    if (navigator.locks) await navigator.locks.request('ultimaDrive:'+s,hacer);
     else await hacer();
-  } finally { copiando=false; }
+  } catch(e) { if(sesionDriveValida(s)) aviso.textContent=e.message; }
+  finally {
+    if (sesionDriveValida(s)) await pintarCopia();
+    copiando=false;
+    porIdSeg('accionesCarpeta').disabled=false;
+  }
 }
 setInterval(revisarCopia, 15*60*1000);
 document.addEventListener("visibilitychange",()=>{if (!document.hidden) revisarCopia();});

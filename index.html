@@ -760,10 +760,18 @@
           <p class="small-note">Copia manual de la sucursal activa en Mi unidad. Elige la cuenta de Google que administra Firebase. Si aparece «Google listo», pulsa el botón otra vez.</p>
           <button class="btn" onclick="conectarDriveWeb(this)">Conectar y respaldar en Google Drive</button>
           <p role="status" id="estadoDriveWeb"></p>
+          <p id="ultimaDriveWeb" style="overflow-wrap:anywhere"></p>
+          <a id="abrirDriveWeb" hidden target="_blank" rel="noopener noreferrer">Abrir respaldo en Google Drive ↗</a>
           <h4>Respaldo en carpeta de Drive</h4>
-          <label><input type="checkbox" id="autoDrive" onchange="activarAutoDrive()"> Una copia cada 24 horas con esta sesión abierta</label>
-          <p class="small-note">Actívalo en una sola PC por sucursal. Requiere carpeta vinculada y permisos vigentes. Comprueba la subida con Drive para escritorio. No se eliminan copias anteriores.</p>
-          <p id="estadoAuto" role="status"></p>
+          <p id="rutaDrive"></p>
+          <fieldset id="accionesCarpeta" style="border:0;padding:0;min-width:0;margin:10px 0">
+            <button class="btn secundario" onclick="configurarCarpeta(true)">Elegir o cambiar carpeta</button>
+            <button class="btn" onclick="revisarCopia(true)">Guardar copia ahora</button>
+            <label style="display:flex;align-items:center;gap:8px;margin-top:12px;flex-direction:row"><input style="width:auto;margin:0" type="checkbox" id="autoDrive" onchange="activarAutoDrive()"> Una copia cada 24 horas con esta sesión abierta</label>
+          </fieldset>
+          <p id="estadoAuto" role="status" style="overflow-wrap:anywhere"></p>
+          <p id="avisoCarpeta" role="status"></p>
+          <p class="small-note">Activa la copia diaria en una PC por sucursal. Elige una carpeta sincronizada por Drive para escritorio. La app verifica el archivo local y Drive para escritorio confirma la subida.</p>
           <h4>Sincronización de la sucursal</h4>
           <div id="resumenSync" role="status"></div>
           <div class="fila"><button class="btn secundario" onclick="mostrarSeguridad()">Actualizar estado</button>
@@ -1197,14 +1205,14 @@
   <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore-compat.js"></script>
 
     <!-- Módulos de la Aplicación -->
-  <script src="js/firebase-config.js?v=1433"></script>
+  <script src="js/firebase-config.js?v=1434"></script>
   <script src="js/constants.js?v=140"></script>
   <script src="js/colores-rgb-data.js?v=140"></script>
   <script src="js/rgb-model.js?v=140"></script>
   <script src="js/color-math.js?v=140"></script>
   <script src="js/paginas-sw.js?v=140"></script>
   <script src="js/datos-service.js?v=143"></script>
-  <script src="js/storage-service.js?v=1421"></script>
+  <script src="js/storage-service.js?v=1434"></script>
   <script src="js/clients-service.js?v=140"></script>
   <script src="js/mixer-service.js?v=1422"></script>
   <script src="js/vendor/qrcode.js?v=1"></script>
@@ -1215,8 +1223,8 @@
   <script src="js/app.js?v=143"></script>
   <script src="js/equipo.js?v=1432"></script>
   <script src="js/produccion.js?v=143"></script>
-  <script src="js/conexiones.js?v=1433"></script>
-  <script src="js/seguridad.js?v=141"></script>
+  <script src="js/conexiones.js?v=1434"></script>
+  <script src="js/seguridad.js?v=1434"></script>
   <script src="js/ajustes.js?v=1421"></script>
   <script src="js/auth-service.js?v=1402"></script>
   <script src="js/sync-service.js?v=1432"></script>

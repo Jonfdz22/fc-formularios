@@ -91,6 +91,23 @@ with sync_playwright() as pw:
         archivos++;
       }
       prueba(archivos===1,'una copia diaria');
+      let veces=0;
+      const otra=await dir.getDirectoryHandle('Copias',{create:true});
+      window.showDirectoryPicker=async()=>{veces++;return otra};
+      await configurarCarpeta(true);
+      prueba(veces===1 && rutaDrive.textContent.includes('Copias') && estadoAuto.textContent.includes('RELMA_'),'cambiar carpeta activa');
+      autoDrive.checked=false;
+      await activarAutoDrive();
+      window.showDirectoryPicker=async()=>{throw new DOMException('Cancelar','AbortError')};
+      autoDrive.checked=true;
+      await activarAutoDrive();
+      prueba(!autoDrive.checked && rutaDrive.textContent.includes('Copias'),'cancelar conserva la carpeta');
+      const set=Storage.prototype.setItem;
+      Storage.prototype.setItem=()=>{throw new DOMException('Lleno','QuotaExceededError')};
+      try {
+        await revisarCopia(true);
+        prueba(estadoAuto.textContent.includes('verificada') && !autoDrive.checked,'manual sin cuota');
+      } finally { Storage.prototype.setItem=set; }
       window.firebase={firestore:{FieldValue:{serverTimestamp:()=>1}}};
       let falla=true, escrituras=[];
       fcDb.batch=()=>({set:(_,d)=>escrituras.push(d),commit:async()=>{if(falla)throw Error('fallo simulado')}});

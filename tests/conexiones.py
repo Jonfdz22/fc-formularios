@@ -85,8 +85,11 @@ with sync_playwright() as pw:
       let fallo=false;
       try {await subirDriveWeb('temporal',sesion)} catch(e){fallo=e.message.includes('sin verificar')}
       check(fallo,'copia incompleta');
-      prepararDrive();
-      check(estadoDriveWeb.textContent.includes(nombre),'conservar última copia verificada');
+      await prepararDrive();
+      check(ultimaDriveWeb.textContent.includes('RELMA_shagun_') && abrirDriveWeb.href.endsWith('id=respaldo'),'conservar última copia verificada');
+      google.accounts.oauth2.initTokenClient=c=>({requestAccessToken:()=>c.error_callback({type:'popup_failed_to_open'})});
+      await conectarDriveWeb(document.createElement('button'));
+      check(estadoDriveWeb.textContent.includes('Ventana bloqueada') && !abrirDriveWeb.hidden,'aviso del navegador');
     }""")
     assert not errores, errores
     browser.close()

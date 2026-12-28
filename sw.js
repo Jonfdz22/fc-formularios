@@ -2,7 +2,7 @@
    FC FORMULARIOS V4 — SERVICE WORKER (PWA OFFLINE CACHE)
    ========================================================================== */
 
-const CACHE = 'fc-formularios-v4-shell-76';
+const CACHE = 'fc-formularios-v4-shell-77';
 const CORE = [
   './',
   './index.html',
@@ -10,8 +10,8 @@ const CORE = [
   './docs/tarjeta-rgb.pdf',
   './manifest.webmanifest',
   './dymo.connect.framework.js',
-  './js/firebase-config.js?v=1433',
-  './js/seguridad.js?v=141',
+  './js/firebase-config.js?v=1434',
+  './js/seguridad.js?v=1434',
   './js/ajustes.js?v=1421',
   './js/auth-service.js?v=1402',
   './js/sync-service.js?v=1432',
@@ -30,7 +30,7 @@ const CORE = [
   './js/color-math.js?v=140',
   './js/paginas-sw.js?v=140',
   './js/datos-service.js?v=143',
-  './js/storage-service.js?v=1421',
+  './js/storage-service.js?v=1434',
   './js/clients-service.js?v=140',
   './js/mixer-service.js?v=1422',
   './js/etiqueta-service.js?v=1421',
@@ -41,7 +41,7 @@ const CORE = [
   './js/vendor/qz-tray.js?v=230',
   './js/equipo.js?v=1432',
   './js/produccion.js?v=143',
-  './js/conexiones.js?v=1433',
+  './js/conexiones.js?v=1434',
   './icons/icon-192.png',
   './icons/icon-512.png',
   './icons/apple-touch-icon.png'

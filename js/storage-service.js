@@ -426,7 +426,11 @@ async function seleccionarCarpetaGoogleDrive() {
     return;
   }
   try {
+    const sesion=contextoSeguro();
     const directorioDriveHandle = await window.showDirectoryPicker({mode:"readwrite"});
+    if (sesion!==contextoSeguro() || !esAdminActual()) return;
+    if (await directorioDriveHandle.requestPermission({mode:'readwrite'})!=='granted') throw Error('Autoriza escritura en la carpeta.');
+    if (sesion!==contextoSeguro() || !esAdminActual()) return;
     await carpetaDrive(directorioDriveHandle);
     const nombre = directorioDriveHandle.name;
     const infoEl = document.getElementById("infoCarpetaDrive");
@@ -440,7 +444,7 @@ async function seleccionarCarpetaGoogleDrive() {
   }
 }
 
-async function respaldarEnGoogleDrive(automatico=false) {
+async function respaldarEnGoogleDrive(automatico=false,desdePanel=false) {
   if (!esAdminActual()) throw Error("Sesión sin permisos");
   const sid = sucursalTrabajo(), uid = FC_AUTH.user.uid;
   try {
@@ -470,10 +474,11 @@ async function respaldarEnGoogleDrive(automatico=false) {
 
     if (await (await fileHandle.getFile()).text() !== contenido) throw Error("La copia en disco no coincide.");
     auditar(automatico ? "Respaldo diario" : "Respaldo manual",nombreArchivo);
+    if (desdePanel) return nombreArchivo;
     if (automatico) return true;
     alert("Copia local verificada. Confirma la subida en Drive para escritorio.\n" + nombreArchivo);
   } catch (err) {
-    if (automatico) throw err;
+    if (automatico || desdePanel) throw err;
     console.error("Error al respaldar en Drive:", err);
     alert("Error al escribir el respaldo en la carpeta: " + err.message);
   }

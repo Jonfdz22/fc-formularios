@@ -89,9 +89,24 @@ document.addEventListener('visibilitychange',()=>{if (!document.hidden) programa
 
 // Google Identity Services. El token solo vive durante una copia manual.
 const CLIENTE_DRIVE='710047841215-qdmu0j0s4fv32e7k6sl5cre4elgnr17d.apps.googleusercontent.com';
-function prepararDrive() {
-  const ultima=esAdminActual() && leerJSONSeguro('driveVerificado:'+contextoSeguro(),null);
-  campoProd('estadoDriveWeb').textContent = ultima ? 'Última copia verificada en esta PC · '+new Date(ultima.fecha).toLocaleString('es-MX')+' · '+ultima.nombre : '';
+function mostrarUltimaDrive(ultima) {
+  const enlace=campoProd('abrirDriveWeb');
+  enlace.hidden=!ultima?.id;
+  enlace.removeAttribute('href');
+  if (ultima?.id) enlace.href='https://drive.google.com/open?id='+encodeURIComponent(ultima.id);
+  campoProd('ultimaDriveWeb').textContent=ultima ?
+    'Última subida verificada desde este navegador · '+new Date(ultima.fecha).toLocaleString('es-MX')+' · '+ultima.nombre :
+    'Sin subida verificada desde este navegador para esta sucursal.';
+}
+async function prepararDrive() {
+  const sesion=contextoSeguro(), clave='driveVerificado:'+sesion;
+  campoProd('estadoDriveWeb').textContent='Sin conexión permanente. Autoriza cada subida con Google.';
+  mostrarUltimaDrive(null);
+  if (!esAdminActual()) return;
+  const local=leerJSONSeguro(clave,null);
+  mostrarUltimaDrive(local);
+  const ultima=await idbGet(clave).catch(()=>null);
+  if (sesion===contextoSeguro() && esAdminActual() && ultima?.fecha>=(local?.fecha||0)) mostrarUltimaDrive(ultima);
 }
 async function subirDriveWeb(token,sesion) {
   const sid = sucursalTrabajo();
@@ -114,9 +129,11 @@ async function subirDriveWeb(token,sesion) {
   const copia = await fetch('https://www.googleapis.com/drive/v3/files/'+encodeURIComponent(id)+'?alt=media',
     {headers,cache:'no-store'});
   if (!copia.ok || await copia.text()!==contenido) throw Error('Archivo creado sin verificar. Revisa '+nombre);
-  if (contextoSeguro()===sesion) {
-    try { localStorage.setItem('driveVerificado:'+sesion,JSON.stringify({nombre,fecha:Date.now()})); }
-    catch { console.warn('Copia verificada. Sin espacio para guardar la fecha en esta PC.'); }
+  if (contextoSeguro()===sesion && esAdminActual()) {
+    const ultima={id,nombre,fecha:Date.now()}, clave='driveVerificado:'+sesion;
+    mostrarUltimaDrive(ultima);
+    try { localStorage.setItem(clave,JSON.stringify(ultima)); }
+    catch { await idbSet(clave,ultima).catch(()=>{}); }
     auditar('Drive web verificado',nombre);
   }
   return nombre;
@@ -127,6 +144,7 @@ async function conectarDriveWeb(btn) {
   btn.disabled=true;
   try {
     if (!window.google?.accounts?.oauth2) {
+      estado.textContent='Conectando con Google…';
       await new Promise((ok,mal)=>{
         const script=document.createElement('script');
         script.onload=ok;
@@ -134,23 +152,29 @@ async function conectarDriveWeb(btn) {
         script.src='https://accounts.google.com/gsi/client';
         document.head.append(script);
       });
+      if (sesion!==contextoSeguro() || !esAdminActual()) return;
       estado.textContent='Google listo. Pulsa de nuevo para elegir la cuenta.';
       return;
     }
-    if (!confirm('¿Subir una copia de '+nombreSucursal(sucursalTrabajo())+' con clientes, historial y fórmulas a la cuenta de Google que elijas?')) return;
     estado.textContent='Esperando autorización de Google…';
     const token = await new Promise((ok,mal)=>{
       google.accounts.oauth2.initTokenClient({
         client_id:CLIENTE_DRIVE, scope:'https://www.googleapis.com/auth/drive.file',
         include_granted_scopes:false,
         callback:r=>r.access_token ? ok(r.access_token) : mal(Error('Google no autorizó la copia.')),
-        error_callback:()=>mal(Error('Autorización cancelada o ventana bloqueada.'))
+        error_callback:e=>mal(Error(e?.type==='popup_failed_to_open'
+          ? 'Ventana bloqueada. Permite ventanas emergentes para '+location.hostname+' y vuelve a intentar.'
+          : 'Se cerró la autorización. Selecciona la cuenta y acepta el permiso de Drive.'))
       }).requestAccessToken({prompt:'select_account'});
     });
     if (sesion!==contextoSeguro() || !esAdminActual()) return;
-    estado.textContent='Subiendo y verificando…';
-    const nombre=await subirDriveWeb(token,sesion);
-    if (sesion===contextoSeguro()) estado.textContent='Copia verificada en Mi unidad · '+nombre;
+    if (!confirm('¿Subir el respaldo de '+nombreSucursal(sucursalTrabajo())+' con clientes, historial y fórmulas a la cuenta elegida?')) {
+      estado.textContent='Subida cancelada. No se envió ningún archivo.';
+      return;
+    }
+    estado.textContent='Cuenta autorizada · Subiendo y verificando…';
+    await subirDriveWeb(token,sesion);
+    if (sesion===contextoSeguro() && esAdminActual()) estado.textContent='✓ Copia verificada en Mi unidad.';
   } catch(e) {
     if (sesion===contextoSeguro()) estado.textContent=e.message;
   } finally {btn.disabled=false;}
