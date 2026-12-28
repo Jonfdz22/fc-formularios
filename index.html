@@ -23,7 +23,7 @@
   <div class="header-app">
     <div class="marca-movil"><b>RELMA</b> FC Formularios</div>
     <button class="tema-movil" onclick="toggleTema()">Tema <span>claro</span><span>oscuro</span></button>
-    <div class="header-brand"><h2>🧪 FC Formularios</h2><button type="button" id="chipVersion" class="version-chip" onclick="revisarActualizacion()" title="Toca para buscar una versión nueva">RELMA · v1.42</button></div>
+    <div class="header-brand"><h2>🧪 FC Formularios</h2><button type="button" id="chipVersion" class="version-chip" onclick="revisarActualizacion()" title="Toca para buscar una versión nueva">RELMA · v1.43</button></div>
     <div class="header-actions">
       <span id="estadoConexion" class="status-chip">● Listo</span>
       <button id="chipOperador" class="chip-operador" style="display:none;" onclick="clicChipOperador()" title="Operador actual en la PC TIENDA"></button>
@@ -374,6 +374,7 @@
             <h4 style="margin: 0; color: var(--primario);">🧪 Fórmula Acumulada</h4>
             <span id="mezcladorBadgeTotal" class="badge" style="background: var(--primario); color: white;">0 tintas</span>
           </div>
+          <div id="tonoEstimado" class="small-note" aria-live="polite"></div>
           <div id="mezcladorTablaTintas" style="min-height: 120px; margin-bottom: 15px;"></div>
 
           <details style="border-top: 1px solid var(--borde); padding-top: 10px; font-size: 0.85rem;">
@@ -406,6 +407,7 @@
         </label>
         <label>Color objetivo (opcional)<input type="text" id="buscarRescate" placeholder="Código o nombre"></label>
       </div>
+      <label><input type="checkbox" id="diluirRescate"> Incluir opciones con más base del mismo producto y acabado</label>
       <button id="btnRescate" class="btn" onclick="buscarRescate()">Buscar opciones de rescate</button>
       <p class="small-note">Cálculo por dosis. Confirma el producto, los colorantes y el espacio del envase. Prueba en una muestra y deja secar antes de corregir el lote.</p>
       <div id="opcionesRescate" aria-live="polite"></div>
@@ -491,6 +493,7 @@
         <input type="text" id="prepBuscar" placeholder="Ej. SW-7010 o WHITE DUCK" style="text-transform: uppercase;" name="buscar-codigo-color" autocomplete="off" autocorrect="off" autocapitalize="characters" spellcheck="false" enterkeyhint="search">
         <button type="button" class="btn secundario prep-filtros-btn" id="prepFiltrosToggle" onclick="togglePrepFiltros()" aria-expanded="false" aria-label="Filtros">⚙️<span class="prep-filtros-punto" id="prepFiltrosPunto" hidden></span></button>
       </div>
+      <div id="accesosPrep" hidden></div>
       <label class="prep-exacto-visible">
         <input type="checkbox" id="prepCodigoExacto" onchange="try{localStorage.setItem('fc_prep_exacto', this.checked ? '1' : '')}catch(e){} buscarParaPreparar()"> 🎯 Código exacto (solo el que escribí)
       </label>
@@ -754,7 +757,8 @@
         <summary>Seguridad y sincronización</summary>
         <div class="config-content">
           <h4>Google Drive en línea</h4>
-          <label>ID de cliente OAuth web<input id="clienteDrive" autocomplete="off" placeholder="…apps.googleusercontent.com"></label>
+          <p class="small-note">En Google Cloud habilita Drive API y registra este origen en el cliente OAuth web de JavaScript <b id="origenDrive"></b>. Usa solo el ID público. La copia se verifica después de subirla.</p>
+          <label>ID de cliente OAuth web<input type="text" id="clienteDrive" autocomplete="off" placeholder="…apps.googleusercontent.com"></label>
           <p class="small-note">Copia manual en Mi unidad. Usa una cuenta privada de la tienda. El permiso se limita a archivos de la aplicación.</p>
           <button class="btn" onclick="conectarDriveWeb(this)">Conectar y respaldar en Google Drive</button>
           <p role="status" id="estadoDriveWeb"></p>
@@ -794,7 +798,7 @@
         </div>
       </details>
       <details class="config-group" data-ajuste="impresora" hidden>
-        <summary>Impresoras · Este equipo y sucursal</summary><div class="config-content"><p id="miSalida"></p><button class="btn" onclick="ajustarSalida()">Detectar y elegir predeterminada</button><p class="small-note">Si hay una sola DYMO LabelWriter, se guarda automáticamente. La elección se conserva en esta PC por sucursal. Brother y PDF usan el diálogo del sistema.</p></div>
+        <summary>Impresoras · Este equipo y sucursal</summary><div class="config-content"><p id="miSalida"></p><button class="btn" onclick="ajustarSalida()">Detectar y elegir predeterminada</button> <button class="btn secundario" onclick="probarSalida(this)">Imprimir prueba</button><p class="small-note">Si hay una sola DYMO LabelWriter, se guarda automáticamente. La elección se conserva en esta PC por sucursal. Brother y PDF usan el diálogo del sistema.</p></div>
         <div class="config-content"><label>Margen inicial DYMO (normal 450)
           <input type="number" id="margenLocal" min="0" max="1000" step="50" onchange="etqGuardarMargen(this.value);this.value=etqMargenInicio()"></label>
           <p class="small-note">Si se corta el borde izquierdo, aumenta el margen de 50 en 50.</p>
@@ -1181,13 +1185,13 @@
   <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore-compat.js"></script>
 
     <!-- Módulos de la Aplicación -->
-  <script src="js/firebase-config.js?v=1423"></script>
+  <script src="js/firebase-config.js?v=143"></script>
   <script src="js/constants.js?v=140"></script>
   <script src="js/colores-rgb-data.js?v=140"></script>
   <script src="js/rgb-model.js?v=140"></script>
   <script src="js/color-math.js?v=140"></script>
   <script src="js/paginas-sw.js?v=140"></script>
-  <script src="js/datos-service.js?v=140"></script>
+  <script src="js/datos-service.js?v=143"></script>
   <script src="js/storage-service.js?v=1421"></script>
   <script src="js/clients-service.js?v=140"></script>
   <script src="js/mixer-service.js?v=1422"></script>
@@ -1196,18 +1200,18 @@
   <script src="js/dymo-service.js?v=1423"></script>
   <script src="js/pdf-service.js?v=140"></script>
   <script src="js/catalog-service.js?v=1421"></script>
-  <script src="js/app.js?v=142"></script>
-  <script src="js/equipo.js?v=1423"></script>
-  <script src="js/produccion.js?v=1422"></script>
-  <script src="js/conexiones.js?v=1411"></script>
+  <script src="js/app.js?v=143"></script>
+  <script src="js/equipo.js?v=143"></script>
+  <script src="js/produccion.js?v=143"></script>
+  <script src="js/conexiones.js?v=143"></script>
   <script src="js/seguridad.js?v=141"></script>
   <script src="js/ajustes.js?v=1421"></script>
   <script src="js/auth-service.js?v=1402"></script>
-  <script src="js/sync-service.js?v=1421"></script>
+  <script src="js/sync-service.js?v=143"></script>
   <script src="js/cola-impresion.js?v=1421"></script>
   <script src="js/wakelock-service.js?v=140"></script>
-  <script src="js/actualizar-service.js?v=140"></script>
-  <script src="js/foto-color.js?v=141"></script>
+  <script src="js/actualizar-service.js?v=143"></script>
+  <script src="js/foto-color.js?v=143"></script>
   <script src="js/estadisticas-service.js?v=140"></script>
 </body>
 </html>

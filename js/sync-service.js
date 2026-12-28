@@ -425,7 +425,7 @@ function refrescarVistas(k) {
     vistasPendientes.clear();
     const t = fn => { try { if (typeof window[fn] === "function") window[fn](); } catch (e) { console.warn(fn, e); } };
     if (cambios.has("clientes")) { t("llenarSelectoresClientes"); t("renderizarListaClientes"); }
-    if (cambios.has("historial")) { t("inicializarFiltrosHistorial"); t("aplicarFiltrosHistorial"); }
+    if (cambios.has("historial")) { t("accesosPreparar"); t("inicializarFiltrosHistorial"); t("aplicarFiltrosHistorial"); }
     if (["propias", "compartidas", "agregadas"].some(k => cambios.has(k))) {
       t("renderGestorCatalogo"); t("actualizarResumenDB"); t("llenarDatalistComparar");
     }
@@ -565,10 +565,12 @@ function hayCatalogoLocal() {
 }
 
 function escucharCatalogo() {
+  const ciclo=SYNC.ciclo;
   const unsub = fcDb.collection("catalogo").doc("meta").onSnapshot(async snap => {
     if (!snap.exists) { SYNC.errorCatalogo = "El administrador todavía no ha subido el catálogo a la nube."; _pintarEstadoCatalogo(); return; }
     const meta = snap.data();
     try { await window._respaldoListo; } catch (e) {}   // primero termina de leer lo guardado en este aparato
+    if (ciclo!==SYNC.ciclo) return;
     const local = localStorage.getItem("fc_catalogo_version") || "";
     // Se descarga si hay versión nueva O si este aparato no tiene catálogo (aunque crea tener la versión)
     if (String(meta.version) !== local || !hayCatalogoLocal()) bajarCatalogo(meta);
@@ -608,13 +610,18 @@ async function descargarCatalogoAhora() {
 }
 
 async function bajarCatalogo(meta) {
-  if (SYNC.bajandoCatalogo) return false;
+  const ciclo=SYNC.ciclo;
+  if (SYNC.bajandoCatalogo) {
+    SYNC.catalogoPendiente={meta,ciclo};
+    return false;
+  }
   SYNC.bajandoCatalogo = true;
   SYNC.errorCatalogo = "";
   try {
     _estadoNube("⬇️ Descargando catálogo…");
     if (typeof mostrarToast === "function") mostrarToast("⬇️ Descargando catálogo nuevo…");
     const qs = await fcDb.collection("catalogo").get();
+    if (ciclo!==SYNC.ciclo) return false;
     const chunks = [];
     let eq = null;
     qs.forEach(d => {
@@ -630,7 +637,7 @@ async function bajarCatalogo(meta) {
     const propias = (window.DATABASE_SW || []).filter(f => f && (f.esPropia || f.agregadaAdmin || f.compartidaDe));
     window.DATABASE_SW = propias.concat(lista);
     _guardarOriginal("fc_conv_db", window.DATABASE_SW);
-    if (eq && typeof eq === "object") {
+    if (eq && typeof eq === "object" && !Array.isArray(eq)) {
       DB_EQUIVALENCIAS = agregarFaltantesEmerald(eq,DB_EQUIVALENCIAS).resultado;
       _guardarOriginal("fc_equivalencias", DB_EQUIVALENCIAS);
     }
@@ -643,6 +650,7 @@ async function bajarCatalogo(meta) {
     _pintarEstadoCatalogo();
     return true;
   } catch (e) {
+    if (ciclo!==SYNC.ciclo) return false;
     console.warn("Catálogo:", e);
     SYNC.errorCatalogo = (e.code ? e.code + " · " : "") + (e.message || e);
     _estadoNube("⚠️ No se pudo descargar el catálogo: " + (e.message || e));
@@ -650,6 +658,11 @@ async function bajarCatalogo(meta) {
     return false;
   } finally {
     SYNC.bajandoCatalogo = false;
+    const pendiente=SYNC.catalogoPendiente;
+    SYNC.catalogoPendiente=null;
+    if (pendiente && pendiente.ciclo===SYNC.ciclo &&
+        (pendiente.ciclo!==ciclo || pendiente.meta.version!==meta.version))
+      bajarCatalogo(pendiente.meta);
   }
 }
 
@@ -688,7 +701,14 @@ async function subirCatalogoNube() {
       await fcDb.collection("catalogo").doc("c" + String(i).padStart(3, "0")).delete().catch(() => {});
     }
     if (typeof DB_EQUIVALENCIAS !== "undefined" && DB_EQUIVALENCIAS && Object.keys(DB_EQUIVALENCIAS).length) {
-      await fcDb.collection("catalogo").doc("equivalencias").set({ d: JSON.stringify(DB_EQUIVALENCIAS) });
+      const ref = fcDb.collection("catalogo").doc("equivalencias");
+      await fcDb.runTransaction(async tx => {
+        const remoto = await tx.get(ref);
+        const previo = remoto.exists ? JSON.parse(remoto.data().d) : {};
+        if (!previo || typeof previo!=="object" || Array.isArray(previo)) throw Error("Revisa el catálogo Emerald de la nube.");
+        const {resultado} = agregarFaltantesEmerald(DB_EQUIVALENCIAS,previo);
+        tx.set(ref,{d:JSON.stringify(resultado)});
+      });
     }
     const version = String(Date.now());
     await fcDb.collection("catalogo").doc("meta").set({

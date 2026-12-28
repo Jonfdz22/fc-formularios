@@ -60,7 +60,7 @@
   function analizarZona(contexto, x, y, radio) {
     const {width, height} = contexto.canvas;
     const x0 = Math.max(0,Math.round(x)-radio), y0 = Math.max(0,Math.round(y)-radio);
-    const d = contexto.getImageData(x0,y0,Math.min(width-x0,2*radio+1),Math.min(height-y0,2*radio+1)).data;
+    const d = contexto.getImageData(x0,y0,Math.min(width,Math.round(x)+radio+1)-x0,Math.min(height,Math.round(y)+radio+1)-y0).data;
     const canales = [[],[],[]];
     let blancos = 0, negros = 0;
     for (let i=0; i<d.length; i+=4) {
@@ -126,12 +126,17 @@
       const mini = document.createElement("canvas");
       mini.width = mini.height = 31;
       const c = mini.getContext("2d",{willReadFrequently:true});
+      const recientes=[];
       intervalo = setInterval(() => {
         const w = video.videoWidth, h = video.videoHeight, lado = w*.1;
         if (!w || video.readyState < 2) return;
         c.drawImage(video,(w-lado)/2,(h-lado)/2,lado,lado,0,0,31,31);
         const {hex,aviso} = analizarZona(c,15,15,15);
-        $("lecturaRGB").textContent = hex + " · " + (aviso || "Zona uniforme");
+        if (!hex) return;
+        recientes.push(hex);
+        if (recientes.length>5) recientes.shift();
+        const estable=recientes.length===5 && recientes.every(h=>deltaE00(rgbLab(h),rgbLab(hex))<2);
+        $("lecturaRGB").textContent = hex + " · " + (aviso || (estable ? "Lectura estable" : "Mantén fija la cámara y la luz"));
         $("lecturaRGB").style.borderLeft = "28px solid " + hex;
       },250);
     } catch {

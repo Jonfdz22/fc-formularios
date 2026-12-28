@@ -66,11 +66,11 @@
     try {
       if ("serviceWorker" in navigator) {
         const regs = await navigator.serviceWorker.getRegistrations();
-        await Promise.all(regs.map(r => r.unregister()));
+        await Promise.all(regs.filter(r => r.scope === new URL("./",location.href).href).map(r => r.unregister()));
       }
       if (window.caches) {
         const claves = await caches.keys();
-        await Promise.all(claves.map(k => caches.delete(k)));
+        await Promise.all(claves.filter(k => k.startsWith("fc-formularios-")).map(k => caches.delete(k)));
       }
     } catch (e) { console.warn("No se pudo limpiar todo:", e); }
     const url = new URL(location.href);

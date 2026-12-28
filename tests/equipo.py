@@ -83,6 +83,12 @@ with sync_playwright() as pw:
       await _imprimirEnDymo({},1,{});
       await _imprimirEnDymo({},1,{});
       if(enviados.join()!=='B,B' || document.querySelector('dialog[open]') || document.querySelector('#otraSalida')) throw Error('Impresión directa');
+      const imprimir=_imprimirEnDymo;
+      let prueba;
+      window._imprimirEnDymo=async (etq,n)=>{prueba=etq.contador+n;};
+      await probarSalida(document.createElement('button'));
+      window._imprimirEnDymo=imprimir;
+      if(prueba!=='PRUEBA1') throw Error('Prueba de impresora');
       localStorage.removeItem(claveSalida());
       let aviso='';
       try { salidaImpresion(); } catch(e) { aviso=e.message; }
@@ -102,5 +108,20 @@ with sync_playwright() as pw:
     for key in ['SW','9','5','0','1']:
         page.locator('#teclasMovil').get_by_text(key,exact=True).click()
     assert page.input_value('#emeraldBuscar')=='SW9501'
+    claves=page.evaluate("""async ()=>{
+      const db=window.DATABASE_SW;
+      let terminar;
+      fcDb={collection:()=>({get:()=>new Promise(ok=>terminar=ok)})};
+      const anterior=bajarCatalogo({version:'viejo',chunks:1,total:1});
+      SYNC.ciclo++;
+      terminar([{id:'c000',data:()=>({d:'[{"codigo":"ANTERIOR"}]'})}]);
+      if(await anterior || window.DATABASE_SW!==db) throw Error('Descarga de otra sesión');
+      return [claveSalida(),claveTeclas()];
+    }""")
+    preferencias=page.evaluate('keys=>keys.map(k=>localStorage.getItem(k))',claves)
+    assert all(preferencias)
+    page.evaluate('()=>{void forzarActualizacion()}')
+    page.wait_for_url('**/?u=*')
+    assert page.evaluate('keys=>keys.map(k=>localStorage.getItem(k))',claves)==preferencias
     assert not errores, errores
     browser.close()

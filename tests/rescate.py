@@ -78,5 +78,31 @@ with sync_playwright() as pw:
     assert 'línea 2' in page.inner_text('#estadoCargaRescate')
     assert page.evaluate("Object.values(SESION_IGUALAR.tintas)")==[4,28,4]
     assert page.evaluate("buscarRescate instanceof Function && getComputedStyle(document.querySelector('#buscarRescate')).height===getComputedStyle(origenRescate).height")
+    page.evaluate("""async ()=>{
+      const f=DATABASE_SW.at(-1);
+      const actual=dosisComparacion(f,4);
+      for (const [k,n] of actual) actual.set(k,n*1.5);
+      const args=[datosRescate(),actual,'A1',64];
+      if(candidatosRescate(...args).length) throw Error('Dilución sin activar');
+      const [op]=candidatosRescate(...args,true);
+      if(op.baseMl!==2000 || op.extra) throw Error('Dilución incorrecta');
+      const h={id:'t',codigo:'A1',tipo:'preparacion',contador:'T1',producto:'PROCRAFT',base:'EXTRA WHITE',
+        marca:'SHERWIN WILLIAMS',tipo_pintura:'BASE AGUA',tamano:'4 LT',formula:'Ocre (Y3) = 2/64'};
+      window.HISTORIAL_PREP=[h,{tipo:'ajuste',origenId:'t',formula:'Ocre (Y3) = 1/64'}];
+      rescatarTicket(0);
+      if(SESION_IGUALAR.tintas['OCRE (Y3)']!==6 || !tonoEstimado.querySelector('span')) throw Error('Historial y RGB '+tonoEstimado.textContent);
+      accesosPreparar();
+      if(!accesosPrep.textContent.includes('A1')) throw Error('Accesos');
+      await _estLibExcel();
+      const libro=new ExcelJS.Workbook();
+      const hoja=libro.addWorksheet('Datos');
+      hoja.addRow(columnasPropias);
+      hoja.addRow(['776','Ejemplo','COMEX','BASE AGUA','PROCRAFT','EXTRA WHITE','Cliente','Ocre = 2/64; Café = 1/64']);
+      const archivo=new File([await libro.xlsx.writeBuffer()],'propias.xlsx');
+      const datos=await leerPropiasExcel(archivo);
+      if(datos.nuevos!==1) throw Error('Excel');
+      datos.aplicar('agregar');
+      if(FORMULAS_PROPIAS[0].colorantes[0].oz_galon!==2/64 || (await leerPropiasExcel(archivo)).nuevos!==0) throw Error('Dosis y duplicados');
+    }""")
     assert not errores, errores
     browser.close()

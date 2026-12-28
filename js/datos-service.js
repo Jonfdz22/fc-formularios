@@ -105,7 +105,7 @@ function datosAbrir(modo) {
   const item = (icono, titulo, desc, fn) => `<button class="datos-item" onclick="${fn}"><span class="datos-icono">${icono}</span><span><b>${titulo}</b><small>${desc}</small></span></button>`;
   if (modo === "importar") {
     area.innerHTML = `<p class="small-note">¿Qué quieres importar?</p><div class="datos-lista">
-      ${item("📚", "Fórmulas", "Catálogo y fórmulas propias (.json)", "datosImportarTipo('formulas')")}
+      ${item("📚", "Fórmulas", "Catálogo (.json) y fórmulas propias (.json o .xlsx)", "datosImportarTipo('formulas')")}
       ${item("🕘", "Historial", "Preparaciones y ajustes (.csv o .json)", "datosImportarTipo('historial')")}
       ${item("👥", "Clientes", "Directorio de clientes (.csv o .json)", "datosImportarTipo('clientes')")}
       ${item("🔄", "Equivalencias Emerald", "Cruce de colores (.json)", "datosImportarTipo('equivalencias')")}
@@ -136,7 +136,7 @@ function datosAbrir(modo) {
 }
 
 const _DATOS_TIPOS = {
-  formulas: { titulo: "Fórmulas", accept: ".json,application/json", ayuda: "Archivo .json con fórmulas (el mismo que sale de Exportar fórmulas)." },
+  formulas: { titulo: "Fórmulas", accept: ".xlsx,.json,application/json", ayuda: "Archivo .json con fórmulas (el mismo que sale de Exportar fórmulas)." },
   historial: { titulo: "Historial", accept: ".csv,.json,text/csv,application/json", ayuda: "Archivo .csv (el que sale de Exportar historial) o .json." },
   clientes: { titulo: "Clientes", accept: ".csv,.json,text/csv,application/json", ayuda: "Archivo .csv (columnas Nombre, Telefono…) o .json." },
   equivalencias: { titulo: "Equivalencias Emerald", accept: ".json,application/json", ayuda: "Archivo .json de equivalencias." },
@@ -153,6 +153,7 @@ function datosImportarTipo(tipo) {
     <button class="btn secundario btn-sm" onclick="datosAbrir('importar')">← Volver</button>
     <h4 class="config-sub" style="margin-top:12px; border-top:0; padding-top:0;">⬆️ Importar ${t.titulo}</h4>
     <p class="small-note" style="margin-top:0;">${t.ayuda}</p>
+    ${tipo==='formulas' ? '<button class="btn secundario" onclick="plantillaPropias()">Descargar plantilla de Excel</button><p class="small-note">Excel solo agrega fórmulas propias. Usa dosis para 4 L.</p>' : ''}
     <div class="datos-modos">
       <label><input type="radio" name="datosModo" value="agregar" checked> ➕ <b>Agregar</b> — suma lo nuevo, no duplica y no borra nada</label>
       <label><input type="radio" name="datosModo" value="reemplazar"> ♻️ <b>Reemplazar todo</b> — sustituye lo que ya tienes (antes baja un respaldo automático)</label>
@@ -179,9 +180,13 @@ async function datosLeerArchivo(tipo, ev) {
   const file = ev.target.files && ev.target.files[0];
   if (!file) return;
   try {
-    const texto = await file.text();
-    const analisis = _ANALIZADORES[tipo](texto, file.name);
-    window._datosPend = { tipo, analisis, nombre: file.name };
+    const sesion=contextoSeguro();
+    const excel=tipo==='formulas' && /\.xlsx$/i.test(file.name);
+    window._datosPend=null;
+    const analisis=excel ? await leerPropiasExcel(file) : _ANALIZADORES[tipo](await file.text(),file.name);
+    if(!esAdminActual() || sesion!==contextoSeguro() || !ev.target.isConnected) return;
+    if(excel) document.querySelector('input[name="datosModo"][value="agregar"]').checked=true;
+    window._datosPend = { tipo, analisis, nombre: file.name, excel, sesion };
     const hayAlgo = analisis.nuevos > 0 || analisis.permitirVacio || _modoDatos() === "reemplazar";
     _mostrarResumen(_resumenHTML(analisis, file.name) + (hayAlgo ? "" : `<div class="small-note" style="margin-top:8px;"><b>No hay nada nuevo que agregar:</b> todo lo del archivo ya lo tienes.</div>`), hayAlgo);
   } catch (e) {
@@ -204,7 +209,9 @@ async function datosConfirmar() {
   if (!esAdminActual()) return;
   const p = window._datosPend;
   if (!p) return;
+  if (p.sesion && p.sesion!==contextoSeguro()) return;
   const modo = _modoDatos();
+  if (p.excel && modo!=='agregar') return alert('Excel solo admite Agregar.');
   if (modo === "reemplazar") {
     if (!confirm(`♻️ REEMPLAZAR TODO\n\nVas a sustituir tus ${_DATOS_TIPOS[p.tipo].titulo.toLowerCase()} actuales por los del archivo.\n\nAntes se descargará un respaldo automático de todo, por si te arrepientes.\n\n¿Continuar?`)) return;
     if (!await descargarRespaldo() || !esAdminActual() || window._datosPend !== p) return;
@@ -589,4 +596,69 @@ function datosExportarEquivalencias() {
   if (!esAdminActual()) return;
   if (!Object.keys(DB_EQUIVALENCIAS || {}).length) return alert("No hay equivalencias para exportar.");
   _descargarTexto(`Equivalencias_Emerald_${_hoyISO()}.json`, JSON.stringify(DB_EQUIVALENCIAS, null, 2));
+}
+
+const columnasPropias=['Código','Nombre','Marca','Línea','Producto','Base','Cliente','Tintas por galón (4 L)'];
+async function plantillaPropias() {
+  if (!esAdminActual()) return;
+  try {
+    await _estLibExcel();
+    const libro=new ExcelJS.Workbook();
+    const hoja=libro.addWorksheet('Fórmulas propias');
+    hoja.addRow(columnasPropias).font={bold:true};
+    hoja.columns.forEach((c,i)=>{c.width=i===7?48:24;c.numFmt='@';});
+    hoja.views=[{state:'frozen',ySplit:1}];
+    const instrucciones=libro.addWorksheet('Instrucciones');
+    instrucciones.getColumn(1).width=115;
+    for(const texto of ['Una fórmula por fila en la primera hoja. Solo Cliente es opcional.',
+      'Línea · BASE AGUA o BASE SOLVENTE. Usa dosis por galón de 4 L.',
+      'Tintas · separa las cantidades con punto y coma o salto de línea. Ejemplo de formato',
+      'Café (N1) = 2/64; Ocre (Y3) = 14/64; Rojo Nuevo (R4) = 2/64',
+      'Usa texto, sin fórmulas de Excel. Revisa cada dosis antes de importar.']) instrucciones.addRow([texto]);
+    const enlace=document.createElement('a');
+    enlace.href=URL.createObjectURL(new Blob([await libro.xlsx.writeBuffer()]));
+    enlace.download='Plantilla-formulas-propias.xlsx';
+    enlace.click();
+    setTimeout(()=>URL.revokeObjectURL(enlace.href),30000);
+  } catch(e) { alert(e.message); }
+}
+
+async function leerPropiasExcel(file) {
+  if (file.size>5000000) throw Error('Divide el libro en archivos menores de 5 MB.');
+  await _estLibExcel();
+  const libro=new ExcelJS.Workbook();
+  await libro.xlsx.load(await file.arrayBuffer());
+  const hoja=libro.worksheets[0];
+  if (!hoja || hoja.rowCount>5001 || hoja.columnCount!==8 ||
+      columnasPropias.some((c,i)=>hoja.getRow(1).getCell(i+1).text.trim()!==c))
+    throw Error('Usa la plantilla de fórmulas propias con hasta 5000 filas de datos.');
+  const lista=[];
+  hoja.eachRow((fila,i)=>{
+    if(i===1) return;
+    const error=()=>{throw Error('Revisa la fila '+i+'. Completa los datos y usa dosis por galón con sus unidades.');};
+    const [codigo,nombre,marca,linea,producto,base,cliente,texto]=columnasPropias.map((_,j)=>{
+      const celda=fila.getCell(j+1);
+      if (celda.value!=null && !['string','number'].includes(typeof celda.value)) error();
+      const valor=celda.text.trim().toUpperCase();
+      if (/[<>]/.test(valor)) error();
+      return valor;
+    });
+    if (!codigo || !nombre || !marca || !producto || !base || !['BASE AGUA','BASE SOLVENTE'].includes(linea)) error();
+    const colorantes=[], lineas=[];
+    for (const parte of texto.split(/[;\n]/).map(t=>t.trim()).filter(Boolean)) {
+      const m=parte.match(/^([^=:]+?)\s*[=:]\s*(.+)$/);
+      if(!m || m[2].split('+').some(p=>!/(?:\/(?:32|64|128|256|512)|HOZ|OZ|ML)\s*$/.test(p))) error();
+      const n=parsearCantidadA128(m[2]);
+      if(!Number.isFinite(n) || n<=0 || colorantes.some(c=>c.tinta===m[1])) error();
+      const oz=n/128;
+      colorantes.push({tinta:m[1],oz_litro:oz/4,oz_galon:oz,oz_cubeta:oz*5});
+      lineas.push(m[1]+' = '+m[2]);
+    }
+    if (!colorantes.length) error();
+    lista.push({codigo,nombre,marca,linea,tipo_pintura:linea,producto,base_color:base,cliente,
+      esPropia:true,formula:lineas.join('\n'),colorantes,tamano:'GALÓN (4 LT)',capacidad_madre:'GALÓN (4 LT)',
+      maquina:64,fechaCreacion:new Date().toISOString(),rgb:calcularRGBDesdeTintas(colorantes,base,linea)});
+  });
+  if(!lista.length) throw Error('No hay fórmulas para importar.');
+  return _analizarFormulasLista(lista);
 }

@@ -94,6 +94,7 @@ function cambiarTab(id, btn) {
   document.body.classList.remove("mas-abierto");
   document.querySelectorAll("[data-ir]").forEach(b => b.classList.toggle("seleccion", b.dataset.ir === id));
 
+  if (id === 'tab-prep') accesosPreparar();
   if (id === 'tab-hist') {
     inicializarFiltrosHistorial();
     aplicarFiltrosHistorial();
@@ -1627,6 +1628,7 @@ function renderHistorialPaginado() {
                  ${(!h.tipo || ["preparacion","igualacion"].includes(h.tipo)) && h.formula && _tabPermitida("tab-prep") ? `<button class="btn secundario" onclick="event.stopPropagation(); repetirTicket(${idxOriginal},this)">Repetir original</button>` : ""}
               <button class="btn secundario" style="padding: 5px 10px; font-size: 0.8rem;" onclick="event.stopPropagation(); reimprimirDesdeHistorial(${idxOriginal})">🖨️ Reimprimir</button>
                 <button class="btn peligro" style="padding: 5px 10px; font-size: 0.8rem;" onclick="event.stopPropagation(); eliminarRegistroHistorial(${idxOriginal})">🗑️ Eliminar</button>
+                ${!esAjuste && !esConv && _tabPermitida('tab-igualar') && _tabPermitida('tab-prep') ? `<button class="btn secundario" onclick="event.stopPropagation(); rescatarTicket(${idxOriginal})">Rescatar pintura</button>` : ''}
                 ${!esAjuste ? `<button class="btn exito" style="padding: 5px 10px; font-size: 0.8rem;" onclick="event.stopPropagation(); abrirModalAjuste(${idxOriginal})">➕ Ajuste de Tinte</button>` : ''}
               </div>
             </div>

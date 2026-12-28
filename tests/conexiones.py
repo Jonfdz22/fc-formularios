@@ -70,6 +70,8 @@ with sync_playwright() as pw:
       let fallo=false;
       try {await subirDriveWeb('temporal',sesion)} catch(e){fallo=e.message.includes('sin verificar')}
       check(fallo,'copia incompleta');
+      prepararDrive();
+      check(estadoDriveWeb.textContent.includes(nombre),'conservar última copia verificada');
     }""")
     assert not errores, errores
     browser.close()

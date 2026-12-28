@@ -171,3 +171,19 @@ async function salidaSistema(etq,cantidad,cfg) {
       throw Error('Salida sin confirmar. Revisa el resultado antes de repetir.');
   } finally {frame.remove();}
 }
+
+async function probarSalida(boton) {
+  if (!puedeAjustar('impresora') || esMovil()) return mostrarToast('Prueba desde la PC con permiso de impresora.');
+  const sesion=contextoSeguro();
+  boton.disabled=true;
+  try {
+    const destino=salidaImpresion();
+    if (!confirm('¿Enviar una etiqueta de prueba a '+nombreSalida(destino)+' sin registrar una venta?')) return;
+    await etqEsperarConfig();
+    if (sesion!==contextoSeguro() || !puedeAjustar('impresora') || salidaImpresion()!==destino)
+      throw Error('Cambió la sesión o la impresora.');
+    await _imprimirEnDymo({...ETQ_MUESTRA,contador:'PRUEBA',nombre:'PRUEBA DE IMPRESIÓN',codigo:'TEST',cliente:'',comentarios:'',imprimirFormula:false,formula:'',timestamp:Date.now()},1,etqDisenoNuevo());
+    if (sesion===contextoSeguro()) mostrarToast('Prueba enviada. Verifica la etiqueta física.');
+  } catch(e) { alert(e.message); }
+  finally { boton.disabled=false; }
+}

@@ -110,24 +110,29 @@ function actualizarProduccion() {
 function resumenAcumulado(h, ajustes) {
   if (!ajustes.length) return '';
   const revisar = '<p>Fórmula final pendiente de revisión. Verifica las dosis y los envases de cada ajuste.</p>';
+  const suma = acumularTicket(h,ajustes);
+  if (!suma) return revisar;
+  const lineas = [...suma].map(([t,n])=>safe(t)+' = '+formatearOZExacto(n));
+  return '<section class="total-tintes"><b>Fórmula final acumulada · aprox. a 1/512</b><pre>'+lineas.join('\n')+'</pre></section>';
+}
+function acumularTicket(h,ajustes) {
   const suma = new Map();
   for (const r of [h,...ajustes]) {
-    if (Number(r.cantidad ?? 1) !== 1) return revisar;
+    if (Number(r.cantidad ?? 1) !== 1) return null;
     for (const linea of String(r.formula || '').trim().replace(/\|$/,'').split(/[|\n]/)) {
       const m = /^([^=]+)=([^=]+)$/.exec(linea);
-      if (!m || !m[1].trim()) return revisar;
+      if (!m || !m[1].trim() || /[<>]/.test(m[1])) return null;
       const nombre = m[1].trim().toUpperCase();
       const partes = m[2].replace(/\s*\(~[0-9.]+ (?:mL|LT)\)\s*$/, "").split('+');
       for (const parte of partes) {
-        if (!/(?:\/(?:32|64|128|256|512)|hoz|oz|onzas?|ml|cc|lt|litros?)\s*$/i.test(parte)) return revisar;
+        if (!/(?:\/(?:32|64|128|256|512)|hoz|oz|onzas?|ml|cc|lt|litros?)\s*$/i.test(parte)) return null;
         const n = parsearCantidadA128(parte);
-        if (!(n > 0) || !Number.isFinite(n)) return revisar;
+        if (!(n > 0) || !Number.isFinite(n)) return null;
         suma.set(nombre,(suma.get(nombre) || 0) + n);
       }
     }
   }
-  const lineas = [...suma].map(([t,n])=>safe(t)+' = '+formatearOZExacto(n));
-  return '<section class="total-tintes"><b>Fórmula final acumulada · aprox. a 1/512</b><pre>'+lineas.join('\n')+'</pre></section>';
+  return suma;
 }
 
 async function repetirTicket(i, boton) {
@@ -230,6 +235,7 @@ function datosRescate() {
 }
 
 function pintarCapacidad() {
+  pintarEstimacion();
   const {max,manual} = datosRescate();
   const ml = mlTinta(Object.values(SESION_IGUALAR.tintas).reduce((a,b)=>a+b,0));
   const texto = campoProd('capacidad'), barra = campoProd('barraTinta');
@@ -249,7 +255,7 @@ function pintarCapacidad() {
       (porcentaje>=80?'Precaución · ':'')+(max-ml).toFixed(2)+' ml hasta la referencia');
 }
 
-function candidatosRescate(datos, actual, filtro, paso) {
+function candidatosRescate(datos, actual, filtro, paso, diluir=false) {
   const {marca,base,producto,linea,litros,max} = datos;
   const opciones = [];
   for (const f of window.DATABASE_SW || []) {
@@ -261,10 +267,16 @@ function candidatosRescate(datos, actual, filtro, paso) {
     const dosis = f.colorantes.map(c=>litros===1 ? c.oz_litro : litros===19 ? ozCubeta(f,c) : c.oz_galon);
     if (dosis.some((n,i)=>!String(f.colorantes[i].tinta||'').trim() || n==null || n==='' || !Number.isFinite(+n) || +n<0)) continue;
     const objetivo = dosisComparacion(f,litros);
-    if ([...actual].some(([t,n])=>(objetivo.get(t)||0)<n-1e-8)) continue;
+    let factor=1;
+    for (const [t,n] of actual) factor=Math.max(factor,n/(objetivo.get(t)||0));
+    if (!Number.isFinite(factor) || (!diluir && factor>1+1e-10)) continue;
+    const baseMl=Math.ceil((factor-1)*litros*1000-1e-8);
+    if (!Number.isSafeInteger(baseMl)) continue;
+    factor=1+baseMl/(litros*1000);
     const agregar = [];
     let total=0, extra=0, exacta=true;
-    for (const [tinta,n] of objetivo) {
+    for (const [tinta,dosisObjetivo] of objetivo) {
+      const n=dosisObjetivo*factor;
       total+=n;
       const diferencia=n-(actual.get(tinta)||0);
       if (diferencia<=1e-8) continue;
@@ -273,9 +285,9 @@ function candidatosRescate(datos, actual, filtro, paso) {
       if (Math.abs(pasos-Math.round(pasos))>1e-8) exacta=false;
       agregar.push([tinta,diferencia]);
     }
-    opciones.push({f,agregar,extra,exacta,excede:!!max && mlTinta(total)>max+1e-8});
+    opciones.push({f,agregar,extra,baseMl,exacta,excede:!!max && mlTinta(total)>max*factor+1e-8});
   }
-  return opciones.sort((a,b)=>a.extra-b.extra);
+  return opciones.sort((a,b)=>a.baseMl-b.baseMl || a.extra-b.extra);
 }
 
 function buscarRescate() {
@@ -304,12 +316,12 @@ function buscarRescate() {
     return;
   }
   const actual=dosisComparacion({colorantes:tintas.map(([tinta,n])=>({tinta,oz_galon:n/128}))},4);
-  const opciones=candidatosRescate(d,actual,normalizar(campoProd('buscarRescate').value),Number(campoProd('pasoRescate').value));
+  const opciones=candidatosRescate(d,actual,normalizar(campoProd('buscarRescate').value),Number(campoProd('pasoRescate').value),campoProd('diluirRescate').checked);
   const resumen=document.createElement('p');
-  resumen.textContent=opciones.length ? d.linea+' · '+d.litros+' L · '+opciones.length+' opciones. Se muestran hasta 10 con menor adición.' :
+  resumen.textContent=opciones.length ? d.linea+' · '+d.litros+' L · '+opciones.length+' opciones. Se muestran hasta 10 por menor base adicional y luego por menor tinta.' :
     'Sin opciones para estos datos. Se excluyen fórmulas incompatibles, incompletas o que requieren retirar tinta.';
   salida.append(resumen);
-  for (const {f,agregar,extra,exacta,excede} of opciones.slice(0,10)) {
+  for (const {f,agregar,extra,baseMl,exacta,excede} of opciones.slice(0,10)) {
     const ficha=document.createElement('article');
     ficha.className='seguimiento-tintes';
     const titulo=document.createElement('strong');
@@ -317,6 +329,7 @@ function buscarRescate() {
     ficha.append(titulo);
     const detalle=document.createElement('p');
     detalle.textContent=extra ? 'Agregar '+mlTinta(extra).toFixed(3)+' ml en total' : 'Las dosis ya coinciden';
+    if (baseMl) detalle.textContent='Estimación · añadir '+baseMl+' ml de la misma base sin teñir, nunca agua ni solvente. Usa un recipiente mayor y verifica con una muestra. '+(extra ? detalle.textContent : 'Sin tinta adicional.');
     if (!exacta) detalle.textContent+=' · La máquina no dosifica esta diferencia exacta. No redondees sin revisar.';
     if (excede) detalle.textContent+=' · Supera la referencia de capacidad';
     if (!d.max) detalle.textContent+=' · Capacidad sin verificar';
@@ -381,4 +394,89 @@ function cargarMezclaRescate(modo) {
   campoProd('opcionesRescate').replaceChildren();
   renderizarSesionMezclador();
   avisar(origen+' · '+pasos.length+' tintas cargadas. Revisa las cantidades en el mezclador.');
+}
+
+function accesosPreparar() {
+  const panel=campoProd('accesosPrep');
+  panel.replaceChildren();
+  panel.hidden=true;
+  if (!_tabPermitida('tab-hist') || !_tabPermitida('tab-prep')) return;
+  const porCodigo=new Map();
+  for (const h of window.HISTORIAL_PREP || []) {
+    if (!h?.codigo || (h.tipo && h.tipo!=='preparacion')) continue;
+    const codigo=String(h.codigo).trim().toUpperCase();
+    const item=porCodigo.get(codigo) || {codigo,veces:0,fecha:0};
+    item.veces++;
+    item.fecha=Math.max(item.fecha,Number(h.timestamp)||0);
+    porCodigo.set(codigo,item);
+  }
+  const lista=[...porCodigo.values()].sort((a,b)=>b.fecha-a.fecha);
+  function fila(titulo,items) {
+    if (!items.length) return;
+    panel.hidden=false;
+    const fila=document.createElement('div');
+    fila.className='small-note';
+    fila.append(titulo+' ');
+    for (const item of items.slice(0,4)) {
+      const boton=document.createElement('button');
+      boton.className='btn-chip';
+      boton.textContent=item.codigo;
+      boton.onclick=()=>{
+        campoProd('prepBuscar').value=item.codigo;
+        buscarParaPreparar();
+      };
+      fila.append(boton);
+    }
+    panel.append(fila);
+  }
+  fila('Recientes',lista);
+  fila('Frecuentes',lista.filter(i=>i.veces>1).sort((a,b)=>b.veces-a.veces));
+}
+
+function pintarEstimacion() {
+  const panel=campoProd('tonoEstimado');
+  panel.replaceChildren();
+  const d=datosRescate();
+  if (!d.litros || !d.base || d.conflicto || d.linea==='TODAS') return;
+  const tintas=Object.entries(SESION_IGUALAR.tintas).map(([tinta,n])=>({
+    tinta,oz_galon:n/128*(d.litros===19 ? 1/5 : 4/d.litros)
+  }));
+  if (!tintas.length) return;
+  const estimar=lista=>calcularRGBDesdeTintas(lista,d.base,d.linea);
+  if (tintas.some(t=>!estimar([t]))) {
+    panel.textContent='Vista previa no disponible para todas las tintas.';
+    return;
+  }
+  const hex=estimar(tintas);
+  if (!/^[0-9A-F]{6}$/i.test(hex)) return;
+  const muestra=document.createElement('span');
+  muestra.style.cssText='display:inline-block;width:64px;height:36px;vertical-align:middle;border:1px solid currentColor;border-radius:8px;background:#'+hex;
+  panel.append(muestra,' Estimación con modelo SW · #'+hex+' · Verifica con una muestra seca.');
+}
+
+function rescatarTicket(i) {
+  if (!_tabPermitida('tab-igualar') || !_tabPermitida('tab-hist') || !_tabPermitida('tab-prep')) return;
+  const h=window.HISTORIAL_PREP[i];
+  if (!h || !almacenMezcla || almacenMezcla.bloqueado) return alert('Espera a que se cargue la sesión de Igualar.');
+  const ajustes=agruparAjustes(window.HISTORIAL_PREP).get(h)||[];
+  const suma=acumularTicket(h,ajustes);
+  const litros=String(h.tamano).match(/^(?:GAL[ÓO]N\s*\(|CUBETA\s*\()?\s*(1|4|19)\s*L(?:T|ITROS?)?\s*\)?$/i)?.[1];
+  if (!litros || !suma?.size || !h.base || !h.producto || ajustes.some(a=>a.tamano && a.tamano!==h.tamano))
+    return alert('Revisa las cantidades, la base y el tamaño. Solo se admite un envase de 1, 4 o 19 L con dosis completas.');
+  const detalle=[...suma].map(([t,n])=>t+' = '+formatearOZExacto(n)).join('\n');
+  if (!confirm(['¿Cargar el ticket '+h.contador+' con '+ajustes.length+' ajustes en Igualar?',
+    h.codigo+' · '+h.producto+' · '+h.base+' · '+h.tamano,detalle,
+    'Se reemplazará la sesión activa. Si necesitas conservarla, cancela y ponla en pausa primero.'].join('\n'))) return;
+  const hora=new Date().toLocaleTimeString();
+  SESION_IGUALAR={tintas:Object.fromEntries(suma),pasos:[...suma].map(([tinta,u128])=>({tinta,u128,hora,cantidadTexto:formatearOZExacto(u128)}))};
+  const campos={mezcladorProducto:h.producto,mezcladorBase:h.base,marcaRescate:h.marca||'',
+    lineaRescate:h.tipo_pintura||'',mezcladorTamano:({1:'LITRO',4:'GALON',19:'CUBETA'})[litros],
+    mezcladorNotas:'Rescate de '+h.contador+' · '+ajustes.length+' ajustes',tonoMeta:'#ffffff',tonoReal:'#ffffff'};
+  for (const id of [..._CAMPOS_IGUALAR,'mezcladorCantidad','textoRescate','buscarRescate','origenRescate'])
+    campoProd(id).value=campos[id]||'';
+  campoProd('diluirRescate').checked=false;
+  toggleCustomMezclador('Tamano',false);
+  renderizarSesionMezclador();
+  irATab('tab-igualar');
+  campoProd('rescate').scrollIntoView();
 }

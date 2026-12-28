@@ -89,8 +89,10 @@ document.addEventListener('visibilitychange',()=>{if (!document.hidden) programa
 
 // Google Identity Services. El token solo vive durante una copia manual.
 function prepararDrive() {
+  campoProd('origenDrive').textContent=location.origin;
   const input = campoProd('clienteDrive');
-  campoProd('estadoDriveWeb').textContent = '';
+  const ultima=esAdminActual() && leerJSONSeguro('driveVerificado:'+contextoSeguro(),null);
+  campoProd('estadoDriveWeb').textContent = ultima ? 'Última copia verificada en esta PC · '+new Date(ultima.fecha).toLocaleString('es-MX')+' · '+ultima.nombre : '';
   input.value = esAdminActual() ? localStorage.getItem('driveOAuth:'+contextoSeguro()) || '' : '';
 }
 async function subirDriveWeb(token,sesion) {
@@ -110,7 +112,10 @@ async function subirDriveWeb(token,sesion) {
   const copia = await fetch('https://www.googleapis.com/drive/v3/files/'+encodeURIComponent(id)+'?alt=media',
     {headers,cache:'no-store'});
   if (!copia.ok || await copia.text()!==contenido) throw Error('Archivo creado sin verificar. Revisa '+nombre);
-  if (contextoSeguro()===sesion) auditar('Drive web verificado',nombre);
+  if (contextoSeguro()===sesion) {
+    localStorage.setItem('driveVerificado:'+sesion,JSON.stringify({nombre,fecha:Date.now()}));
+    auditar('Drive web verificado',nombre);
+  }
   return nombre;
 }
 async function conectarDriveWeb(btn) {
