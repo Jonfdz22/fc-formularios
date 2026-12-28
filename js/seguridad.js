@@ -173,7 +173,7 @@ async function pintarCopia() {
     const permiso=dir && await dir.queryPermission({mode:'readwrite'});
     if (!sesionDriveValida(s)) return;
     porIdSeg('autoDrive').checked=!!plan.activo;
-    porIdSeg('rutaDrive').textContent=dir ? 'Carpeta · '+dir.name+' · '+(permiso==='granted'?'Escritura autorizada':'Vuelve a elegir la carpeta para autorizarla') : 'Sin carpeta vinculada en este navegador.';
+    porIdSeg('rutaDrive').textContent=dir ? 'Destino · '+[dir.name,...rutaLocalRespaldo(dir,sucursalTrabajo())].filter(Boolean).join('/')+' · '+(permiso==='granted'?'Escritura autorizada':'Vuelve a elegir la carpeta para autorizarla') : 'Sin carpeta vinculada en este navegador.';
     porIdSeg('estadoAuto').textContent=(plan.activo?'Diario activado':'Diario desactivado')+' · '+
       (plan.fecha?'Última copia local verificada · '+new Date(plan.fecha).toLocaleString('es-MX')+' · '+(plan.nombre||''):'Sin copia local verificada')+
       (plan.error?' · '+plan.error:'');

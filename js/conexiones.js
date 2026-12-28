@@ -90,6 +90,10 @@ document.addEventListener('visibilitychange',()=>{if (!document.hidden) programa
 // Google Identity Services. El token solo vive durante una copia manual.
 const CLIENTE_DRIVE='710047841215-qdmu0j0s4fv32e7k6sl5cre4elgnr17d.apps.googleusercontent.com';
 function mostrarUltimaDrive(ultima) {
+  const ver=campoProd('abrirCarpetaWeb');
+  ver.hidden=!ultima?.carpeta;
+  ver.removeAttribute('href');
+  if (ultima?.carpeta) ver.href='https://drive.google.com/drive/folders/'+encodeURIComponent(ultima.carpeta);
   const enlace=campoProd('abrirDriveWeb');
   enlace.hidden=!ultima?.id;
   enlace.removeAttribute('href');
@@ -100,6 +104,7 @@ function mostrarUltimaDrive(ultima) {
 }
 async function prepararDrive() {
   const sesion=contextoSeguro(), clave='driveVerificado:'+sesion;
+  campoProd('destinoDriveWeb').textContent=esAdminActual() ? 'Mi unidad / '+RAIZ_RESPALDOS+' / '+subcarpetaSucursal(sucursalTrabajo()) : '';
   campoProd('estadoDriveWeb').textContent='Sin conexión permanente. Autoriza cada subida con Google.';
   mostrarUltimaDrive(null);
   if (!esAdminActual()) return;
@@ -108,12 +113,59 @@ async function prepararDrive() {
   const ultima=await idbGet(clave).catch(()=>null);
   if (sesion===contextoSeguro() && esAdminActual() && ultima?.fecha>=(local?.fecha||0)) mostrarUltimaDrive(ultima);
 }
+async function carpetaWeb(token,sesion,padre,nombre) {
+  const mimeType='application/vnd.google-apps.folder';
+  const url='https://www.googleapis.com/drive/v3/files';
+  const headers={Authorization:'Bearer '+token};
+  const validar=()=>{
+    if (!esAdminActual() || contextoSeguro()!==sesion) throw Error('Cambió la sesión.');
+  };
+  validar();
+  const params=new URLSearchParams({
+    q:"trashed = false and mimeType = '"+mimeType+"' and name = '"+nombre+"' and '"+padre+"' in parents",
+    spaces:'drive',fields:'nextPageToken,files(id)',pageSize:'100'
+  });
+  let id;
+  do {
+    validar();
+    const r=await fetch(url+'?'+params,{headers,cache:'no-store'});
+    if (!r.ok) throw Error('No se pudo consultar la carpeta '+nombre+' en Drive ('+r.status+').');
+    const pagina=await r.json();
+    for (const archivo of pagina.files) {
+      if (id) throw Error('Hay varias carpetas llamadas '+nombre+'. Revisa los duplicados en Drive.');
+      id=archivo.id;
+    }
+    if (!pagina.nextPageToken) break;
+    params.set('pageToken',pagina.nextPageToken);
+  } while (true);
+  if (!id) {
+    validar();
+    const r=await fetch(url+'?fields=id',{
+      method:'POST',headers:{...headers,'Content-Type':'application/json'},
+      body:JSON.stringify({name:nombre,mimeType,parents:[padre]})
+    });
+    if (!r.ok) throw Error('No se pudo crear la carpeta '+nombre+' en Drive ('+r.status+').');
+    id=(await r.json()).id;
+  }
+  if (!/^[\w-]+$/.test(id||'')) throw Error('Drive no confirmó la carpeta '+nombre);
+  return id;
+}
+async function destinoWebRespaldo(token,sesion,sid) {
+  const sub=subcarpetaSucursal(sid);
+  const resolver=async()=>{
+    const raiz=await carpetaWeb(token,sesion,'root',RAIZ_RESPALDOS);
+    return carpetaWeb(token,sesion,raiz,sub);
+  };
+  return navigator.locks ? navigator.locks.request('carpetas-relma',resolver) : resolver();
+}
+
 async function subirDriveWeb(token,sesion) {
   const sid = sucursalTrabajo();
   const contenido = JSON.stringify(await crearRespaldoLocal(sid));
   const nombre = 'RELMA_'+sid+'_'+new Date().toISOString().replace(/:/g,'-')+'.json';
   const limite='relma_'+crypto.randomUUID();
-  const metadata=JSON.stringify({name:nombre,mimeType:'application/json'});
+  const carpeta=await destinoWebRespaldo(token,sesion,sid);
+  const metadata=JSON.stringify({name:nombre,mimeType:'application/json',parents:[carpeta]});
   const body=new Blob([
     '--'+limite+'\r\nContent-Type: application/json; charset=UTF-8\r\n\r\n',metadata,
     '\r\n--'+limite+'\r\nContent-Type: application/json\r\n\r\n',contenido,
@@ -130,7 +182,7 @@ async function subirDriveWeb(token,sesion) {
     {headers,cache:'no-store'});
   if (!copia.ok || await copia.text()!==contenido) throw Error('Archivo creado sin verificar. Revisa '+nombre);
   if (contextoSeguro()===sesion && esAdminActual()) {
-    const ultima={id,nombre,fecha:Date.now()}, clave='driveVerificado:'+sesion;
+    const ultima={id,nombre,carpeta,fecha:Date.now()}, clave='driveVerificado:'+sesion;
     mostrarUltimaDrive(ultima);
     try { localStorage.setItem(clave,JSON.stringify(ultima)); }
     catch { await idbSet(clave,ultima).catch(()=>{}); }

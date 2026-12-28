@@ -55,18 +55,29 @@ with sync_playwright() as pw:
       await sincronizarTrabajo();
       check(listaLocal('favoritas')[0]==='pendiente' && estadoTrabajo.textContent.includes('Pendiente'),'sin red');
       const sesion=contextoSeguro();
-      let copia;
+      let copia,alterar=false;
+      const carpetas=[];
       window.fetch=async(url,opt)=>{
         check(opt.headers.Authorization==='Bearer temporal','token');
+        if (url.includes('/drive/v3/files?') && !url.includes('/upload/')) {
+          if(opt.body){
+            const datos=JSON.parse(opt.body);
+            const id='carpeta'+carpetas.length;
+            carpetas.push({id,nombre:datos.name,padre:datos.parents[0]});
+            return Response.json({id});
+          }
+          const q=new URL(url).searchParams.get('q');
+          return Response.json({files:carpetas.filter(c=>q.includes("'"+c.nombre+"'") && q.includes("'"+c.padre+"' in parents"))});
+        }
         if(opt.body){
           const tipo=opt.headers['Content-Type'];
           check(tipo.startsWith('multipart/related; boundary='),'tipo de carga');
           const partes=(await opt.body.text()).split('--'+tipo.split('boundary=')[1]);
-          check(partes.length===4 && partes[1].includes('RELMA_shagun_'),'metadatos');
+          check(partes.length===4 && partes[1].includes('RELMA_shagun_') && partes[1].includes('carpeta1'),'metadatos');
           copia=partes[2].split('\\r\\n\\r\\n')[1].trimEnd();
           return Response.json({id:'respaldo'});
         }
-        return new Response(copia);
+        return new Response(alterar?'alterado':copia);
       };
       const nombre=await subirDriveWeb('temporal',sesion);
       check(nombre.endsWith('.json') && JSON.parse(copia).sucursalId==='shagun','copia verificada');
@@ -81,7 +92,9 @@ with sync_playwright() as pw:
       finally { Storage.prototype.setItem=guardar; }
       check(oauth.client_id===CLIENTE_DRIVE && oauth.scope==='https://www.googleapis.com/auth/drive.file','OAuth Drive');
       check(estadoDriveWeb.textContent.includes('Copia verificada'),'respaldo con almacenamiento lleno');
-      window.fetch=async(url,opt)=>opt.body?Response.json({id:'otro'}):new Response('alterado');
+      check(carpetas.length===2 && carpetas[0].nombre==='fc-formularios' && carpetas[1].nombre==='suc-shagun','reutilizar carpetas');
+      check(abrirCarpetaWeb.href.endsWith('/carpeta1'),'enlace de la sucursal');
+      alterar=true;
       let fallo=false;
       try {await subirDriveWeb('temporal',sesion)} catch(e){fallo=e.message.includes('sin verificar')}
       check(fallo,'copia incompleta');

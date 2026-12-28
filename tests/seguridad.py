@@ -85,7 +85,13 @@ with sync_playwright() as pw:
       localStorage.setItem('autoDrive:'+contextoSeguro(),'1');
       await revisarCopia(); await revisarCopia();
       let archivos=0;
-      for await (const [,entry] of dir.entries()) {
+      const principal=await dir.getDirectoryHandle('fc-formularios');
+      const tienda=await principal.getDirectoryHandle('suc-shagun');
+      prueba(await tienda.isSameEntry(await destinoLocalRespaldo(principal,'shagun')),'sin raíz duplicada');
+      prueba(await tienda.isSameEntry(await destinoLocalRespaldo(tienda,'shagun')),'sin tienda duplicada');
+      const segunda=await destinoLocalRespaldo(dir,'chapala');
+      prueba(segunda.name==='suc-chapala' && !await segunda.isSameEntry(tienda),'carpetas separadas');
+      for await (const [,entry] of tienda.entries()) {
         const copia=JSON.parse(await (await entry.getFile()).text());
         prueba(copia.sucursalId==='shagun' && copia.seguridadLocal.eventos.length>=6,'contenido respaldo');
         archivos++;

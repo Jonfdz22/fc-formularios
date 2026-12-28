@@ -403,6 +403,24 @@ async function abrirDriveLocal() {
   });
 }
 
+const RAIZ_RESPALDOS='fc-formularios';
+function subcarpetaSucursal(sid) {
+  if (!/^[a-z0-9_-]+$/.test(sid || '')) throw Error('Identificador de sucursal inválido.');
+  return 'suc-'+sid;
+}
+function rutaLocalRespaldo(dir,sid) {
+  const sub=subcarpetaSucursal(sid);
+  const nombre=dir.name.toLowerCase();
+  if (nombre===sub) return [];
+  if (/^suc-/.test(nombre)) throw Error('Elige la carpeta principal o la de esta sucursal.');
+  return nombre===RAIZ_RESPALDOS ? [sub] : [RAIZ_RESPALDOS,sub];
+}
+async function destinoLocalRespaldo(dir,sid) {
+  for (const nombre of rutaLocalRespaldo(dir,sid))
+    dir=await dir.getDirectoryHandle(nombre,{create:true});
+  return dir;
+}
+
 async function carpetaDrive(handle) {
   if (!esAdminActual()) throw Error("Acceso reservado a administración");
   const clave = "drive:" + FC_AUTH.user.uid + ":" + sucursalTrabajo();
@@ -431,6 +449,7 @@ async function seleccionarCarpetaGoogleDrive() {
     if (sesion!==contextoSeguro() || !esAdminActual()) return;
     if (await directorioDriveHandle.requestPermission({mode:'readwrite'})!=='granted') throw Error('Autoriza escritura en la carpeta.');
     if (sesion!==contextoSeguro() || !esAdminActual()) return;
+    rutaLocalRespaldo(directorioDriveHandle,sucursalTrabajo());
     await carpetaDrive(directorioDriveHandle);
     const nombre = directorioDriveHandle.name;
     const infoEl = document.getElementById("infoCarpetaDrive");
@@ -466,7 +485,9 @@ async function respaldarEnGoogleDrive(automatico=false,desdePanel=false) {
     const p = (n) => String(n).padStart(2, "0");
     const nombreArchivo = `RELMA_Respaldo_${sid}_${ahora.getFullYear()}-${p(ahora.getMonth()+1)}-${p(ahora.getDate())}_${p(ahora.getHours())}-${p(ahora.getMinutes())}-${p(ahora.getSeconds())}_${crypto.randomUUID()}.json`;
 
-    const fileHandle = await directorioDriveHandle.getFileHandle(nombreArchivo, { create: true });
+    const destino=await destinoLocalRespaldo(directorioDriveHandle,sid);
+    if (!esAdminActual() || uid!==FC_AUTH.user.uid || sid!==sucursalTrabajo()) throw Error('Cambió la sesión.');
+    const fileHandle = await destino.getFileHandle(nombreArchivo, { create: true });
     const writable = await fileHandle.createWritable();
     const contenido = JSON.stringify(respaldo);
     await writable.write(contenido);
