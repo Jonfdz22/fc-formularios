@@ -184,6 +184,7 @@ async function subirDriveWeb(token,sesion) {
   if (contextoSeguro()===sesion && esAdminActual()) {
     const ultima={id,nombre,carpeta,fecha:Date.now()}, clave='driveVerificado:'+sesion;
     mostrarUltimaDrive(ultima);
+    publicarCopias(sesion,null,ultima);
     try { localStorage.setItem(clave,JSON.stringify(ultima)); }
     catch { await idbSet(clave,ultima).catch(()=>{}); }
     auditar('Drive web verificado',nombre);

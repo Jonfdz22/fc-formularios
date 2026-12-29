@@ -332,6 +332,8 @@ function generarDymoXml(etiqueta) {
  * Dispara la impresión de etiqueta: valida móvil, luego conecta a DYMO o usa fallback.
  */
 function dispararDYMO() {
+  if(estacion && !estacion.lista) return alert('Espera a que se confirme la impresora de la sucursal.');
+  if(estacion?.datos.host && !equipoReceptor()) return enviarAImprimirEnPC();
   if (esMovil()) {
     alert('La impresión de etiquetas está habilitada únicamente desde una computadora con DYMO Connect instalado. En el celular puedes consultar la fórmula y la vista previa.');
     return;
@@ -368,6 +370,8 @@ async function _imprimirEnDymo(etq, cantidad, cfg) {
   await recuperarDestino(claveSalida());
   if (sesion!==contextoSeguro()) throw Error("Cambió la cuenta o sucursal.");
   const destino=salidaImpresion();
+  if(estacion?.datos.host && (!equipoReceptor() || destino!==estacion.datos.salida))
+    throw Error('Comprueba la asignación de la impresora en Configuración → Impresoras.');
   if (sesion!==contextoSeguro()) throw Error("Cambió la cuenta o sucursal.");
   if (destino.startsWith('qz:')) {
     const canvas=document.createElement('canvas');

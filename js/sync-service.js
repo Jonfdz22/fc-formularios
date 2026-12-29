@@ -438,7 +438,7 @@ function refrescarVistas(k) {
 // Los datos guardados en este aparato son de UNA sucursal (marca fc_data_sucursal).
 // Si el aparato cambia de sucursal (o el admin cambia de vista), los datos anteriores se
 // guardan aparte (IndexedDB) y se cargan los de la sucursal nueva. Nada se pierde.
-const _CLAVES_SUC = ["fc_clientes", "fc_formulas_propias", "fc_hist_prep", "fc_contador", "fc_sync_known_clientes", "fc_sync_known_propias", "fc_sync_known_historial"];
+const _CLAVES_SUC = ["fc_formulas_agregadas", "fc_sync_known_agregadas", "fc_clientes", "fc_formulas_propias", "fc_hist_prep", "fc_contador", "fc_sync_known_clientes", "fc_sync_known_propias", "fc_sync_known_historial"];
 
 async function prepararDatosSucursal(sid) {
   let marca = SUCURSAL_ORIGEN;
@@ -461,6 +461,7 @@ async function prepararDatosSucursal(sid) {
   }
   const leer = (k, def) => { try { const x = JSON.parse(localStorage.getItem(k) || "null"); return Array.isArray(x) ? x : def; } catch (e) { return def; } };
   window.CLIENTES = leer("fc_clientes", []);
+  window.FORMULAS_AGREGADAS = leer("fc_formulas_agregadas", []);
   window.FORMULAS_PROPIAS = leer("fc_formulas_propias", []);
   window.HISTORIAL_PREP = leer("fc_hist_prep", []);
   window.CONTADOR_SUCURSAL = parseInt(localStorage.getItem("fc_contador") || "0", 10) || 0;
@@ -503,6 +504,7 @@ async function iniciarSync() {
   const ciclo = ++SYNC.ciclo;
   SYNC.activo = true;
   SYNC.sucursal = sucursalDestino();
+  actualizarColaImpresion();
 
   // Esperar a que los clientes locales terminen de cargar
   for (let i = 0; i < 50 && !window.__clientesListo; i++) await new Promise(r => setTimeout(r, 100));
@@ -551,7 +553,7 @@ function detenerSync() {
   clearTimeout(_timerVistas);
   _timerVistas = null;
   vistasPendientes.clear();
-  if (typeof detenerColaImpresion === "function") detenerColaImpresion();
+  if (typeof cerrarEstacion === "function") cerrarEstacion();
   SYNC.unsubs.forEach(u => { try { u(); } catch (e) {} });
   SYNC.unsubs = [];
   SYNC.activo = false;

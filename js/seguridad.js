@@ -116,6 +116,7 @@ async function restaurarEntrada(clave) {
 
 function actualizarSeguridad() {
   porIdSeg('listaCentral').replaceChildren();
+  porIdSeg('revisionArchivo').replaceChildren(); porIdSeg('archivoSucursal').value='';
   porIdSeg('estadoCentral').textContent='';
   prepararDrive();
   const panel = porIdSeg("seguridadLocal");
@@ -205,6 +206,7 @@ async function configurarCarpeta(elegir=false) {
     if (elegir || activar) { plan.fecha=0; plan.nombre=''; }
     plan.error='';
     await salvarPlan(s,plan);
+    publicarCopias(s,plan,null,!elegir || plan.activo);
     iniciar=plan.activo;
     auditar('Respaldo diario',plan.activo?'Activado':'Desactivado');
   } catch(e) { if(sesionDriveValida(s)) aviso.textContent=e.message; }
@@ -241,6 +243,7 @@ async function revisarCopia(manual=false) {
       aviso.textContent='';
     }
     await salvarPlan(s,plan);
+    publicarCopias(s,plan,null,plan.activo);
   };
   copiando=true;
   porIdSeg('accionesCarpeta').disabled=true;

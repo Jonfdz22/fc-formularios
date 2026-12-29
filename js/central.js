@@ -26,7 +26,7 @@ async function consultarCentral() {
     const snap=await fcDb.collection('config').doc('respaldoCentral').get({source:'server'});
     if(!sesionDriveValida(sesion)) return;
     if(!snap.exists) {
-      aviso.textContent='Sin ejecuciones registradas. Activa el servicio central con el administrador.';
+      aviso.textContent='Apps Script aún no registró copias. Para un archivo .json usa Restaurar respaldo.';
       return;
     }
     const {fecha,grupos,lecturas}=JSON.parse(snap.data().resumen);
@@ -105,7 +105,7 @@ async function verificarCentral(file,copia,sid) {
   return datos;
 }
 function previsualizarCentral(datos,panel,sesion) {
-  panel.textContent='Archivo verificado. Selecciona los registros faltantes. Los existentes se conservan.';
+  panel.textContent='Archivo revisado. Selecciona los registros faltantes. Los existentes se conservan.';
   const candidatos=[];
   for(const [k,titulo] of Object.entries({clientes:'Clientes',propias:'Fórmulas propias',agregadas:'Catálogo agregado',historial:'Historial'})) {
     const c=SYNC_COLS[k], actuales=c.get()||[], ids=new Set(actuales.map(r=>r.id));
@@ -175,4 +175,62 @@ async function recuperarCentral(filas,sid,sesion) {
     });
     return n;
   });
+}
+
+async function restaurarArchivoSucursal(input) {
+  const archivo=input.files[0], sesion=contextoSeguro(), sid=sucursalTrabajo();
+  const panel=porIdSeg('revisionArchivo');
+  panel.replaceChildren();
+  if(!archivo || !sesionDriveValida(sesion)) return;
+  try {
+    const d=JSON.parse(await archivo.text());
+    if(!sesionDriveValida(sesion)||input.files[0]!==archivo) return;
+    if(d.sucursalId!==sid) throw Error('Selecciona un respaldo identificado de '+nombreSucursal(sid)+'.');
+    const datos={sucursalId:sid,fecha:archivo.name};
+    let total=0;
+    for(const k of ['clientes','propias','historial','agregadas']) {
+      const clave=SYNC_COLS[k].clave, v=d[clave]??[];
+      const lista=typeof v==='string'?JSON.parse(v):v;
+      if(!Array.isArray(lista)||lista.some(r=>typeof r?.id!=='string'||!r.id||r.id.includes('/')))
+        throw Error('Registros sin identificador válido. Revisa el archivo en Datos → Importar.');
+      total+=lista.length;
+      datos[clave]=lista;
+    }
+    if(!total) throw Error('Sin registros de sucursal para recuperar.');
+    previsualizarCentral(datos,panel,sesion);
+  } catch(e) {
+    if(sesionDriveValida(sesion)&&input.files[0]===archivo) panel.textContent=e.message;
+  }
+}
+
+// Solo fechas y programación. Las autorizaciones y rutas permanecen en el equipo.
+async function publicarCopias(sesion,plan,web,cambio=false) {
+  if(!sesionDriveValida(sesion)||!navigator.onLine||!estacion?.lista) return;
+  const actual=estacion, previo=actual.datos;
+  const cambios={};
+  if(web?.fecha>(previo.web||0)) cambios.web=web.fecha;
+  if(plan?.fecha>(previo.disco||0)) cambios.disco=plan.fecha;
+  if(plan && (cambio || (plan.activo && previo.diario===undefined))){
+    cambios.diario=!!plan.activo;
+    cambios.pendiente=!!plan.error;
+  }
+  if(!Object.keys(cambios).length) return;
+  try {
+    await fcDb.runTransaction(async tx=>{
+      const doc=await tx.get(actual.ref), datos=doc.data()||{};
+      if(actual!==estacion||!sesionDriveValida(sesion)) return;
+      const nuevos={...cambios};
+      for(const k of ['web','disco']) if(nuevos[k]<=(datos[k]||0)) delete nuevos[k];
+      if(!cambio && datos.diario!==undefined){delete nuevos.diario;delete nuevos.pendiente;}
+      if(Object.keys(nuevos).length) tx.set(actual.ref,nuevos,{merge:true});
+    });
+  } catch {if(actual===estacion) porIdSeg('copiasSucursal').textContent='No se pudo compartir el estado. Revisa la conexión y los permisos.';}
+}
+async function compartirAnteriores() {
+  if(!esAdminActual()) return;
+  const s=contextoSeguro(), clave='driveVerificado:'+s;
+  try {
+    const a=await idbGet(clave), b=JSON.parse(localStorage.getItem(clave)||'null');
+    await publicarCopias(s,await estadoCarpeta(s),a?.fecha>(b?.fecha||0)?a:b);
+  } catch(e){console.warn('Estado local no disponible',e);}
 }

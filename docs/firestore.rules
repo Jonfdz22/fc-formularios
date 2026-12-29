@@ -158,6 +158,7 @@ service cloud.firestore {
 
     // ===== Datos de las DEMÁS sucursales: sucursales/{id}/{coleccion}/{doc} =====
     match /sucursales/{sid}/{col}/{id} {
+      allow create, update: if col == 'catalogoAgregado' && admin();
       allow read: if veSuc(sid);
       allow create: if escribeSuc(sid) &&
         (col in ['contadores','colaImpresion'] ||

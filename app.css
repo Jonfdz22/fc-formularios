@@ -1477,7 +1477,9 @@ body.light-mode .formula-cantidad {
 }
 
 /* La PC TIENDA imprime directo: no necesita mandar el pedido a otra PC */
-body.es-pc-tienda #btnMandarPC {
+body.etqRemota #btnImprimirDYMO,
+body.etqLocal #btnMandarPC,
+body.es-pc-tienda:not(.etqRemota) #btnMandarPC {
   display: none !important;
 }
 #estadoEnvioPC { color: var(--txt); }
