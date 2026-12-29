@@ -113,7 +113,7 @@ async function prepararDrive() {
   const ultima=await idbGet(clave).catch(()=>null);
   if (sesion===contextoSeguro() && esAdminActual() && ultima?.fecha>=(local?.fecha||0)) mostrarUltimaDrive(ultima);
 }
-async function carpetaWeb(token,sesion,padre,nombre) {
+async function carpetaWeb(token,sesion,padre,nombre,crear=true) {
   const mimeType='application/vnd.google-apps.folder';
   const url='https://www.googleapis.com/drive/v3/files';
   const headers={Authorization:'Bearer '+token};
@@ -138,6 +138,7 @@ async function carpetaWeb(token,sesion,padre,nombre) {
     if (!pagina.nextPageToken) break;
     params.set('pageToken',pagina.nextPageToken);
   } while (true);
+  if (!id && !crear) return null;
   if (!id) {
     validar();
     const r=await fetch(url+'?fields=id',{
@@ -191,11 +192,7 @@ async function subirDriveWeb(token,sesion) {
   }
   return nombre;
 }
-async function conectarDriveWeb(btn) {
-  if (!esAdminActual()) return;
-  const sesion = contextoSeguro(), estado = campoProd('estadoDriveWeb');
-  btn.disabled=true;
-  try {
+async function autorizarDrive(sesion,estado) {
     if (!window.google?.accounts?.oauth2) {
       estado.textContent='Conectando con Google…';
       await new Promise((ok,mal)=>{
@@ -221,6 +218,15 @@ async function conectarDriveWeb(btn) {
       }).requestAccessToken({prompt:'select_account'});
     });
     if (sesion!==contextoSeguro() || !esAdminActual()) return;
+    return token;
+}
+async function conectarDriveWeb(btn) {
+  if (!esAdminActual()) return;
+  const sesion = contextoSeguro(), estado = campoProd('estadoDriveWeb');
+  btn.disabled=true;
+  try {
+    const token=await autorizarDrive(sesion,estado);
+    if (!token || !sesionDriveValida(sesion)) return;
     if (!confirm('¿Subir el respaldo de '+nombreSucursal(sucursalTrabajo())+' con clientes, historial y fórmulas a la cuenta elegida?')) {
       estado.textContent='Subida cancelada. No se envió ningún archivo.';
       return;

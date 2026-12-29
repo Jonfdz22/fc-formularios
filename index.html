@@ -753,21 +753,38 @@
         </div>
       </div>
 
+      <details id="carpetaTienda" class="config-group" hidden ontoggle="if(this.open) consultarCarpetaTienda()">
+        <summary>Respaldos de mi sucursal</summary>
+        <div class="config-content">
+          <p id="estadoTienda" role="status"></p>
+          <div id="listaTienda"></div>
+          <button class="btn secundario" onclick="consultarCarpetaTienda()">Actualizar lista</button>
+          <p class="small-note">Solo lectura. Para recuperar registros solicita apoyo al administrador.</p>
+        </div>
+      </details>
       <details id="seguridadLocal" class="config-group" hidden ontoggle="mostrarSeguridad()">
         <summary>Seguridad y sincronización</summary>
         <div class="config-content">
           <h4>Respaldos de la sucursal activa</h4>
           <p id="copiasSucursal" role="status"></p>
-          <label class="btn file-button">Restaurar respaldo (.json)
+          <details id="restaurarTienda" ontoggle="if(!this.open) limpiarRevisionDrive()">
+            <summary>Restaurar respaldo</summary>
+            <p>Selecciona el origen. Podrás revisar los registros antes de confirmar.</p>
+            <button class="btn" onclick="buscarCopiasDrive(this)">Desde Google Drive</button>
+            <label class="btn file-button">Desde este equipo (.json)
             <input hidden id="archivoSucursal" type="file" accept=".json,application/json" onchange="restaurarArchivoSucursal(this)">
           </label>
           <p class="small-note">Elige una copia local o descargada de Drive. Podrás revisar y seleccionar clientes, fórmulas e historial faltantes. Para archivos .json.gz usa Consultar respaldos.</p>
+          <p id="avisoDriveLectura" role="status"></p>
+          <div id="archivosDrive"></div>
           <div id="revisionArchivo"></div>
+          </details>
           <section id="centroCopias">
             <h4>Centro de respaldos · Todas las sucursales</h4>
             <p class="small-note">La cuenta administradora guarda los datos sincronizados de Firebase en Drive. Los equipos de mostrador pueden permanecer apagados.</p>
             <button class="btn" onclick="consultarCentral()">Consultar respaldos</button>
-            <p id="estadoCentral" role="status"></p>
+            <p class="small-note">Para habilitar la lista del personal actualiza las reglas de Firestore y Código.gs según la guía de activación.</p>
+          <p id="estadoCentral" role="status"></p>
             <div id="listaCentral"></div>
             <details>
               <summary>Activar el servicio central una sola vez</summary>
@@ -1237,7 +1254,7 @@
   <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore-compat.js"></script>
 
     <!-- Módulos de la Aplicación -->
-  <script src="js/firebase-config.js?v=1441"></script>
+  <script src="js/firebase-config.js?v=145"></script>
   <script src="js/constants.js?v=140"></script>
   <script src="js/colores-rgb-data.js?v=140"></script>
   <script src="js/rgb-model.js?v=140"></script>
@@ -1255,9 +1272,9 @@
   <script src="js/app.js?v=143"></script>
   <script src="js/equipo.js?v=1432"></script>
   <script src="js/produccion.js?v=143"></script>
-  <script src="js/central.js?v=1441"></script>
-  <script src="js/conexiones.js?v=1441"></script>
-  <script src="js/seguridad.js?v=1441"></script>
+  <script src="js/central.js?v=145"></script>
+  <script src="js/conexiones.js?v=145"></script>
+  <script src="js/seguridad.js?v=145"></script>
   <script src="js/ajustes.js?v=1421"></script>
   <script src="js/auth-service.js?v=1402"></script>
   <script src="js/sync-service.js?v=1441"></script>

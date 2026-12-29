@@ -177,14 +177,26 @@ async function recuperarCentral(filas,sid,sesion) {
   });
 }
 
-async function restaurarArchivoSucursal(input) {
+let revisionDrive=0;
+function limpiarRevisionDrive(){
+  revisionDrive++;
+  for(const id of ['archivosDrive','avisoDriveLectura','revisionArchivo']) porIdSeg(id).replaceChildren();
+  porIdSeg('archivoSucursal').value='';
+}
+async function restaurarArchivoSucursal(input,desdeDrive=false) {
+  if(!desdeDrive) {
+    revisionDrive++;
+    porIdSeg('archivosDrive').replaceChildren();
+    porIdSeg('avisoDriveLectura').textContent='';
+  }
+  const revision=revisionDrive;
   const archivo=input.files[0], sesion=contextoSeguro(), sid=sucursalTrabajo();
   const panel=porIdSeg('revisionArchivo');
   panel.replaceChildren();
   if(!archivo || !sesionDriveValida(sesion)) return;
   try {
     const d=JSON.parse(await archivo.text());
-    if(!sesionDriveValida(sesion)||input.files[0]!==archivo) return;
+    if(revision!==revisionDrive||!sesionDriveValida(sesion)||input.files[0]!==archivo) return;
     if(d.sucursalId!==sid) throw Error('Selecciona un respaldo identificado de '+nombreSucursal(sid)+'.');
     const datos={sucursalId:sid,fecha:archivo.name};
     let total=0;
@@ -199,7 +211,7 @@ async function restaurarArchivoSucursal(input) {
     if(!total) throw Error('Sin registros de sucursal para recuperar.');
     previsualizarCentral(datos,panel,sesion);
   } catch(e) {
-    if(sesionDriveValida(sesion)&&input.files[0]===archivo) panel.textContent=e.message;
+    if(revision===revisionDrive&&sesionDriveValida(sesion)&&input.files[0]===archivo) panel.textContent=e.message;
   }
 }
 
@@ -233,4 +245,106 @@ async function compartirAnteriores() {
     const a=await idbGet(clave), b=JSON.parse(localStorage.getItem(clave)||'null');
     await publicarCopias(s,await estadoCarpeta(s),a?.fecha>(b?.fecha||0)?a:b);
   } catch(e){console.warn('Estado local no disponible',e);}
+}
+
+async function consultarCarpetaTienda(){
+  const sesion=contextoSeguro(),sid=sucursalTrabajo();
+  const vigente=()=>FC_AUTH.perfil?.estado==='activo' && !esAdminActual() &&
+    (FC_AUTH.perfil.sucursal||'shagun')===sid && contextoSeguro()===sesion;
+  const aviso=porIdSeg('estadoTienda'), lista=porIdSeg('listaTienda');
+  lista.replaceChildren();
+  if(!vigente()) return;
+  aviso.textContent='Consultando…';
+  try {
+    const doc=await fcDb.collection('respaldosSucursal').doc(sid).get({source:'server'});
+    if(!vigente()) return;
+    const v=doc.exists?JSON.parse(doc.data().resumen):{copias:[]};
+    aviso.textContent=nombreSucursal(sid)+' · '+(v.copias.length?'Copias automáticas de Drive':'Sin copias automáticas publicadas')+
+      (v.pendiente?' · Último intento pendiente':'');
+    if(estacion?.sid===sid && estacion.lista){
+      for(const [campo,nombre] of [['web','Última subida manual'],['disco','Última copia local']]){
+        if(!estacion.datos[campo]) continue;
+        const fila=document.createElement('p');
+        fila.textContent=nombre+' · '+fechaCentral(estacion.datos[campo]);
+        lista.append(fila);
+      }
+    }
+    for(const c of v.copias){
+      const fila=document.createElement('p');
+      fila.textContent=fechaCentral(c.fecha)+' · '+(c.bytes/1024).toFixed(1)+' KB';
+      lista.append(fila);
+    }
+  } catch(e){
+    if(vigente()) aviso.textContent=e.code==='permission-denied'?'Acceso denegado. Pide al administrador revisar las reglas de Firebase.':'No se pudo consultar la sucursal. Revisa la conexión.';
+  }
+}
+
+async function buscarCopiasDrive(btn){
+  const s=contextoSeguro(),sid=sucursalTrabajo();
+  if(!sesionDriveValida(s)) return;
+  const n=++revisionDrive, vigente=()=>n===revisionDrive && sesionDriveValida(s);
+  const aviso=porIdSeg('avisoDriveLectura'),lista=porIdSeg('archivosDrive'), panel=porIdSeg('revisionArchivo');
+  lista.replaceChildren();
+  panel.replaceChildren();
+  porIdSeg('archivoSucursal').value='';
+  btn.disabled=true;
+  try{
+    const token=await autorizarDrive(s,aviso);
+    if(!token||!vigente()) return;
+    aviso.textContent='Consultando '+nombreSucursal(sid)+'…';
+    const headers={Authorization:'Bearer '+token};
+    const url='https://www.googleapis.com/drive/v3/files';
+    const archivos=[];
+    const snap=await fcDb.collection('config').doc('respaldoCentral').get({source:'server'});
+    if(!vigente()) return;
+    const sub=subcarpetaSucursal(sid);
+    if(snap.exists){
+      const grupo=JSON.parse(snap.data().resumen).grupos[sub];
+      for(const c of grupo?.copias||[]) archivos.push({...c,central:true});
+    }
+    const raiz=await carpetaWeb(token,s,'root',RAIZ_RESPALDOS,false);
+    const dir=raiz && await carpetaWeb(token,s,raiz,sub,false);
+    if(!vigente()) return;
+    if(dir){
+      const params=new URLSearchParams({q:"trashed = false and '"+dir+"' in parents and mimeType = 'application/json'",
+        fields:'files(id,name,modifiedTime,size)',orderBy:'modifiedTime desc',pageSize:'50'});
+      const r=await fetch(url+'?'+params,{headers,cache:'no-store'});
+      if(!r.ok) throw Error('No se pudo consultar Drive.');
+      for(const f of (await r.json()).files){
+        if(f.name.startsWith('RELMA_'+sid+'_')&&f.name.endsWith('.json'))
+          archivos.push({id:f.id,nombre:f.name,fecha:f.modifiedTime,bytes:Number(f.size)});
+      }
+    }
+    if(!vigente()) return;
+    archivos.sort((a,b)=>Date.parse(b.fecha)-Date.parse(a.fecha));
+    aviso.textContent=nombreSucursal(sid)+' · '+(archivos.length?'Elige una copia reciente.':'Sin copias visibles. Comprueba la cuenta de Google.');
+    if(!archivos.length) return;
+    const selector=document.createElement('select'), abrir=document.createElement('button');
+    selector.setAttribute('aria-label','Copia de Drive');
+    archivos.forEach((c,i)=>selector.add(new Option(fechaCentral(c.fecha)+(c.central?' · Automática':' · Manual'),i)));
+    selector.onchange=()=>panel.replaceChildren();
+    abrir.className='btn';
+    abrir.textContent='Revisar copia';
+    lista.append(selector,abrir);
+    abrir.onclick=async()=>{
+      if(!vigente()) return;
+      const c=archivos[selector.value];
+      selector.disabled=abrir.disabled=true;
+      panel.textContent='Leyendo copia…';
+      try {
+        if(!/^[\w-]+$/.test(c.id)||!(c.bytes>0&&c.bytes<=50000000)) throw Error('Revisa el archivo directamente en Drive.');
+        const r=await fetch(url+'/'+c.id+'?alt=media',{headers,cache:'no-store'});
+        if(!r.ok) throw Error('Drive no permitió leer la copia. Vuelve a conectar con la cuenta que la creó o descarga el archivo.');
+        const file=await r.blob();
+        if(!vigente()) return;
+        if(file.size!==c.bytes) throw Error('Cambió el tamaño. Actualiza la lista.');
+        if(c.central){
+          const datos=await verificarCentral(file,c,sid);
+          if(vigente()) previsualizarCentral(datos,panel,s);
+        } else await restaurarArchivoSucursal({files:[new File([file],c.nombre)]},true);
+      } catch(e){if(vigente()) panel.textContent=e.message;}
+      finally {selector.disabled=abrir.disabled=false;}
+    };
+  } catch(e){if(vigente()) aviso.textContent=e.message;}
+  finally {btn.disabled=false;}
 }

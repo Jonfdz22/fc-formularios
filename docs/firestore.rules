@@ -100,8 +100,14 @@ service cloud.firestore {
     match /config/{doc} {
       allow create: if doc == 'general' && activo() && soloEtiquetaLocal({}, request.resource.data);
       allow update: if doc == 'general' && activo() && soloEtiquetaLocal(resource.data, request.resource.data);
-      allow read: if activo();
+      allow get: if admin() || (activo() && (doc == 'general' || doc == 'equipo_' + miSuc()));
+      allow list: if admin();
       allow write: if admin();
+    }
+
+    // Apps Script escribe mediante IAM. Solo fechas y tamaños en el índice de tienda.
+    match /respaldosSucursal/{sid} {
+      allow get: if escribeSuc(sid);
     }
 
     // Catálogo de fábrica: todos lo leen, solo el admin lo sube

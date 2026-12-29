@@ -168,6 +168,19 @@ function respaldar() {
     const condicion=estado.found?'updateTime='+encodeURIComponent(estado.found.updateTime):'exists=false';
     const resumen=JSON.stringify({origen,fecha:instante,grupos,lecturas});
     json(FIRE+'/'+ESTADO+'?currentDocument.'+condicion,{fields:{resumen:{stringValue:resumen}}},'patch');
+    // Solo el índice de la tienda. Sin nombres de clientes, rutas, enlaces ni datos de Drive.
+    for(const sid of ids){
+      try {
+        validarTiempo();
+        const grupo=grupos['suc-'+sid];
+        const vista={fecha:instante,pendiente:!!grupo.error,
+          copias:grupo.copias.map(({fecha,bytes})=>({fecha,bytes}))};
+        json(FIRE+'/respaldosSucursal/'+sid,{fields:{resumen:{stringValue:JSON.stringify(vista)}}},'patch');
+      } catch(e) {
+        completo=false;
+        console.warn('Índice pendiente · '+sid);
+      }
+    }
     return completo;
   } finally {lock.releaseLock();}
 }

@@ -115,8 +115,11 @@ async function restaurarEntrada(clave) {
 }
 
 function actualizarSeguridad() {
+  porIdSeg('carpetaTienda').hidden=esAdminActual()||FC_AUTH.perfil?.estado!=='activo';
+  for(const id of ['carpetaTienda','restaurarTienda']) porIdSeg(id).open=false;
+  for(const id of ['estadoTienda','listaTienda']) porIdSeg(id).replaceChildren();
+  limpiarRevisionDrive();
   porIdSeg('listaCentral').replaceChildren();
-  porIdSeg('revisionArchivo').replaceChildren(); porIdSeg('archivoSucursal').value='';
   porIdSeg('estadoCentral').textContent='';
   prepararDrive();
   const panel = porIdSeg("seguridadLocal");

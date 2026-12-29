@@ -12,6 +12,18 @@ try {
     });
     const db=env.authenticatedContext('ana').firestore(), ref=doc(db,ruta);
     await perfil([]);
+    const indice=doc(db,'respaldosSucursal/'+sid);
+    await assertSucceeds(getDoc(indice));
+    await assertFails(setDoc(indice,{resumen:'{}'}));
+    await assertFails(getDoc(doc(db,'respaldosSucursal/tercera')));
+    await assertFails(getDoc(doc(db,'config/respaldoCentral')));
+    await assertFails(getDoc(doc(db,'config/equipo_tercera')));
+    await assertSucceeds(getDoc(doc(db,'config/equipo_'+sid)));
+    await assertSucceeds(getDoc(doc(db,'config/general')));
+    await perfil([],true);
+    await assertSucceeds(getDoc(doc(db,'config/respaldoCentral')));
+    await assertSucceeds(getDoc(doc(db,'respaldosSucursal/tercera')));
+    await perfil([]);
     const trabajo=doc(db,'usuarios/ana/trabajos/'+sid);
     const listas={listas:JSON.stringify({favoritas:['SW7102'],pausas:[]})};
     await assertSucceeds(getDoc(trabajo));

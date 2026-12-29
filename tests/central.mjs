@@ -3,7 +3,7 @@ import {runInNewContext} from 'node:vm';
 import {createHash,randomUUID,webcrypto} from 'node:crypto';
 import {gzipSync} from 'node:zlib';
 import assert from 'node:assert/strict';
-const props={},blob=b=>({getBytes:()=>Array.from(Buffer.from(b))});
+const indices={},props={},blob=b=>({getBytes:()=>Array.from(Buffer.from(b))});
 let resumen,bytes,primera,fallo=false;
 const ctx={
   Utilities:{formatDate:()=> 'hoy',getUuid:randomUUID,newBlob:blob,
@@ -22,6 +22,11 @@ ctx.llamar=(url,op)=>{
     const values=['shagun','chapala'].map(id=>({mapValue:{fields:{id:{stringValue:id}}}}));
     return result([{found:{name,fields:{sucursales:{arrayValue:{values}}}},readTime:new Date().toISOString()},
       resumen?{found:{name:status,fields:resumen,updateTime:'fecha'}}:{missing:status}]);
+  }
+  if(url.includes('/respaldosSucursal/')){
+    assert.equal(op.method,'patch');
+    indices[url.split('/').pop()]=JSON.parse(JSON.parse(op.payload).fields.resumen.stringValue);
+    return result({});
   }
   if(url.includes('currentDocument.')){
     assert.equal(op.method,'patch');
@@ -46,6 +51,8 @@ assert.equal(ctx.respaldar(),true);
 const grupos=()=>JSON.parse(resumen.resumen.stringValue).grupos;
 const copia=grupos()['suc-shagun'].copias[0];
 assert.ok(grupos()['suc-chapala'] && grupos().general);
+assert.deepEqual(indices.shagun.copias,[{fecha:copia.fecha,bytes:copia.bytes}]);
+assert.deepEqual(Object.keys(indices).sort(),['chapala','shagun']);
 const datos=await ctx.verificarCentral(primera,copia,'shagun');
 assert.equal(datos.fc_clientes.length,1);
 await assert.rejects(ctx.verificarCentral(primera,copia,'chapala'),/sucursal/);
@@ -53,7 +60,7 @@ await assert.rejects(ctx.verificarCentral(primera,{...copia,sha:'x'},'shagun'),/
 fallo=true;
 assert.equal(ctx.respaldar(),false);
 assert.deepEqual(grupos()['suc-shagun'].copias,[copia]);
-assert.ok(grupos().general.error);
+assert.ok(grupos().general.error && indices.shagun.pendiente);
 props.lecturas='5000';
 assert.throws(()=>ctx.respaldar(),/Límite/);
 const writes=[];
