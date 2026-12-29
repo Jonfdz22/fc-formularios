@@ -36,9 +36,19 @@ with sync_playwright() as pw:
       window.antes=JSON.stringify(f);
       window.confirm=()=>true;
     }""")
+    for light in (False,True):
+        assert page.evaluate('''light=>{
+          document.body.classList.toggle('light-mode',light);
+          const a=getComputedStyle(buscarOrigen),b=getComputedStyle(mezcladorProducto);
+          return a.backgroundColor===b.backgroundColor && a.color===b.color && a.borderRadius===b.borderRadius;
+        }''',light)
+    page.evaluate("document.body.classList.remove('light-mode')")
     page.fill('#buscarOrigen','7013')
     page.click('#resultadosOrigen button',timeout=4000)
+    assert page.input_value('.dosis-origen input')=='1/128'
+    page.click('#mezcladorTablaTintas input[type=checkbox]')
     assert page.input_value('.dosis-origen input')=='1/256'
+    page.click('#mezcladorTablaTintas input[type=checkbox]')
     page.select_option('#mezcladorTamano','GALON')
     assert page.input_value('.dosis-origen input')=='2/64 + 1/128'
     page.click('[aria-label="Aumentar Ocre (Y3)"]')
@@ -81,6 +91,15 @@ with sync_playwright() as pw:
     }""")
     assert page.input_value('.dosis-origen input')=='2/64 + 1/128'
     assert page.evaluate("['.origen-mezcla','.dosis-origen'].every(s=>document.querySelector(s).getBoundingClientRect().right<=innerWidth)")
+    page.evaluate('''()=>{
+      reiniciarSesionMezclador();
+      cargarOrigenMezcla({codigo:'TEST',nombre:'Taller',base_color:'EXTRA WHITE',
+        colorantes:[20.0064,140.0064,20.0064].map((n,i)=>({tinta:['CAFE','OCRE','R4'][i],oz_galon:n/128}))});
+      cambiarDosisOrigen('Café (N1)',42.0128);
+    }''')
+    assert page.locator('.dosis-origen input').evaluate_all('els=>els.map(e=>e.value)')==['21/64','1 HOZ + 6/64','10/64']
+    assert 'Original · 10/64' in page.locator('.dosis-origen small').first.inner_text()
+    assert page.evaluate("SESION_IGUALAR.tintas['Café (N1)']") == 42.0128
     assert not errores,errores
     browser.close()
 print('OK · origen, edición, pausa, dosificación y copia independiente')

@@ -170,6 +170,11 @@ function restaurarSesionIgualar() {
     }
     if (d.tintas) SESION_IGUALAR.tintas = d.tintas;
     if (Array.isArray(d.pasos)) SESION_IGUALAR.pasos = d.pasos;
+    // Las mezclas pausadas en 1.46 guardaban decimales en el registro de ajustes.
+    if(d.origen) for(const paso of SESION_IGUALAR.pasos){
+      if(paso.previa && typeof paso.cantidadTexto==='string')
+        paso.cantidadTexto=paso.cantidadTexto.replace(/(\d+\.\d+)\/128\b/g,(_,n)=>textoDosisOrigen(Number(n)));
+    }
     if (typeof llenarSelectoresClientes === "function") llenarSelectoresClientes();
     Object.entries(d.campos || {}).forEach(([id, v]) => { const el = document.getElementById(id); if (_CAMPOS_IGUALAR.includes(id) && el && v !== "") el.value = v; });
     toggleCustomMezclador("Tamano", false);
@@ -502,6 +507,7 @@ function guardarIgualacionComoFormula() {
     tamano: tamano,
     formula: formulaTexto,
     colorantes: colorantes,
+    ...(SESION_IGUALAR.origen ? {maquina:SESION_IGUALAR.origen.f.maquina||64} : {}),
     cliente: cliente,
     clienteId: cliObjIg ? cliObjIg.id : (typeof clienteIdPorNombre === "function" ? clienteIdPorNombre(cliente) : ""),
     notas: SESION_IGUALAR.origen ? [notas,'Origen · '+referenciaMezcla()].filter(Boolean).join(' | ') : notas,
@@ -692,7 +698,7 @@ function seleccionarOrigen(id,valor){
 }
 function dosisOrigen(f,litros){
   if(!Number.isFinite(litros)||litros<=0) return;
-  const tam=[1,4,19].includes(litros)?litros:1;
+  const tam=[1,4,19].includes(litros)?litros:4;
   const colorantes=[];
   for(const c of f.colorantes){
     const oz=tam===19?ozCubeta(f,c):tam===4?c.oz_galon:c.oz_litro;
@@ -713,7 +719,7 @@ function cargarOrigenMezcla(f){
     campoProd('mezcladorNombreColor').value||campoProd('mezcladorCodigoColor').value)&&
     !confirm('¿Reemplazar la fórmula, nombre, código y pasos actuales? Se conservan cliente y notas.')) return;
   const {codigo,nombre,marca,tipo_pintura,linea,base_color,base,producto,colorantes,tipo,tamano}=f;
-  const fuente={codigo,nombre,marca,tipo_pintura,linea,base_color,base,producto,tipo,tamano,
+  const fuente={maquina:Number(f.maquina)===32?32:64,codigo,nombre,marca,tipo_pintura,linea,base_color,base,producto,tipo,tamano,
     colorantes:colorantes.map(({tinta,oz_litro,oz_galon,oz_cubeta})=>({tinta,oz_litro,oz_galon,oz_cubeta}))};
   SESION_IGUALAR={tintas:{...original},pasos:[],origen:{f:fuente,original,litros,dosificado}};
   seleccionarOrigen('marcaRescate',marca||'SHERWIN WILLIAMS');
@@ -730,7 +736,9 @@ function referenciaMezcla(){
   return [f.codigo,f.nombre,f.marca,f.base_color||f.base,litros+' L'].filter(Boolean).join(' · ');
 }
 function textoDosisOrigen(n){
-  return Math.abs(n*4-Math.round(n*4))<1e-8?formatearOZExacto(n):Number(n.toFixed(8))+'/128';
+  const o=SESION_IGUALAR.origen;
+  // Mismo redondeo visual que Preparar. La dosis original se conserva para los cálculos.
+  return formatearOZConMaquina(n,o?.f.maquina||64,!!o?.exacto)||'< 1/512';
 }
 function validarOrigenMezcla(){
   const o=SESION_IGUALAR.origen;
@@ -778,7 +786,7 @@ function cambiarDosisOrigen(tinta,n){
   if(!s.origen||!validarOrigenMezcla()) return;
   if(!Number.isFinite(n)||n<0||!tinta||/[<>]/.test(tinta)) return alert('Cantidad o tinta inválida.');
   if(s.origen.dosificado&&n<previo) return alert('No se puede retirar tinta dosificada.');
-  if(n===previo) return;
+  if(n===previo) return renderizarSesionMezclador();
   const tintas={...s.tintas,[tinta]:n};
   if(!n) delete tintas[tinta];
   registrarCambioOrigen(tinta,textoDosisOrigen(previo)+' → '+textoDosisOrigen(n),tintas);
@@ -807,7 +815,7 @@ function pintarReferenciaOrigen(){
   const titulo=document.createElement('strong');
   titulo.textContent='Origen · '+referenciaMezcla();
   panel.append(titulo);
-  if(![1,4,19].includes(o.litros)) panel.append(' · Proporcional a la dosis de 1 L.');
+  if(![1,4,19].includes(o.litros)) panel.append(' · Proporcional a la dosis de 4 L.');
   const muestras=document.createElement('div');
   muestras.className='muestras-origen';
   for(const [nombre,mapa] of [['Original',o.original],['Ajustado',SESION_IGUALAR.tintas]]){
@@ -837,7 +845,13 @@ function pintarDosisOrigen(panel){
   const nota=document.createElement('p');
   nota.className='small-note';
   nota.textContent=o.dosificado?'Solo adiciones. Cada + suma 1/128.':'Edita el total de cada tinta. Los botones − y + ajustan 1/128.';
-  panel.append(nota);
+  const exactas=document.createElement('label'), check=document.createElement('input');
+  check.type='checkbox';
+  check.checked=!!o.exacto;
+  check.style.width='auto';
+  check.onchange=()=>{o.exacto=check.checked;renderizarSesionMezclador();};
+  exactas.append(check,' Mostrar fracciones exactas (1/256, 1/512)');
+  panel.append(exactas,nota);
   for(const tinta of new Set([...Object.keys(o.original),...Object.keys(tintas)])){
     const n=tintas[tinta]||0, fila=document.createElement('div');
     fila.className='dosis-origen';
@@ -858,6 +872,7 @@ function pintarDosisOrigen(panel){
         cantidad.value=textoDosisOrigen(n);
         return alert('Escribe una cantidad válida, por ejemplo 2/64 + 1/128.');
       }
+      if(!o.exacto&&Math.round(nuevo*4)!==Math.round(nuevo)*4) o.exacto=true;
       cambiarDosisOrigen(tinta,nuevo);
     };
     cantidad.onkeydown=e=>{if(e.key==='Enter'){e.preventDefault();cantidad.blur();}};

@@ -236,7 +236,7 @@ textarea:focus-visible {
   outline-offset: 2px;
 }
 
-select, input[type="text"], textarea, input[type="file"], input[type="number"], input[type="date"] {
+select, input[type="text"], input[type="search"], textarea, input[type="file"], input[type="number"], input[type="date"] {
   background: var(--fondo);
   border: 1px solid var(--borde);
   color: var(--txt);
@@ -2306,3 +2306,8 @@ body.moderno #tab-inicio > #busquedaGeneral {display:block}
   .origen-mezcla .fila { display: grid; grid-template-columns: minmax(0,1fr); }
   .dosis-origen div { gap: 4px; }
 }
+
+#buscarOrigen { width: 100%; appearance: none; color-scheme: dark; }
+body.light-mode #buscarOrigen { color-scheme: light; }
+#buscarOrigen::placeholder { color: var(--txt-suave); opacity: 1; }
+#buscarOrigen:autofill { -webkit-text-fill-color: var(--txt); box-shadow: 0 0 0 100px var(--fondo) inset; }
