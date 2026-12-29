@@ -13,7 +13,7 @@
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" type="image/png" sizes="192x192" href="icons/icon-192.png">
 <link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
-<link rel="stylesheet" href="app.css?v=1441">
+<link rel="stylesheet" href="app.css?v=146">
 </head>
 <body>
 <!-- PANTALLA DE ENTRADA (usuarios). La controla js/auth-service.js -->
@@ -282,6 +282,22 @@
         </div>
       </div>
 
+      <section class="origen-mezcla">
+        <h4>Partir de un color existente</h4>
+        <div class="fila">
+          <label>Buscar por código o nombre
+            <input id="buscarOrigen" type="search" placeholder="Ej. SW7013, Marfil o IG-001" autocomplete="off" oninput="buscarOrigenMezcla()">
+          </label>
+          <label>Estado del envase
+            <select id="modoOrigen" onchange="cambiarModoOrigen()">
+              <option value="borrador">Por preparar · Editar cantidades</option>
+              <option value="dosificado">Ya dosificado · Solo agregar</option>
+            </select>
+          </label>
+        </div>
+        <div id="resultadosOrigen" aria-live="polite"></div>
+        <div id="referenciaOrigen"></div>
+      </section>
       <!-- Configuración de la pieza -->
       <div class="card-config-igualar" style="background: var(--fondo-suave); border: 1px solid var(--borde); border-radius: 10px; padding: 15px; margin-bottom: 20px;">
         <div class="fila">
@@ -362,7 +378,7 @@
               <button class="btn exito" type="button" onclick="agregarAjusteMezclador()" style="flex: 1; padding: 12px; font-size: 1rem;">
                 ➕ Agregar Tinta
               </button>
-              <button class="btn secundario" type="button" onclick="deshacerUltimoAjusteMezclador()" title="Deshacer último agregado">
+              <button class="btn secundario" type="button" id="deshacerIgualacion" onclick="deshacerUltimoAjusteMezclador()" title="Deshacer último agregado">
                 ↩️ Deshacer
               </button>
             </div>
@@ -1254,7 +1270,7 @@
   <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore-compat.js"></script>
 
     <!-- Módulos de la Aplicación -->
-  <script src="js/firebase-config.js?v=145"></script>
+  <script src="js/firebase-config.js?v=146"></script>
   <script src="js/constants.js?v=140"></script>
   <script src="js/colores-rgb-data.js?v=140"></script>
   <script src="js/rgb-model.js?v=140"></script>
@@ -1263,7 +1279,7 @@
   <script src="js/datos-service.js?v=143"></script>
   <script src="js/storage-service.js?v=1435"></script>
   <script src="js/clients-service.js?v=140"></script>
-  <script src="js/mixer-service.js?v=1422"></script>
+  <script src="js/mixer-service.js?v=146"></script>
   <script src="js/vendor/qrcode.js?v=1"></script>
   <script src="js/etiqueta-service.js?v=1421"></script>
   <script src="js/dymo-service.js?v=1441"></script>
@@ -1271,7 +1287,7 @@
   <script src="js/catalog-service.js?v=1421"></script>
   <script src="js/app.js?v=143"></script>
   <script src="js/equipo.js?v=1432"></script>
-  <script src="js/produccion.js?v=143"></script>
+  <script src="js/produccion.js?v=146"></script>
   <script src="js/central.js?v=145"></script>
   <script src="js/conexiones.js?v=145"></script>
   <script src="js/seguridad.js?v=145"></script>

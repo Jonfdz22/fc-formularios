@@ -2,15 +2,15 @@
    FC FORMULARIOS V4 — SERVICE WORKER (PWA OFFLINE CACHE)
    ========================================================================== */
 
-const CACHE = 'fc-formularios-v4-shell-81';
+const CACHE = 'fc-formularios-v4-shell-82';
 const CORE = [
   './',
   './index.html',
-  './app.css?v=1441',
+  './app.css?v=146',
   './docs/tarjeta-rgb.pdf',
   './manifest.webmanifest',
   './dymo.connect.framework.js',
-  './js/firebase-config.js?v=145',
+  './js/firebase-config.js?v=146',
   './js/seguridad.js?v=145',
   './js/ajustes.js?v=1421',
   './js/auth-service.js?v=1402',
@@ -32,7 +32,7 @@ const CORE = [
   './js/datos-service.js?v=143',
   './js/storage-service.js?v=1435',
   './js/clients-service.js?v=140',
-  './js/mixer-service.js?v=1422',
+  './js/mixer-service.js?v=146',
   './js/etiqueta-service.js?v=1421',
   './js/dymo-service.js?v=1441',
   './js/pdf-service.js?v=140',
@@ -40,7 +40,7 @@ const CORE = [
   './js/app.js?v=143',
   './js/vendor/qz-tray.js?v=230',
   './js/equipo.js?v=1432',
-  './js/produccion.js?v=143',
+  './js/produccion.js?v=146',
   './js/central.js?v=145',
   './js/conexiones.js?v=145',
   './icons/icon-192.png',

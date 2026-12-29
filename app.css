@@ -2278,3 +2278,31 @@ body.moderno #tab-inicio > #busquedaGeneral {display:block}
   .teclas button {flex:1;min-width:0;color:var(--txt);background-color:var(--borde);padding:0;border:0;font:bold 15px system-ui;min-height:40px;border-radius:8px}
   #ejemploTeclas button {font-size:11px;min-height:27px}
 }
+
+/* Igualar · referencia editable */
+.origen-mezcla, .dosis-origen {
+  padding: 14px;
+  margin-bottom: 12px;
+  border: 1px solid var(--borde);
+  background: var(--fondo-suave);
+  border-radius: 12px;
+}
+.origen-mezcla h4 { margin: 0 0 10px; }
+.origen-mezcla label { flex: 1; min-width: 0; }
+#resultadosOrigen { display: grid; gap: 6px; max-height: 240px; overflow: auto; }
+#resultadosOrigen button { text-align: left; justify-content: flex-start; white-space: normal; }
+#referenciaOrigen:not(:empty) { margin-top: 12px; font-size: .9rem; overflow-wrap: anywhere; }
+#referenciaOrigen button { display: block; margin-top: 8px; }
+.muestras-origen, .muestras-origen span, .dosis-origen div {
+  display: flex; align-items: center; gap: 8px;
+}
+.muestras-origen { margin: 12px 0; flex-wrap: wrap; gap: 18px; }
+.muestras-origen i { width: 64px; height: 40px; border: 1px solid var(--borde); border-radius: 9px; }
+.dosis-origen { padding: 10px; overflow-wrap: anywhere; }
+.dosis-origen small { display: block; margin: 4px 0 8px; color: var(--txt-suave); }
+.dosis-origen input { flex: 1; min-width: 0; }
+.dosis-origen .btn { min-width: 36px; min-height: 36px; padding: 6px 9px; }
+@media(max-width:600px){
+  .origen-mezcla .fila { display: grid; grid-template-columns: minmax(0,1fr); }
+  .dosis-origen div { gap: 4px; }
+}

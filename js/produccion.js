@@ -389,6 +389,7 @@ function cargarMezclaRescate(modo) {
   if (!pasos.length) return avisar('Faltan tintas con cantidad positiva.');
   if (Object.keys(SESION_IGUALAR.tintas).length &&
       !confirm('¿Reemplazar las tintas y los ajustes actuales con '+origen+'?')) return;
+  delete SESION_IGUALAR.origen;
   SESION_IGUALAR.tintas=Object.fromEntries(pasos.map(p=>[p.tinta,p.u128]));
   SESION_IGUALAR.pasos=pasos;
   campoProd('opcionesRescate').replaceChildren();
