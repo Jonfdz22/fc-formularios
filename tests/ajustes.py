@@ -50,7 +50,7 @@ with sync_playwright() as pw:
       }
       const visibles = () => Array.from(document.querySelectorAll('.config-group')).filter(d => d.offsetWidth);
       login('uno');
-      verificar(visibles().length === 2, 'ajustes personales');
+      verificar(visibles().length === 3 && visibles().includes(carpetaTienda) && seguridadLocal.hidden, 'ajustes personales');
       const ejemplo = Object.freeze({codigo:'SW7102', nombre:'WHITE FLOUR ** Interiores', comentarios:'Interior de sala'});
       verificar(etqDatos(ejemplo).nombre === 'WHITE FLOUR', 'diseños A a D');
       verificar(etqNombreImpreso('WHITE FLOUR (Solo para interior)') === 'WHITE FLOUR', 'aviso entre paréntesis');
@@ -79,7 +79,7 @@ with sync_playwright() as pw:
       }
       login('dos', {ajustes:['etiquetas','reportes','impresora']});
       verificar(!document.body.classList.contains('moderno'), 'cuentas separadas');
-      verificar(visibles().length === 5, 'encargado');
+      verificar(visibles().length === 6 && visibles().includes(carpetaTienda) && seguridadLocal.hidden, 'encargado');
       etqRenderPanel();
       etqElegirDiseno('B');
       await etqGuardar();
@@ -91,7 +91,7 @@ with sync_playwright() as pw:
       estLlenarSucursales();
       verificar(estSucursal.options.length === 1, 'reportes locales');
       login('admin', {esAdmin:true});
-      verificar(visibles().length === 10, 'administrador');
+      verificar(visibles().length === 10 && carpetaTienda.hidden, 'administrador');
       const base = {pred:{diseno:'A'}, suc:{shagun:{diseno:'B',logo:'local'}}};
       etqConfigDeNube(base);
       etqElegirAmbito('pred');
