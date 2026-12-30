@@ -68,7 +68,7 @@ service cloud.firestore {
       allow read: if activo() && request.auth.uid == uid;
       allow create, update: if activo() && request.auth.uid == uid
         && request.resource.data.keys().hasOnly(['modo','estilo','orden'])
-        && request.resource.data.modo in ['light','medio','dark','auto']
+        && request.resource.data.modo in ['light','medio','dark','auto','win98','xp']
         && request.resource.data.estilo in ['clasico','moderno','win98','xp']
         && request.resource.data.orden is list && request.resource.data.orden.size() <= 16
         && request.resource.data.orden.hasOnly(['tab-inicio','tab-prep','tab-clientes','tab-igualar',

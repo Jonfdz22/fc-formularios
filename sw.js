@@ -2,17 +2,17 @@
    FC FORMULARIOS V4 — SERVICE WORKER (PWA OFFLINE CACHE)
    ========================================================================== */
 
-const CACHE = 'fc-formularios-v4-shell-88';
+const CACHE = 'fc-formularios-v4-shell-89';
 const CORE = [
   './',
   './index.html',
-  './app.css?v=150',
+  './app.css?v=151',
   './docs/tarjeta-rgb.pdf',
   './manifest.webmanifest',
   './dymo.connect.framework.js',
-  './js/firebase-config.js?v=150',
+  './js/firebase-config.js?v=151',
   './js/seguridad.js?v=149',
-  './js/ajustes.js?v=150',
+  './js/ajustes.js?v=151',
   './js/auth-service.js?v=149',
   './js/sync-service.js?v=149',
   './js/cola-impresion.js?v=1441',
@@ -32,21 +32,21 @@ const CORE = [
   './js/datos-service.js?v=148',
   './js/storage-service.js?v=149',
   './js/clients-service.js?v=149',
-  './js/mixer-service.js?v=150',
+  './js/mixer-service.js?v=151',
   './js/etiqueta-service.js?v=1421',
   './js/dymo-service.js?v=1441',
   './js/pdf-service.js?v=140',
   './js/catalog-service.js?v=149',
-  './js/app.js?v=150',
+  './js/app.js?v=151',
   './js/vendor/qz-tray.js?v=230',
   './js/equipo.js?v=148',
-  './js/produccion.js?v=150',
+  './js/produccion.js?v=151',
   './js/vista-reportes.js?v=148',
   './js/vendor/pdf.4.10.38.js?v=1',
   './js/vendor/pdf.worker.4.10.38.js?v=1',
   './js/control.js?v=149',
   './js/central.js?v=147',
-  './js/conexiones.js?v=150',
+  './js/conexiones.js?v=151',
   './icons/icon-192.png',
   './icons/icon-512.png',
   './icons/apple-touch-icon.png'

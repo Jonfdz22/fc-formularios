@@ -2385,28 +2385,33 @@ button.stock-alerta {border-color:#d99325}
   body.medio .tab-btn.activo,body.medio.moderno #barraMovil button.seleccion {background:#244f6d;box-shadow:inset 0 -2px #83b7cb}
   body.medio.moderno .header-app {border-color:#547588}
   body.medio :is(.btn,.tab-btn,.quick-action):hover {filter:brightness(1.09)}
-  #modoColor[hidden] {display:none}
-  #paletaRetro:not([hidden]) {display:block;padding:11px 8px;font-weight:bold;color:var(--primario)}
-  body.retro.light-mode {
+  body.retro {
+    --radio:0px;--radio-lg:0px;--esquina:0px;--marco:1px solid;
+    --titulo:var(--primario);--boton:var(--fondo-suave);--reflejo:none;
+    --relieve:inset 1px 1px #ffffff50,inset -1px -1px #0005;
+    font-family:Tahoma,"MS Sans Serif",Arial,sans-serif;
+  }
+  body.retro[data-estilo=xp] {--radio:5px;--radio-lg:8px;--esquina:4px;--relieve:inset 0 1px #fff5}
+  body.vintage.light-mode {
     --fondo:#fff;--fondo-suave:#c0c0c0;--borde:#808080;--txt:#111;--txt-suave:#222;
     --primario:#000080;--primario-hover:#00005e;--exito:#005521;--alerta:#920019;--advertencia:#764300;--morado:#551377;
-    --radio:0px;--radio-lg:0px;--reflejo:none;--vidrio:var(--fondo-suave);
-    --relieve:inset 1px 1px white,inset -1px -1px #808080;
-    --sombra:none;--sombra-card:none;--titulo:linear-gradient(90deg,#000080,#1066ad);
-    --boton:#c0c0c0;--marco:1px solid;--esquina:0px;
-    background:#008080;font-family:Tahoma,"MS Sans Serif",Arial,sans-serif;
+    --vidrio:var(--fondo-suave);--titulo:linear-gradient(90deg,#000080,#1066ad);
+    --boton:#c0c0c0;background:#008080;
   }
-  body.retro[data-estilo=xp] {
+  body.vintage[data-paleta=xp] {
     --fondo-suave:#ece9d8;--borde:#aca899;--primario:#15449b;--primario-hover:#052f88;
-    --radio:5px;--radio-lg:8px;--esquina:4px;
     --titulo:linear-gradient(#4593fc,#0962e8 12%,#0053d7 78%,#003fb4);
     --boton:linear-gradient(#fff,#f5f4ef 55%,#dfddd0);
-    --relieve:inset 0 0 0 1px #ffffffb5;
     background:linear-gradient(165deg,#407ac2,#91c7ed) fixed;
   }
+  body.vintage .header-app {background:var(--titulo);color:white;border-color:var(--primario)}
+  body.vintage .header-brand h2 {color:white}
+  body.vintage .tabs .tab-btn.activo {background:white;color:var(--primario);box-shadow:inset 0 3px var(--primario)}
+  body.vintage[data-paleta=xp] .tabs .tab-btn.activo {box-shadow:inset 0 3px #ffae28}
+  body.vintage[data-paleta=xp] .config-group>summary {background:linear-gradient(90deg,#fff,#ccdafa);color:#164290}
   body.retro :is(button,input,select,textarea,.btn,.tab-btn) {font-family:inherit;letter-spacing:normal}
   body.retro .contenedor {padding:4px;border:2px outset white;box-shadow:2px 2px #0006}
-  body.retro[data-estilo=xp] .contenedor {border:3px solid #0055d4;padding:0;overflow:clip}
+  body.retro[data-estilo=xp] .contenedor {border:3px solid var(--primario);padding:0;overflow:clip}
   body.retro .header-app {background:var(--titulo);padding:9px 12px;margin:0;gap:6px;color:white;border:none}
   body.retro .header-brand h2 {color:white;font:bold 19px Tahoma,Arial,sans-serif;text-shadow:1px 1px #00337f}
   body.retro .tabs {border:none;border-bottom:1px solid var(--borde);padding:9px 8px 0;gap:3px;border-radius:0;box-shadow:none;margin-bottom:12px}
@@ -2424,20 +2429,31 @@ button.stock-alerta {border-color:#d99325}
   body.retro :is(input:not([type=checkbox],[type=radio],[type=color],[type=range]),select,textarea,option) {background:white;color:black;border:2px inset #eee;border-radius:0;box-shadow:none}
   body.retro :is(input,textarea)::placeholder {color:#606060;opacity:1}
   body.retro .config-group>summary {color:var(--primario);font-weight:bold}
-  body.retro[data-estilo=xp] :is(button,.tab-btn,.btn,.quick-action,.status-chip):not(:disabled) {border:1px solid #315b8a;border-radius:4px}
+  body.retro[data-estilo=xp] :is(button,.tab-btn,.btn,.quick-action,.status-chip):not(:disabled) {border:1px solid color-mix(in srgb,var(--primario) 45%,var(--borde));border-radius:4px}
   body.retro[data-estilo=xp] :is(input,select,textarea) {border:1px solid #7f9db9}
-  body.retro[data-estilo=xp] .tabs .tab-btn.activo {background:white;box-shadow:inset 0 3px #ffae28;border-bottom-color:white}
-  body.retro.light-mode[data-estilo=xp] .btn.exito:not(:disabled) {background:linear-gradient(#3b8529,#246417);color:white;border-color:#276611}
   body.retro .btn.peligro:not(:disabled) {color:#890000;font-weight:bold}
-  body.retro[data-estilo=xp] .config-group>summary {background:linear-gradient(90deg,#fff,#ccdafa);color:#164290}
   @media(min-width:1000px) {
     body.retro .tabs,body.medio .tabs {flex-wrap:wrap;overflow:visible}
     body.medio .tabs .tab-btn {font-size:13px;padding:9px}
   }
 }
 @media screen {
-  body.retro.light-mode[data-estilo=win98] :is(.btn,button,.tab-btn,.config-group,fieldset,.panel,summary):not(:disabled) {border-radius:0}
-  body.retro.light-mode[data-estilo=xp] :is(.btn,button,.tab-btn):not(:disabled) {border-radius:4px}
+  body.retro[data-estilo=win98] :is(.btn,button,.tab-btn,.config-group,fieldset,.panel,summary):not(:disabled) {border-radius:0}
+  body.retro[data-estilo=xp] :is(.btn,button,.tab-btn):not(:disabled) {border-radius:4px}
   body.retro.light-mode .header-brand .version-chip:not(.hay-nueva) {background:transparent;color:white;border:1px solid #ffffff85;box-shadow:none}
   body.retro.light-mode .tabs .tab-btn.activo {font-weight:bold;color:#000}
+}
+@media screen {
+  body.retro:not(.vintage) .header-app {background:color-mix(in srgb,var(--primario) 40%,#102135)}
+  body.retro:not(.light-mode) :is(input:not([type=checkbox],[type=radio],[type=color],[type=range]),select,textarea,option) {background:var(--fondo);color:var(--txt);border-color:var(--borde)}
+  body.retro:not(.light-mode) :is(input,textarea)::placeholder {color:var(--txt-suave)}
+  body.retro:not(.light-mode) .btn.peligro {color:white;background:#98283c}
+  body.retro[data-estilo=win98] :is(button,.btn,.tab-btn,.panel,.contenedor,.config-group,.card,.modal-content,.modal-editor-card,.quick-action,.stat-card,.tarjeta-cliente,.tarjeta-formula-cliente,.busqueda-cristal,input,textarea,select,details,summary,fieldset,.status-chip,dialog) {border-radius:0!important}
+  body.retro[data-estilo=win98] :is(button,.btn,.tab-btn):not(:disabled) {border:2px outset color-mix(in srgb,var(--fondo-suave) 65%,white);box-shadow:none}
+  body.retro[data-estilo=win98] :is(button:active,.tab-btn.activo):not(:disabled) {border-style:inset}
+  body.retro[data-estilo=xp] .tabs .tab-btn {border-radius:6px 6px 0 0}
+  body.retro[data-estilo=xp] .config-group>summary {border-radius:5px 5px 0 0}
+  body.retro:not(.vintage)[data-estilo=xp] .config-group>summary {background:linear-gradient(90deg,var(--fondo),var(--fondo-suave))}
+  body.vintage.light-mode[data-paleta=xp] .btn.exito:not(:disabled) {background:linear-gradient(#3b8529,#246417);color:white}
+  body.vintage:not(.retro) .header-app :is(.btn.secundario,.version-chip) {color:#111;background:var(--fondo-suave)}
 }

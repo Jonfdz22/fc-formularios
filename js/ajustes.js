@@ -52,13 +52,12 @@ function pintarTema() {
   const retro=estilo==="win98"||estilo==="xp";
   document.body.dataset.estilo=estilo;
   document.body.classList.toggle("retro",retro);
-  const paleta=document.getElementById("paletaRetro");
-  paleta.hidden=!retro;
-  paleta.textContent=estilo==="xp"?"Luna · Azul y crema":"Escritorio · Verde y gris";
-  document.getElementById("modoColor").hidden=retro;
-  document.body.classList.toggle("light-mode", retro || modo === "light" || (modo === "auto" && !sistemaColor.matches));
-  document.body.classList.toggle("medio",!retro&&modo==="medio");
-  const siguiente=retro?(estilo==="xp"?"98":"XP"):modo==="medio"?"claro":document.body.classList.contains("light-mode")?"oscuro":"medio";
+  const vintage=modo==="win98"||modo==="xp";
+  document.body.dataset.paleta=modo;
+  document.body.classList.toggle("vintage",vintage);
+  document.body.classList.toggle("light-mode", vintage || modo==="light" || (modo==="auto" && !sistemaColor.matches));
+  document.body.classList.toggle("medio",modo==="medio");
+  const siguiente={dark:"medio",medio:"claro",light:"98",win98:"XP",xp:"oscuro",auto:sistemaColor.matches?"medio":"98"}[modo];
   document.querySelector(".tema-movil").textContent="Tema "+siguiente;
   document.querySelectorAll('[onclick="toggleTema()"]').forEach(b=>b.title="Cambiar a tema "+siguiente);
   document.body.classList.toggle("moderno", document.getElementById("estiloVista").value === "moderno");
@@ -67,7 +66,7 @@ function pintarTema() {
 sistemaColor.addEventListener("change", pintarTema);
 
 function aplicarVista(v) {
-  document.getElementById("modoColor").value = ["light","medio","dark","auto"].includes(v?.modo) ? v.modo : modoInicial;
+  document.getElementById("modoColor").value = ["light","medio","dark","auto","win98","xp"].includes(v?.modo) ? v.modo : modoInicial;
   document.getElementById("estiloVista").value = ["win98","xp"].includes(v?.estilo)?v.estilo:(v?.estilo === "moderno" || (!v?.estilo && matchMedia("(max-width:768px)").matches)) ? "moderno" : "clasico";
   const tabs = document.getElementById("tabsContainer");
   tabs.append(...tabsOriginales);

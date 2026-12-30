@@ -1,4 +1,4 @@
-const FC_VERSION = "1.50";
+const FC_VERSION = "1.51";
 const FC_REV = 0;   // sube con cada arreglo que NO cambia el número de versión visible
 const FC_BUILD = "v" + FC_VERSION + " · Estilos retro";
 /* ==========================================================================

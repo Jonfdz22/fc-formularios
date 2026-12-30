@@ -78,12 +78,8 @@ if (localStorage.getItem("fc_tema") === "light") {
 }
 
 function toggleTema() {
-  if(document.body.classList.contains("retro")){
-    const selector=document.getElementById("estiloVista");
-    selector.value=selector.value==="xp"?"win98":"xp";
-    return guardarVista();
-  }
-  document.getElementById("modoColor").value = document.body.classList.contains("light-mode") ? "dark" : document.body.classList.contains("medio") ? "light" : "medio";
+  const selector=document.getElementById("modoColor");
+  selector.value={dark:"medio",medio:"light",light:"win98",win98:"xp",xp:"dark",auto:document.body.classList.contains("light-mode")?"win98":"medio"}[selector.value]||"dark";
   guardarVista();
 }
 
