@@ -54,6 +54,28 @@ with sync_playwright() as pw:
                     page.evaluate("(id)=>irATab(id)",tab)
                     assert page.is_visible('#'+tab),tab
                     assert page.evaluate('document.documentElement.scrollWidth')<=w,(w,modo,estilo,tab)
+    # Las tarjetas y los diálogos deben caber incluso con texto sin espacios.
+    page.evaluate("""()=>{
+      const c=window.CLIENTES[0];
+      Object.assign(c,{nombre:'Constructora '+ 'X'.repeat(40),contacto:'Administración y compras',telefono:'771 234 5678',notas:'A'.repeat(80)});
+      window.HISTORIAL_PREP[0].cliente=c.nombre;
+      irATab('tab-clientes');
+    }""")
+    for w,h in [(320,568),(360,740),(390,844),(430,900),(667,375),(768,420),(844,390)]:
+        page.set_viewport_size({'width':w,'height':h})
+        for estilo in ('clasico','moderno','win98','xp'):
+            page.evaluate("e=>aplicarVista({modo:e==='xp'?'xp':'dark',estilo:e})",estilo)
+            for accion,selector in [('renderizarListaClientes()','#tab-clientes'),
+                                    ('verFormulasCliente("c")','#modalFormulasCliente'),
+                                    ('cerrarModalFormulasCliente();editarCliente("c")','#modalCliente')]:
+                page.evaluate(accion)
+                assert page.is_visible(selector)
+                fuera=page.locator(selector).evaluate("""root=>[root,...root.querySelectorAll('button,.modal-content,.tarjeta-cliente,input')].filter(el=>{
+                  const r=el.getBoundingClientRect();
+                  return r.width && (r.left < -1 || r.right>innerWidth+1 || (el.tagName!=='INPUT' && el.scrollWidth>el.clientWidth+1));
+                }).map(el=>[el.id,el.className,el.clientWidth,el.scrollWidth])""")
+                assert not fuera,(w,estilo,selector,fuera)
+            page.evaluate("cerrarModalCliente()")
     assert not errores,errores
     browser.close()
     print('OK · 11 pestañas, cinco colores y automático, cuatro estilos en móvil y PC')

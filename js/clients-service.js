@@ -536,7 +536,7 @@ function verFormulasCliente(ref) {
         headerEl.appendChild(btnNueva);
       }
     }
-    btnNueva.textContent = `➕ Nueva Fórmula para ${nombreCliente}`;
+    btnNueva.textContent = matchMedia("(max-width:768px)").matches ? "➕ Nueva fórmula" : `➕ Nueva Fórmula para ${nombreCliente}`;
     btnNueva.onclick = () => {
       cerrarModalFormulasCliente();
       if (typeof abrirNuevaFormulaPropia === "function") {

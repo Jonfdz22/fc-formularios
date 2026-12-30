@@ -2457,3 +2457,42 @@ button.stock-alerta {border-color:#d99325}
   body.vintage.light-mode[data-paleta=xp] .btn.exito:not(:disabled) {background:linear-gradient(#3b8529,#246417);color:white}
   body.vintage:not(.retro) .header-app :is(.btn.secundario,.version-chip) {color:#111;background:var(--fondo-suave)}
 }
+
+/* Directorio y fichas en pantallas estrechas */
+#modalCliente :is(input[type=tel],input[type=email]) {
+  background:var(--fondo);color:var(--txt);border:1px solid var(--borde);
+  padding:10px;border-radius:var(--radio);width:100%;font:inherit
+}
+@media screen and (max-width:768px), screen and (max-height:500px) and (max-width:960px) {
+  #tab-clientes .panel {padding:12px;min-width:0}
+  #tab-clientes .fila {align-items:stretch!important;gap:10px}
+  #tab-clientes .fila>label {width:100%;min-width:0}
+  #tab-clientes .fila>div {align-self:flex-start}
+  #tab-clientes #gridClientes {grid-template-columns:minmax(0,1fr)!important;gap:12px}
+  #gridClientes .tarjeta-cliente {min-width:0;padding:12px;overflow-wrap:anywhere}
+  #gridClientes .cliente-header {gap:8px;align-items:flex-start}
+  #gridClientes .cliente-avatar {width:34px;height:34px;font-size:1rem}
+  #gridClientes .cliente-nombre {white-space:normal;font-size:1rem;line-height:1.3}
+  #gridClientes .cliente-dato,#gridClientes .cliente-acciones {flex-wrap:wrap}
+  #gridClientes .cliente-cuerpo:empty {display:none}
+  #gridClientes .cliente-stats {display:none}
+  #gridClientes .cliente-acciones {width:100%}
+  #gridClientes .cliente-acciones button {min-width:42px;min-height:42px}
+  #gridClientes .cliente-acciones button:first-child {flex:1;white-space:normal}
+  :is(#modalCliente,#modalFormulasCliente) {padding:8px!important}
+  :is(#modalCliente,#modalFormulasCliente) .modal-content {
+    min-width:0;width:100%!important;max-width:560px!important;max-height:96vh!important;
+    max-height:calc(100dvh - 24px)!important;padding:14px!important;
+    overflow-y:auto;overscroll-behavior:contain;overflow-wrap:anywhere
+  }
+  :is(#modalCliente,#modalFormulasCliente,#tab-clientes) :is(input:not([type=checkbox]),textarea) {min-width:0;width:100%;font-size:16px}
+  #modalCliente .fila>label {min-width:0;width:100%}
+  :is(#modalCliente,#modalFormulasCliente) button {white-space:normal;min-height:40px;max-width:100%}
+  #modalFormulasCliente .modal-content>div:not(#modalFormulasClienteLista) {flex-wrap:wrap;gap:8px}
+  #modalFormulasCliente .modal-content>div>div:not(.tarjeta-formula-cliente) {min-width:0;flex-wrap:wrap}
+  #modalFormulasClienteTitulo {width:100%;font-size:1.05rem}
+  #modalFormulasClienteLista {flex:0 0 auto!important;overflow:visible!important;padding:0!important}
+  #modalFormulasClienteLista .tarjeta-formula-cliente {padding:10px!important}
+  #modalFormulasClienteLista :is(div,span,.badge) {min-width:0;max-width:100%;white-space:normal}
+  #modalCliente .modal-content>div:last-child {flex-wrap:wrap}
+}
