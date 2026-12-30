@@ -63,7 +63,7 @@ with sync_playwright() as pw:
       buscarGeneral();
       check(hallazgos.children.length===2,'buscador');
       window.busquedaActual=[h];
-      alternarFavorita(0,document.createElement('button'));
+      await alternarFavorita(0,document.createElement('button'));
       check(listaLocal('favoritas').length===1,'favorita');
       obtenerOperador=async ()=>'Ana';
       siguienteFolio=async ()=>'002';

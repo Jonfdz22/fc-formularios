@@ -48,9 +48,17 @@ const modoInicial = localStorage.getItem("fc_tema") === "light" ? "light" : "dar
 let cuentaVista = null;
 function pintarTema() {
   const modo = document.getElementById("modoColor").value;
-  document.body.classList.toggle("light-mode", modo === "light" || (modo === "auto" && !sistemaColor.matches));
-  document.body.classList.toggle("medio",modo==="medio");
-  const siguiente=modo==="medio"?"claro":document.body.classList.contains("light-mode")?"oscuro":"medio";
+  const estilo=document.getElementById("estiloVista").value;
+  const retro=estilo==="win98"||estilo==="xp";
+  document.body.dataset.estilo=estilo;
+  document.body.classList.toggle("retro",retro);
+  const paleta=document.getElementById("paletaRetro");
+  paleta.hidden=!retro;
+  paleta.textContent=estilo==="xp"?"Luna · Azul y crema":"Escritorio · Verde y gris";
+  document.getElementById("modoColor").hidden=retro;
+  document.body.classList.toggle("light-mode", retro || modo === "light" || (modo === "auto" && !sistemaColor.matches));
+  document.body.classList.toggle("medio",!retro&&modo==="medio");
+  const siguiente=retro?(estilo==="xp"?"98":"XP"):modo==="medio"?"claro":document.body.classList.contains("light-mode")?"oscuro":"medio";
   document.querySelector(".tema-movil").textContent="Tema "+siguiente;
   document.querySelectorAll('[onclick="toggleTema()"]').forEach(b=>b.title="Cambiar a tema "+siguiente);
   document.body.classList.toggle("moderno", document.getElementById("estiloVista").value === "moderno");
@@ -60,7 +68,7 @@ sistemaColor.addEventListener("change", pintarTema);
 
 function aplicarVista(v) {
   document.getElementById("modoColor").value = ["light","medio","dark","auto"].includes(v?.modo) ? v.modo : modoInicial;
-  document.getElementById("estiloVista").value = (v?.estilo === "moderno" || (!v?.estilo && matchMedia("(max-width:768px)").matches)) ? "moderno" : "clasico";
+  document.getElementById("estiloVista").value = ["win98","xp"].includes(v?.estilo)?v.estilo:(v?.estilo === "moderno" || (!v?.estilo && matchMedia("(max-width:768px)").matches)) ? "moderno" : "clasico";
   const tabs = document.getElementById("tabsContainer");
   tabs.append(...tabsOriginales);
   if (Array.isArray(v?.orden)) {

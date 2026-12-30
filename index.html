@@ -13,7 +13,7 @@
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" type="image/png" sizes="192x192" href="icons/icon-192.png">
 <link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
-<link rel="stylesheet" href="app.css?v=149">
+<link rel="stylesheet" href="app.css?v=150">
 </head>
 <body>
 <!-- PANTALLA DE ENTRADA (usuarios). La controla js/auth-service.js -->
@@ -23,7 +23,7 @@
   <div class="header-app">
     <div class="marca-movil"><b>RELMA</b> FC Formularios</div>
     <button class="tema-movil" onclick="toggleTema()">Tema medio</button>
-    <div class="header-brand"><h2>🧪 FC Formularios</h2><button type="button" id="chipVersion" class="version-chip" onclick="revisarActualizacion()" title="Toca para buscar una versión nueva">RELMA · v1.44</button></div>
+    <div class="header-brand"><h2>🧪 FC Formularios</h2><button type="button" id="chipVersion" class="version-chip" onclick="revisarActualizacion()" title="Toca para buscar una versión nueva">RELMA · v1.50</button></div>
     <div class="header-actions">
       <span id="estadoConexion" class="status-chip">● Listo</span>
       <button id="chipOperador" class="chip-operador" style="display:none;" onclick="clicChipOperador()" title="Operador actual en la PC TIENDA"></button>
@@ -888,8 +888,8 @@
         <summary id="tipoCuenta">Mis preferencias</summary>
         <div class="config-content">
           <div class="fila">
-            <label>Estilo<select id="estiloVista" onchange="guardarVista()"><option value="clasico">Clásico</option><option value="moderno">Moderno</option></select></label>
-            <label>Color<select id="modoColor" onchange="guardarVista()"><option value="dark">Oscuro</option><option value="medio">Intermedio · Pizarra</option><option value="light">Claro</option><option value="auto">Automático (sistema)</option></select></label>
+            <label>Estilo<select id="estiloVista" onchange="guardarVista()"><option value="clasico">Clásico</option><option value="moderno">Moderno</option><option value="win98">Retro · Windows 98</option><option value="xp">Retro · Windows XP</option></select></label>
+            <label>Color<span id="paletaRetro" hidden></span><select id="modoColor" onchange="guardarVista()"><option value="dark">Oscuro</option><option value="medio">Intermedio · Pizarra</option><option value="light">Claro</option><option value="auto">Automático (sistema)</option></select></label>
           </div>
           <p class="small-note">El estilo, el color y el orden de pestañas se guardan en tu cuenta. En PC puedes arrastrar las pestañas.</p>
           <p id="estadoVista" role="status" style="margin:12px 0"></p>
@@ -1311,7 +1311,7 @@
   <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore-compat.js"></script>
 
     <!-- Módulos de la Aplicación -->
-  <script src="js/firebase-config.js?v=149"></script>
+  <script src="js/firebase-config.js?v=150"></script>
   <script src="js/constants.js?v=140"></script>
   <script src="js/colores-rgb-data.js?v=140"></script>
   <script src="js/rgb-model.js?v=140"></script>
@@ -1320,21 +1320,21 @@
   <script src="js/datos-service.js?v=148"></script>
   <script src="js/storage-service.js?v=149"></script>
   <script src="js/clients-service.js?v=149"></script>
-  <script src="js/mixer-service.js?v=147"></script>
+  <script src="js/mixer-service.js?v=150"></script>
   <script src="js/vendor/qrcode.js?v=1"></script>
   <script src="js/etiqueta-service.js?v=1421"></script>
   <script src="js/dymo-service.js?v=1441"></script>
   <script src="js/pdf-service.js?v=140"></script>
   <script src="js/catalog-service.js?v=149"></script>
-  <script src="js/app.js?v=149"></script>
+  <script src="js/app.js?v=150"></script>
   <script src="js/equipo.js?v=148"></script>
-  <script src="js/produccion.js?v=147"></script>
+  <script src="js/produccion.js?v=150"></script>
   <script src="js/vista-reportes.js?v=148"></script>
   <script src="js/control.js?v=149"></script>
   <script src="js/central.js?v=147"></script>
-  <script src="js/conexiones.js?v=145"></script>
+  <script src="js/conexiones.js?v=150"></script>
   <script src="js/seguridad.js?v=149"></script>
-  <script src="js/ajustes.js?v=149"></script>
+  <script src="js/ajustes.js?v=150"></script>
   <script src="js/auth-service.js?v=149"></script>
   <script src="js/sync-service.js?v=149"></script>
   <script src="js/cola-impresion.js?v=1441"></script>

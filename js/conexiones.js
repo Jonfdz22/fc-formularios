@@ -55,12 +55,10 @@ async function sincronizarTrabajo() {
     if (almacen.bloqueado) { repetirTrabajo=true; return; }
     const actual = trabajoLocal();
     const combinado = unirTrabajo(inicio,actual,final);
-    if (JSON.stringify(actual.favoritas)!==JSON.stringify(combinado.favoritas))
-      localStorage.setItem(sesion+':favoritas',JSON.stringify(combinado.favoritas));
-    if (JSON.stringify(base)!==JSON.stringify(final) || JSON.stringify(actual.pausas)!==JSON.stringify(combinado.pausas)) {
+    if (JSON.stringify(actual.favoritas)!==JSON.stringify(combinado.favoritas) || JSON.stringify(base)!==JSON.stringify(final) || JSON.stringify(actual.pausas)!==JSON.stringify(combinado.pausas)) {
       almacen.sincronizando = true;
       try {
-        await guardarTrabajoIDB(almacen,{pausas:combinado.pausas, confirmado:final});
+        await guardarTrabajoIDB(almacen,{favoritas:combinado.favoritas,pausas:combinado.pausas, confirmado:final});
       } finally { almacen.sincronizando = false; }
       if (!vigente()) return;
     }

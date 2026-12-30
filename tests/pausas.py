@@ -27,6 +27,7 @@ with sync_playwright() as pw:
       FC_AUTH.user = {uid:'demo'};
       FC_AUTH.perfil = {nombre:'Ana',estado:'activo',esAdmin:true,uid:'demo',sucursal:'shagun'};
       const clave = 'fc_igualar_sesion:'+JSON.stringify([sucursalDestino(),'demo']);
+      localStorage.setItem(clave+":favoritas",JSON.stringify(["anterior"]));
       localStorage.setItem(clave,JSON.stringify({campos:{mezcladorNombreColor:'Lima'},tintas:{Rojo:128},pasos:[]}));
       localStorage.setItem(clave+':pausas',JSON.stringify([{campos:{mezcladorNombreColor:'Anterior'},pasos:[],tintas:{}}]));
       await cambiarSesionMezcla();
@@ -37,6 +38,8 @@ with sync_playwright() as pw:
         try { while(true) localStorage.setItem('relleno'+localStorage.length,'x'.repeat(n)); }
         catch(e){if(e.name!=='QuotaExceededError')throw e}
       }
+      if(listaLocal("favoritas")[0]!=="anterior"||localStorage.getItem(clave+":favoritas")!==null) throw Error("Migración de favoritas");
+      if(!await escribirLista("favoritas",["anterior","nueva"])) throw Error("Favoritas sin espacio");
       mezcladorNotas.value='Prueba de almacenamiento lleno';
       await pausarMezcla();
       if (listaLocal('pausas').length!==2 || mezcladorNombreColor.value) throw Error('Pausa');

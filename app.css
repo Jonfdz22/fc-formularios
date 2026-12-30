@@ -2219,7 +2219,7 @@ body.moderno #tab-inicio > #busquedaGeneral {display:block}
   body.light-mode {
     --relieve:inset 0 1px 0 #ffffffad,inset 0 0 0 1px #20477622,0 3px 9px #0c355915;
   }
-  body :is(button,.btn,#detalleEnvios summary):not(:disabled), #inicioMovil #nuevaMovil:not(:disabled) {
+  body :is(button,.btn,:where(#detalleEnvios) summary):not(:disabled), #inicioMovil #nuevaMovil:not(:disabled) {
     background-image:var(--reflejo);
     box-shadow:var(--relieve);
     border-radius:15px;
@@ -2349,11 +2349,12 @@ button.stock-alerta {border-color:#d99325}
 @media screen {
   body.medio,body.moderno.medio {
     color-scheme:dark;
-    --fondo:#344456;--fondo-suave:#45596e;--borde:#72879b;--txt:#fff;
-    --txt-suave:#e1eaf3;--primario:#b8e5ff;--primario-hover:#d5efff;
+    --fondo:#222d38;--fondo-suave:#303e4b;--borde:#506273;--txt:#e4e9ec;
+    --relieve:none;--reflejo:none;--vidrio:#394958;
+    --txt-suave:#bcc9d3;--primario:#96c7df;--primario-hover:#d5efff;
     --exito:#97f4cd;--alerta:#ffcbcd;--advertencia:#ffdf9c;--morado:#e5d8ff;
     --sombra:0 10px 26px #12293e26;--sombra-card:0 3px 12px #16263824;
-    background:#35475c;color:var(--txt);
+    background:#202932;color:var(--txt);
   }
   body {--bg:var(--fondo);--bg-card:var(--fondo-suave);--bg-input:var(--fondo);--texto:var(--txt)}
   body.medio :is(.panel,.tabs,.quick-action,.stat-card,.welcome-panel,.config-group,.modal-editor-card,.tarjeta-cliente,.tarjeta-formula-cliente,.prep-item,.modal-content,.card) {
@@ -2364,9 +2365,9 @@ button.stock-alerta {border-color:#d99325}
   }
   body.medio :is(input,textarea)::placeholder {color:#cad9e7;opacity:1}
   body.medio .tab-btn.activo {background:#164f86;color:white;box-shadow:inset 0 -3px #9ddaff}
-  body.medio .header-app {background:#263e59;color:#fff}
-  body.medio .btn:not(.peligro,.exito,.secundario,.advertencia) {background:linear-gradient(#2463ad,#164989);color:white}
-  body.medio .btn.secundario {background:linear-gradient(#405972,#30455f);color:white}
+  body.medio .header-app {background:#233443;color:#fff}
+  body.medio .btn:not(.peligro,.exito,.secundario,.advertencia) {background:#285988;color:white}
+  body.medio .btn.secundario {background:#3b4d5c;color:white}
   body.medio .btn.exito {background:#106547;color:white}
   body.medio .btn.peligro {background:#a72440;color:white}
   body.medio :is(a,.small-note) {color:var(--txt-suave)}
@@ -2378,4 +2379,65 @@ button.stock-alerta {border-color:#d99325}
   .recuperar-ficha button {margin:6px}
   .recuperar-ficha summary {cursor:pointer}
   .stock-item:focus-visible,button:focus-visible {outline:2px solid var(--primario);outline-offset:2px}
+}
+
+@media screen {
+  body.medio .tab-btn.activo,body.medio.moderno #barraMovil button.seleccion {background:#244f6d;box-shadow:inset 0 -2px #83b7cb}
+  body.medio.moderno .header-app {border-color:#547588}
+  body.medio :is(.btn,.tab-btn,.quick-action):hover {filter:brightness(1.09)}
+  #modoColor[hidden] {display:none}
+  #paletaRetro:not([hidden]) {display:block;padding:11px 8px;font-weight:bold;color:var(--primario)}
+  body.retro.light-mode {
+    --fondo:#fff;--fondo-suave:#c0c0c0;--borde:#808080;--txt:#111;--txt-suave:#222;
+    --primario:#000080;--primario-hover:#00005e;--exito:#005521;--alerta:#920019;--advertencia:#764300;--morado:#551377;
+    --radio:0px;--radio-lg:0px;--reflejo:none;--vidrio:var(--fondo-suave);
+    --relieve:inset 1px 1px white,inset -1px -1px #808080;
+    --sombra:none;--sombra-card:none;--titulo:linear-gradient(90deg,#000080,#1066ad);
+    --boton:#c0c0c0;--marco:1px solid;--esquina:0px;
+    background:#008080;font-family:Tahoma,"MS Sans Serif",Arial,sans-serif;
+  }
+  body.retro[data-estilo=xp] {
+    --fondo-suave:#ece9d8;--borde:#aca899;--primario:#15449b;--primario-hover:#052f88;
+    --radio:5px;--radio-lg:8px;--esquina:4px;
+    --titulo:linear-gradient(#4593fc,#0962e8 12%,#0053d7 78%,#003fb4);
+    --boton:linear-gradient(#fff,#f5f4ef 55%,#dfddd0);
+    --relieve:inset 0 0 0 1px #ffffffb5;
+    background:linear-gradient(165deg,#407ac2,#91c7ed) fixed;
+  }
+  body.retro :is(button,input,select,textarea,.btn,.tab-btn) {font-family:inherit;letter-spacing:normal}
+  body.retro .contenedor {padding:4px;border:2px outset white;box-shadow:2px 2px #0006}
+  body.retro[data-estilo=xp] .contenedor {border:3px solid #0055d4;padding:0;overflow:clip}
+  body.retro .header-app {background:var(--titulo);padding:9px 12px;margin:0;gap:6px;color:white;border:none}
+  body.retro .header-brand h2 {color:white;font:bold 19px Tahoma,Arial,sans-serif;text-shadow:1px 1px #00337f}
+  body.retro .tabs {border:none;border-bottom:1px solid var(--borde);padding:9px 8px 0;gap:3px;border-radius:0;box-shadow:none;margin-bottom:12px}
+  body.retro .tab-content {padding:0 10px 12px}
+  body.retro :is(.panel,.config-group,.card,.stat-card,.welcome-panel,.modal-content,.tarjeta-cliente,.tarjeta-formula-cliente,.modal-editor-card,.prep-item,fieldset) {
+    background:var(--fondo-suave);color:var(--txt);border:1px solid var(--borde);border-radius:var(--radio);box-shadow:var(--relieve)
+  }
+  body.retro.light-mode :is(button,.btn,.tab-btn,.quick-action,.status-chip):where(:not(.color-swatch,.hay-nueva,[style*="background"])) {
+    background:var(--boton);color:#101010;border:var(--marco);border-color:#ededed #333 #333 #ededed;
+    border-radius:var(--esquina);box-shadow:var(--relieve);backdrop-filter:none;font-weight:normal;text-shadow:none;transform:none
+  }
+  body.retro .tab-btn {font-size:13px;padding:8px 10px}
+  body.retro.light-mode .tabs .tab-btn.activo,body.retro button:not(:disabled):active {background:#eee;border:1px inset #888;box-shadow:inset 1px 1px #777;color:#000;font-weight:bold}
+  body.retro :is(button,.btn):hover:not(:disabled) {outline:1px dotted var(--primario);outline-offset:-4px;transform:none}
+  body.retro :is(input:not([type=checkbox],[type=radio],[type=color],[type=range]),select,textarea,option) {background:white;color:black;border:2px inset #eee;border-radius:0;box-shadow:none}
+  body.retro :is(input,textarea)::placeholder {color:#606060;opacity:1}
+  body.retro .config-group>summary {color:var(--primario);font-weight:bold}
+  body.retro[data-estilo=xp] :is(button,.tab-btn,.btn,.quick-action,.status-chip):not(:disabled) {border:1px solid #315b8a;border-radius:4px}
+  body.retro[data-estilo=xp] :is(input,select,textarea) {border:1px solid #7f9db9}
+  body.retro[data-estilo=xp] .tabs .tab-btn.activo {background:white;box-shadow:inset 0 3px #ffae28;border-bottom-color:white}
+  body.retro.light-mode[data-estilo=xp] .btn.exito:not(:disabled) {background:linear-gradient(#3b8529,#246417);color:white;border-color:#276611}
+  body.retro .btn.peligro:not(:disabled) {color:#890000;font-weight:bold}
+  body.retro[data-estilo=xp] .config-group>summary {background:linear-gradient(90deg,#fff,#ccdafa);color:#164290}
+  @media(min-width:1000px) {
+    body.retro .tabs,body.medio .tabs {flex-wrap:wrap;overflow:visible}
+    body.medio .tabs .tab-btn {font-size:13px;padding:9px}
+  }
+}
+@media screen {
+  body.retro.light-mode[data-estilo=win98] :is(.btn,button,.tab-btn,.config-group,fieldset,.panel,summary):not(:disabled) {border-radius:0}
+  body.retro.light-mode[data-estilo=xp] :is(.btn,button,.tab-btn):not(:disabled) {border-radius:4px}
+  body.retro.light-mode .header-brand .version-chip:not(.hay-nueva) {background:transparent;color:white;border:1px solid #ffffff85;box-shadow:none}
+  body.retro.light-mode .tabs .tab-btn.activo {font-weight:bold;color:#000}
 }

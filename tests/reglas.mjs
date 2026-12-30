@@ -12,7 +12,7 @@ try {
     });
     const db=env.authenticatedContext('ana').firestore(), ref=doc(db,ruta);
     await perfil([]);
-    await assertSucceeds(setDoc(doc(db,'preferencias/ana'),{modo:'medio',estilo:'moderno',orden:['tab-stock','tab-config']}));
+    for(const estilo of ['moderno','win98','xp']) await assertSucceeds(setDoc(doc(db,'preferencias/ana'),{modo:'medio',estilo,orden:['tab-stock','tab-config']}));
     const bitacora=doc(db,'auditoria/'+sid+'/eventos/1');
     const evento={uid:'ana',cuenta:'Ana',accion:'Alta',detalle:'ticket',fecha:serverTimestamp()};
     await assertFails(setDoc(bitacora,{...evento,uid:'otro'}));

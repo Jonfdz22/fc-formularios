@@ -78,6 +78,11 @@ if (localStorage.getItem("fc_tema") === "light") {
 }
 
 function toggleTema() {
+  if(document.body.classList.contains("retro")){
+    const selector=document.getElementById("estiloVista");
+    selector.value=selector.value==="xp"?"win98":"xp";
+    return guardarVista();
+  }
   document.getElementById("modoColor").value = document.body.classList.contains("light-mode") ? "dark" : document.body.classList.contains("medio") ? "light" : "medio";
   guardarVista();
 }

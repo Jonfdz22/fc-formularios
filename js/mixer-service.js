@@ -86,7 +86,7 @@ async function cambiarSesionMezcla() {
   claveMezcla = clave;
   limpiarBusquedaGeneral();
   window.prepTemporal = null;
-  const almacen = almacenMezcla = {clave, pausas:[], bloqueado:true};
+  const almacen = almacenMezcla = {clave, favoritas:[], pausas:[], bloqueado:true};
   campoProd('tab-igualar').inert = true;
   cargarMezclaActiva();
   if (!clave) { programarTrabajo(); return; }
@@ -98,13 +98,13 @@ async function cambiarSesionMezcla() {
         tx.onabort = () => reject(tx.error || Error('Error de lectura'));
         tx.oncomplete = resolve;
         const tabla = tx.objectStore(IDB_STORE);
-        for (const campo of ['activa','pausas','confirmado']) {
+        for (const campo of ['activa','pausas','favoritas','confirmado']) {
           const k = clave+':'+campo;
           const leer = tabla.get(k);
           leer.onsuccess = () => {
             let valor = leer.result;
             if (valor === undefined) {
-              valor = JSON.parse(localStorage.getItem(campo==='activa' ? clave : k) || (campo==='pausas'?'[]':'{}'));
+              valor = JSON.parse(localStorage.getItem(campo==='activa' ? clave : k) || (['pausas','favoritas'].includes(campo)?'[]':'{}'));
               tabla.put(valor,k);
             }
             almacen[campo] = valor;
@@ -112,7 +112,7 @@ async function cambiarSesionMezcla() {
         }
       });
       // Solo retirar copias antiguas después de confirmar la migración completa.
-      for (const k of [clave,clave+':pausas',clave+':confirmado']) localStorage.removeItem(k);
+      for (const k of [clave,clave+':pausas',clave+':favoritas',clave+':confirmado']) localStorage.removeItem(k);
     } finally { db.close(); }
   }).then(() => {
     if (almacen !== almacenMezcla) return;

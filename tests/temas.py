@@ -40,13 +40,15 @@ with sync_playwright() as pw:
     for w in (375,1280):
         page.set_viewport_size({'width':w,'height':820})
         for modo in ('light','dark','medio'):
-            for estilo in ('clasico','moderno'):
+            for estilo in ('clasico','moderno','win98','xp'):
                 page.evaluate("([modo,estilo])=>aplicarVista({modo,estilo})",[modo,estilo])
                 assert page.evaluate("modoColor.value")==modo
+                assert page.evaluate("document.body.dataset.estilo")==estilo
+                assert page.is_visible('#paletaRetro') == (estilo in ('win98','xp'))
                 for tab in tabs:
                     page.evaluate("(id)=>irATab(id)",tab)
                     assert page.is_visible('#'+tab),tab
                     assert page.evaluate('document.documentElement.scrollWidth')<=w,(w,modo,estilo,tab)
     assert not errores,errores
     browser.close()
-    print('OK · 11 pestañas, tres temas, dos estilos en móvil y PC')
+    print('OK · 11 pestañas, tres temas, cuatro estilos en móvil y PC')

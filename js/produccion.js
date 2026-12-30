@@ -2,20 +2,24 @@
 const campoProd = id => document.getElementById(id);
 function listaLocal(tipo) {
   if (!claveMezcla) return [];
-  if (tipo==='pausas') return almacenMezcla.pausas.slice();
-  const lista = JSON.parse(localStorage.getItem(claveMezcla + ':' + tipo) || '[]');
-  if (!Array.isArray(lista)) throw Error('Lista local inválida');
-  return lista;
+  return almacenMezcla[tipo].slice();
 }
-function escribirLista(tipo, lista) {
-  if (!claveMezcla) return false;
+async function escribirLista(tipo, lista) {
+  const almacen=almacenMezcla;
+  if (!claveMezcla || almacen.bloqueado || almacen.sincronizando) {
+    alert('Espera a que termine la sincronización y vuelve a intentarlo.');
+    return false;
+  }
+  almacen.bloqueado=true;
   try {
-    localStorage.setItem(claveMezcla + ':' + tipo, JSON.stringify(lista));
-    programarTrabajo();
-    return true;
+    await guardarTrabajoIDB(almacen,{[tipo]:lista});
+    return almacen===almacenMezcla;
   } catch {
     alert('No se pudo guardar. Revisa el espacio disponible.');
     return false;
+  } finally {
+    almacen.bloqueado=false;
+    if(almacen===almacenMezcla) programarTrabajo();
   }
 }
 
@@ -25,13 +29,13 @@ function idFavorita(f) {
 function textoFavorita(f) {
   return listaLocal('favoritas').includes(idFavorita(f)) ? '★ Quitar favorita' : '☆ Favorita';
 }
-function alternarFavorita(i, btn) {
+async function alternarFavorita(i, btn) {
   const f = window.busquedaActual[i];
   if (!f || !_tabPermitida('tab-prep')) return;
   const ids = new Set(listaLocal('favoritas'));
   const id = idFavorita(f);
   if (!ids.delete(id)) ids.add(id);
-  if (!escribirLista('favoritas', [...ids])) return;
+  if (!await escribirLista('favoritas', [...ids])) return;
   btn.textContent = textoFavorita(f);
   if (campoProd('prepFiltroOrigen').value === 'FAVORITAS') buscarParaPreparar();
 }
