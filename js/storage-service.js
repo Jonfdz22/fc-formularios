@@ -756,14 +756,7 @@ function descargarDB_JSON(selectivo = false) {
   if (!autorizarAccion("exportar")) return;
   const lista = selectivo ? obtenerFormulasSelectivas() : (window.DATABASE_SW || []);
   if (!lista || lista.length === 0) return alert("No hay fórmulas que coincidan con tu selección para descargar.");
-  const dataStr = "data:text/json;charset=utf-8," + encodeURIComponent(JSON.stringify(lista, null, 2));
-  const downloadAnchor = document.createElement('a');
-  downloadAnchor.setAttribute("href", dataStr);
-  downloadAnchor.setAttribute("download", `Catalogo_Formulas_${new Date().toISOString().split('T')[0]}.json`);
-  document.body.appendChild(downloadAnchor);
-  downloadAnchor.click();
-  downloadAnchor.remove();
-  if (typeof mostrarToast === 'function') mostrarToast(`⬇️ ${lista.length} fórmula(s) descargadas en JSON`);
+  return vistaTexto(`Catalogo_Formulas_${new Date().toISOString().split("T")[0]}.json`,JSON.stringify(lista,null,2));
 }
 
 function exportarDBaExcel(selectivo = false) {
@@ -775,12 +768,7 @@ function exportarDBaExcel(selectivo = false) {
     const tintesStr = (f.colorantes || []).map(c => `${c.tinta}: ${c.oz_litro}L / ${c.oz_galon}G / ${c.oz_cubeta}C`).join(" | ");
     csv += `"${f.codigo}","${f.nombre}","${f.marca || ''}","${f.tipo_pintura || f.linea || ''}","${f.base_color || ''}","${f.producto || ''}","${f.cliente || ''}","${f.esPropia ? 'SI' : 'NO'}","${f.rgb || ''}","${tintesStr}"\n`;
   });
-  const blob = new Blob(["\ufeff" + csv], { type: 'text/csv;charset=utf-8;' });
-  const link = document.createElement("a");
-  link.href = URL.createObjectURL(blob);
-  link.download = `BaseDatos_FC_${new Date().toISOString().split('T')[0]}.csv`;
-  link.click();
-  if (typeof mostrarToast === 'function') mostrarToast(`⬇️ ${lista.length} fórmula(s) exportadas a Excel`);
+  return vistaTexto(`BaseDatos_FC_${new Date().toISOString().split("T")[0]}.csv`,"\ufeff"+csv,"text/csv;charset=utf-8");
 }
 
 function exportarExcel() {
@@ -803,11 +791,7 @@ function exportarExcel() {
     csv += `"${h.contador}","${tipo}","${h.fecha}","${clienteLimpio}","${h.codigo}","${h.nombre}","${marca}","${h.producto}","${h.base}","${h.tamano}","${cant}","${comentariosLimpios}","${formulaLimpia}","${usuario}","${esEm}","${codSnap}","${nomSnap}"\n`;
   });
 
-  const blob = new Blob(["\ufeff" + csv], { type: 'text/csv;charset=utf-8;' });
-  const link = document.createElement("a");
-  link.href = URL.createObjectURL(blob);
-  link.download = `Historial_FC_${new Date().toISOString().split('T')[0]}.csv`;
-  link.click();
+  return vistaTexto(`Historial_FC_${new Date().toISOString().split("T")[0]}.csv`,"\ufeff"+csv,"text/csv;charset=utf-8");
 }
 
 async function borrarDB() {

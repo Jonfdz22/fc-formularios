@@ -118,7 +118,7 @@ with sync_playwright() as pw:
     page.select_option('#listaSalida','qz:Brother Rollo')
     page.click('#usarSalida')
     page.wait_for_function("salidaImpresion()==='qz:Brother Rollo'")
-    page.evaluate("""async ()=>{
+    page.evaluate("""()=>{window.pruebaVista=(async()=>{
       await _imprimirEnDymo(ETQ_MUESTRA,2,null);
       await probarReporte(document.createElement('button'));
       const historial=window.HISTORIAL_PREP;
@@ -130,7 +130,13 @@ with sync_playwright() as pw:
       let error='';
       try {await imprimirQZ(salidaReporte(),contextoSeguro(),'pdf','prueba')} catch(e) {error=e.message}
       if(!error.includes('Brother Carta')) throw Error('Falta de impresora');
-    }""")
+    })()}""")
+    for n in [1,2]:
+        page.locator('dialog.vista-informe canvas').wait_for(timeout=10000)
+        assert page.evaluate('trabajos.length')==n
+        page.click('.vista-informe [data-aceptar]')
+        page.wait_for_function(f'trabajos.length==={n+1}')
+    page.evaluate('pruebaVista')
     assert page.evaluate('trabajos')==[['Brother Rollo',2,'image','iVBOR'],['Brother Carta',1,'pdf','JVBER'],['Brother Carta',1,'pdf','JVBER']]
     page.evaluate("""()=>{
       esMovil=()=>true;

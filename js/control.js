@@ -274,7 +274,7 @@ function pintarStock(a){
   if(a.sinReglas) detalle('Traspasos sin acceso',['Actualiza las reglas de Firestore y vuelve a consultar.']);
   if(!a.incompleto){
     const pedidos=lista.filter(t=>t.cajas);
-    detalle('Pedido sugerido · '+pedidos.length+' tintas',pedidos.map(t=>t.nombre+' · '+t.id+' · '+t.cajas+' cajas de '+t.caja+' piezas'));
+    detalle('Pedido sugerido · '+pedidos.length+' tintas',pedidos.map(t=>(t.sku?t.sku+' · ':'')+t.nombre+' · '+t.id+' · '+t.cajas+' cajas de '+t.caja+' piezas'));
     if(puedeAjustar('exportar')){
       botonStock(panel,'Exportar CSV',()=>reporteStock(a,'csv'));
       botonStock(panel,'Imprimir inventario',()=>reporteStock(a,'impresora'));
@@ -301,7 +301,7 @@ function pintarStock(a){
       tarjeta.className='stock-item';
       const calculado=t.desde&&!a.incompleto;
       if(calculado&&t.estado!=='En rango') tarjeta.classList.add('stock-alerta');
-      const contenido=[t.nombre+' · '+(t.codigo||t.id),t.envase+' mL · Caja de '+t.caja];
+      const contenido=[t.nombre+' · '+(t.codigo||t.id)+(t.sku?' · SKU '+t.sku:''),t.envase+' mL · Caja de '+t.caja];
       if(calculado){
         contenido.push(t.saldo+' mL · '+t.estado,'Mín. '+t.min+' / Máx. '+t.max+' mL',
           t.codigo?'Consumo '+mlStock(t.industrial)+' mL':'Agua '+mlStock(t.agua)+' · Solvente '+mlStock(t.solvente)+' mL',
@@ -359,6 +359,23 @@ function editarStock(a,t){
   const aviso=document.createElement('p'),btn=document.createElement('button');
   btn.className='btn';btn.textContent='Guardar movimiento';
   form.append(aviso,btn);panel.replaceChildren(form);
+  const skuForm=document.createElement('form');
+  skuForm.className='fila';
+  skuForm.innerHTML='<label>Código de producto / SKU<input type="text" maxlength="40" name="sku" placeholder="Ej. 001-AZ"></label><button class="btn secundario">Guardar SKU</button>';
+  skuForm.elements.sku.value=t.sku||'';
+  panel.insertBefore(skuForm,form);
+  skuForm.onsubmit=async e=>{
+    e.preventDefault();
+    const sku=skuForm.elements.sku.value.trim();
+    if(sku===String(t.sku||'')) return;
+    if(!sku&&!confirm('¿Quitar el SKU de esta tinta?')) return;
+    try{
+      await guardarStock(a,t.id,'SKU · '+(sku||'Retirado'),d=>{
+        if(sku&&Object.entries(d.tintas).some(([id,x])=>id!==t.id&&String(x.sku||'').toUpperCase()===sku.toUpperCase())) throw Error('Ese SKU ya pertenece a otra tinta de la sucursal.');
+        (d.tintas[t.id]??={}).sku=sku;
+      });
+    }catch(err){alert(err.message);}
+  };
   const leer=()=>Object.fromEntries(new FormData(form));
   const volumen=d=>mlStock((d.cajas*t.caja+Number(d.unidades))*t.envase+Number(d.suelto));
   form.oninput=()=>{aviso.textContent='Cantidad · '+volumen(leer())+' mL';};
@@ -377,7 +394,7 @@ function editarStock(a,t){
     try{
       await guardarStock(a,t.id,d.tipo+' · '+ml+' mL · '+d.motivo.trim(),datos=>{
         const anterior=datos.tintas[t.id];
-        datos.tintas[t.id]=contar?{min,max,inicial:ml,desde:Date.now(),movimientos:0}:
+        datos.tintas[t.id]=contar?{sku:anterior?.sku||"",min,max,inicial:ml,desde:Date.now(),movimientos:0}:
           {...anterior,min,max,movimientos:mlStock(anterior.movimientos+(d.tipo==='Entrada'?ml:-ml))};
       });
     }catch(err){aviso.textContent=err.message;btn.disabled=false;}
@@ -484,26 +501,17 @@ async function reporteStock(a,modo){
   if(!vigenteStock(a)||!puedeAjustar('exportar')) return;
   const filas=Object.values(a.resumen.filas).filter(t=>t.desde&&(modo!=='pedido'||t.cajas));
   if(!filas.length) throw Error('No hay tintas para este reporte.');
-  const tabla=[['Familia','Código','Nombre','Saldo mL','Mín.','Máx.','Pzas/caja','Pedir cajas'],...filas.map(t=>[t.familia,t.id,t.nombre,t.saldo,t.min,t.max,t.caja,t.cajas])];
+  const tabla=[['Familia','Código','SKU','Nombre','Saldo mL','Mín.','Máx.','Pzas/caja','Pedir cajas'],...filas.map(t=>[t.familia,t.id,t.sku||"",t.nombre,t.saldo,t.min,t.max,t.caja,t.cajas])];
   if(modo==='csv'){
     const csv=tabla.map(f=>f.map(v=>'"'+String(v).replace(/^\s*[=+@-]/,"'$&").replaceAll('"','""')+'"').join(',')).join('\r\n');
-    const link=document.createElement('a');
-    link.href=URL.createObjectURL(new Blob(['\uFEFF',csv],{type:'text/csv;charset=utf-8'}));
-    link.download='Inventario-'+a.sid+'.csv';link.click();setTimeout(()=>URL.revokeObjectURL(link.href),5000);return;
+    return vistaTexto('Inventario-'+a.sid+'.csv','\uFEFF'+csv,'text/csv;charset=utf-8');
   }
   await _estLibPDF();
   if(!vigenteStock(a)||!puedeAjustar('exportar')) return;
   const pdf=new jspdf.jsPDF({orientation:'landscape',unit:'pt',format:'letter'});
-  pdf.setFontSize(11);
-  let y=0;
-  for(const row of tabla){
-    if(y>560){pdf.addPage();y=0;}
-    if(!y){
-      pdf.text((modo==='pedido'?'Pedido sugerido':'Inventario estimado')+' · '+nombreSucursal(a.sid)+' · '+fechaCentral(Date.now())+(a.resumen.avisos.length?' · Revisar consumo parcial':''),30,30);
-      y=60;
-    }
-    row.forEach((v,i)=>pdf.text(String(v).slice(0,i===2?22:15),[30,136,220,370,460,535,610,690][i],y));y+=18;
-  }
-  if(modo==='pedido') pdf.save('Pedido-'+a.sid+'.pdf');
-  else await imprimirReporte(pdf,salidaReporte(),a.s);
+  pdf.setFontSize(12);
+  pdf.text((modo==='pedido'?'Pedido sugerido':'Inventario estimado')+' · '+nombreSucursal(a.sid)+' · '+fechaCentral(Date.now())+(a.resumen.avisos.length?' · Revisar consumo parcial':''),30,30);
+  pdf.autoTable({head:[tabla[0]],body:tabla.slice(1),startY:48,margin:30,styles:{fontSize:9,overflow:'linebreak'},headStyles:{fillColor:[21,69,120]}});
+  await recuperarDestino(claveReporte());
+  return vistaInforme({doc:pdf,nombre:(modo==='pedido'?'Pedido-':'Inventario-')+a.sid+'.pdf',destino:salidaReporte(),imprimir:modo!=='pedido',sesion:a.s,validar:()=>vigenteStock(a)});
 }

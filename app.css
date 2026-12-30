@@ -2326,3 +2326,21 @@ button.stock-alerta {border-color:#d99325}
 #editarStock select,#editarStock input {width:100%;min-width:0}
 #editarStock>select {max-width:250px}
 #panelStock .stock-item small {font-size:.84rem}
+
+.vista-informe,.autorizar-ficha {color:var(--txt);background:var(--fondo);border:1px solid var(--borde);border-radius:16px;margin:auto;padding:16px;max-width:96vw}
+.vista-informe::backdrop,.autorizar-ficha::backdrop {background:#06172acc}
+.vista-informe[open] {display:flex;flex-direction:column;gap:10px;width:min(1100px,96vw);height:min(92dvh,1050px)}
+.vista-informe header,.vista-informe footer,.navegar-informe,.autorizar-ficha footer {display:flex;align-items:center;justify-content:space-between;gap:8px}
+.vista-informe small {display:block;overflow-wrap:anywhere}
+.navegar-informe {justify-content:center;flex-wrap:wrap}
+.navegar-informe select {width:auto;max-width:100%}
+.navegar-informe [hidden]{display:none}
+.hoja-informe {overflow:auto;flex:1;min-height:0;overscroll-behavior:contain;background:var(--fondo-suave);border-radius:8px}
+.hoja-informe canvas,.hoja-informe img {display:block;width:100%;height:auto;background:white;margin:auto}
+.hoja-informe table {min-width:100%;margin:0}
+.hoja-informe td,.hoja-informe th {white-space:pre-wrap;min-width:95px;overflow-wrap:anywhere;text-align:left}
+.hoja-informe th {position:sticky;top:0;background:#153e6c;color:white}
+.hoja-informe pre {white-space:pre-wrap;overflow-wrap:anywhere;padding:12px}
+.autorizar-ficha {width:420px}
+.autorizar-ficha p,.autorizar-ficha input {margin:12px 0}
+.autorizar-ficha [role=status] {color:var(--alerta)}

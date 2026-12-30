@@ -567,6 +567,7 @@ function _estGraficas(E) {
    EXCEL
    ========================================================================== */
 async function descargarExcelEstadisticas() {
+  const sesion=contextoSeguro();
   if (!autorizarAccion("exportar")) return;
   const { desde, hasta } = estRangoPeriodo();
   const btns = document.querySelectorAll(".est-btn-desc"); btns.forEach(b => b.disabled = true);
@@ -875,7 +876,10 @@ async function descargarExcelEstadisticas() {
 
     if (aviso) aviso.textContent = "⏳ Generando archivo…";
     const buf = await wb.xlsx.writeBuffer();
-    _estDescargar(new Blob([buf], { type: "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" }), _estNombreArchivo("xlsx", desde, hasta, E.sucursalTexto));
+    if(!await vistaInforme({libro:wb,sesion,nombre:_estNombreArchivo('xlsx',desde,hasta,E.sucursalTexto),blob:new Blob([buf],{type:'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'})})){
+      if(aviso) aviso.textContent='Descarga cancelada.';
+      return;
+    }
     if (aviso) aviso.textContent = "✅ Excel listo (" + E.R.length + " registros).";
   } catch (e) {
     console.error(e);
@@ -1041,12 +1045,14 @@ async function descargarPDFEstadisticas(imprimir=false) {
 
     if (aviso) aviso.textContent = "⏳ Generando archivo…";
     if (sesion!==contextoSeguro() || !puedeAjustar('exportar')) return;
-    if (imprimir) {
-      await imprimirReporte(doc,destino,sesion);
-      if (aviso) aviso.textContent=destino===sistema?'Revisa el diálogo de impresión.':'Reporte enviado a '+nombreSalida(destino);
+    if(!await vistaInforme({doc,destino,sesion,imprimir,nombre:_estNombreArchivo('pdf',desde,hasta,E.sucursalTexto)})){
+      if(aviso) aviso.textContent='Operación cancelada.';
       return;
     }
-    _estDescargar(doc.output("blob"), _estNombreArchivo("pdf", desde, hasta, E.sucursalTexto));
+    if(imprimir){
+      if(aviso) aviso.textContent=destino===sistema?'Revisa el diálogo de impresión.':'Reporte enviado a '+nombreSalida(destino);
+      return;
+    }
     if (aviso) aviso.textContent = "✅ PDF listo (" + n + " páginas).";
   } catch (e) {
     console.error(e);

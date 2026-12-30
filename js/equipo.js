@@ -334,7 +334,7 @@ async function probarReporte(boton) {
     const doc=new jspdf.jsPDF({unit:'pt',format:'letter'});
     doc.text('RELMA · Prueba de reportes',50,60);
     doc.text('Papel carta · '+nombreSalida(destino),50,95);
-    await imprimirReporte(doc,destino,sesion,'impresora');
+    await vistaInforme({doc,destino,sesion,imprimir:true,permiso:'impresora',nombre:'Prueba de reportes.pdf'});
   } catch(e) { alert(e.message); }
   finally { boton.disabled=false; }
 }

@@ -509,7 +509,7 @@ function verFormulasCliente(ref) {
 
   (window.FORMULAS_PROPIAS || []).forEach(f => {
     if (esDeCli(f)) {
-      const dbIndex = db.findIndex(item => item === f || (item.codigo === f.codigo && normalizar(item.nombre) === normalizar(f.nombre)));
+      const dbIndex = db.findIndex(item => item === f || (item.esPropia && (f.id ? item.id===f.id : esDeCli(item) && item.codigo === f.codigo && normalizar(item.nombre) === normalizar(f.nombre))));
       formulasCliente.push({ ...f, origen: 'Fórmula Propia', _dbIndex: dbIndex });
       codigosVistos.add(f.codigo);
     }
@@ -524,8 +524,8 @@ function verFormulasCliente(ref) {
 
   // También buscar preparaciones del historial para rescatar colores que no estén en propias
   (window.HISTORIAL_PREP || []).forEach(h => {
-    if (esDeCli(h)) {
-      const key = JSON.stringify([h.codigo,h.nombre,h.base,h.tamano,h.tipo_pintura,h.producto,h.formula]);
+    if (esDeCli(h)&&!cliObj?.ticketsOcultos?.includes(idTicketFicha(h))) {
+      const key = claveFicha(h);
       if (!codigosVistos.has(key) && !codigosVistos.has(h.codigo)) {
         codigosVistos.add(key);
         formulasCliente.push({
@@ -539,7 +539,7 @@ function verFormulasCliente(ref) {
           cliente: h.cliente,
           fecha: h.fecha,
           esPropia: true,
-          origen: 'Historial de preparación',
+          origen: 'Historial de preparación', _claveFicha:key,
           _dbIndex: -1
         });
       }
@@ -643,6 +643,8 @@ function verFormulasCliente(ref) {
               ✏️ Editar
             </button>` : ''}
             ${(f.cambios && f.cambios.length) && f._dbIndex !== -1 ? `<button class="btn secundario btn-sm" onclick="verCambiosFormula(${f._dbIndex})" style="padding: 7px 12px;">🕘 Cambios (${f.cambios.length})</button>` : ''}
+            ${cliObj&&f._claveFicha&&permisoFicha('editar')?'<button class="btn peligro btn-sm" data-baja="'+idxModal+'">Quitar de ficha</button>':''}
+            ${cliObj&&f.origen==='Fórmula Propia'&&f._dbIndex>=0&&!f.compartidaDe&&permisoFicha('eliminar')?'<button class="btn peligro btn-sm" data-baja="'+idxModal+'">Eliminar</button>':''}
             <button class="btn exito btn-sm" onclick="prepararFormulaDirecta(${idxModal})" style="padding: 7px 14px; font-weight: bold;">
               🧪 Preparar esta Fórmula
             </button>
@@ -652,6 +654,9 @@ function verFormulasCliente(ref) {
     }).join("");
   }
 
+  listaEl.querySelectorAll('[data-baja]').forEach(b=>{
+    b.onclick=()=>solicitarBajaFicha(cliObj,formulasCliente[Number(b.dataset.baja)],formulasCliente);
+  });
   modal.style.display = "flex";
 }
 
@@ -768,3 +773,92 @@ function copiarFormulaParaMezclador(index, fallbackIdx) {
     mostrarToast("Fórmula copiada. Ve a Preparar o Igualar para usarla");
   }
 }
+
+// Solo una autorización por acción, sin sustituir al operador ni guardar el PIN.
+async function comprobarAdminFicha(codigo){
+  const bloqueo=_leerBloqueo();
+  if(bloqueo.hasta>Date.now()) throw Error('Espera a que termine el bloqueo de PIN.');
+  const huella=await _huellaPIN(codigo);
+  const leer=(coleccion,id)=>fcDb.collection(coleccion).doc(id).get({source:'server'});
+  const indice=await leer('pinIndex',huella);
+  const uid=indice.exists&&indice.data().uid;
+  if(uid){
+    const usuario=await leer('usuarios',uid);
+    const perfil=usuario.exists&&usuario.data();
+    if(perfil?.estado==='activo'&&perfil.esAdmin===true&&!perfil.esPC){
+      const pin=await leer('pines',uid);
+      if(pin.exists&&pin.data().indice===huella){
+        _guardarBloqueo({fallos:0,hasta:0});
+        return perfil.nombre||uid;
+      }
+    }
+  }
+  bloqueo.fallos=(bloqueo.fallos||0)+1;
+  if(bloqueo.fallos>=MAX_INTENTOS_PIN){
+    bloqueo.hasta=Date.now()+MINUTOS_BLOQUEO_PIN*60000;bloqueo.fallos=0;
+  }
+  _guardarBloqueo(bloqueo);
+  throw Error(bloqueo.hasta>Date.now()?'Demasiados intentos. Espera '+MINUTOS_BLOQUEO_PIN+' minutos.':'Se requiere el PIN vigente de un administrador activo.');
+}
+function permisoFicha(accion){
+  return (esAdminActual()||FC_AUTH.perfil?.esPC===true)&&puedeAjustar(accion);
+}
+function solicitarBajaFicha(cli,f,lista){
+  const historial=!!f._claveFicha;
+  const permiso=historial?'editar':'eliminar';
+  if(!permisoFicha(permiso)||!cli) return;
+  const sesion=contextoSeguro(),modal=document.createElement('dialog');
+  const vigente=()=>modal.open&&sesion===contextoSeguro()&&permisoFicha(permiso)&&
+    obtenerClientePorId(cli.id)===cli&&window._formulasClienteActuales===lista&&
+    document.getElementById('modalFormulasCliente').style.display==='flex';
+  modal.className='autorizar-ficha';
+  modal.innerHTML=`<form><h3>Autorización de administrador</h3><p></p>
+    <label>PIN de administrador · Inicial y cuatro números
+      <input type="password" autocomplete="off" maxlength="5" required autocapitalize="characters">
+    </label><p role="status"></p><footer><button type="button" class="btn secundario">Cancelar</button>
+    <button class="btn peligro" type="submit">${historial?'Quitar de la ficha':'Eliminar fórmula'}</button></footer></form>`;
+  const input=modal.querySelector('input'),btn=modal.querySelector('[type=submit]'),estado=modal.querySelector('[role=status]');
+  modal.querySelector('p').textContent=cli.nombre+' · '+f.codigo+' — '+f.nombre+'. '+(historial?
+    'Se quitará de esta ficha. Los tickets y el consumo se conservan.':'La fórmula propia se enviará a la papelera. El historial se conserva.');
+  modal.querySelector('button').onclick=()=>modal.close();
+  modal.onclose=()=>modal.remove();
+  modal.querySelector('form').onsubmit=async e=>{
+    e.preventDefault();
+    if(btn.disabled||!vigente()) return modal.close();
+    const codigo=_normalizarCodigoPIN(input.value);input.value='';
+    if(!/^[A-Z][0-9]{4}$/.test(codigo)) return estado.textContent='Escribe la inicial seguida de cuatro números.';
+    btn.disabled=true;estado.textContent='Verificando autorización…';
+    try{
+      const admin=await comprobarAdminFicha(codigo);
+      if(!vigente()) return modal.close();
+      const detalle=cli.nombre+' · '+f.codigo+' · Autorizó '+admin;
+      if(historial){
+        const tickets=(window.HISTORIAL_PREP||[]).filter(h=>registroEsDeCliente(h,cli)&&claveFicha(h)===f._claveFicha);
+        if(!tickets.length) throw Error('La ficha cambió. Vuelve a abrirla.');
+        cli.ticketsOcultos=[...new Set([...(cli.ticketsOcultos||[]),...tickets.map(idTicketFicha)])];
+        cli.fechaActualizacion=new Date().toISOString();
+        persistirClientes();
+        auditar('Quitar de ficha',detalle);
+        modal.close();
+        verFormulasCliente(cli.id);
+        return;
+      }
+      const actual=window.DATABASE_SW[f._dbIndex];
+      if(!actual?.esPropia||actual.compartidaDe||!registroEsDeCliente(actual,cli)||actual.id!==f.id||
+         actual.codigo!==f.codigo||actual.nombre!==f.nombre||actual.formula!==f.formula)
+        throw Error('La fórmula cambió. Vuelve a abrir la ficha.');
+      modal.close();
+      await eliminarFormulaCatalogo(f._dbIndex);
+      if(sesion===contextoSeguro()&&!(window.DATABASE_SW||[]).includes(actual)){
+        auditar('Eliminar fórmula de cliente',detalle);
+        verFormulasCliente(cli.id);
+      }
+    }catch(e){estado.textContent=e.code?'No se pudo verificar el PIN en Firebase. Revisa la conexión y los permisos.':e.message;input.focus();}
+    finally{btn.disabled=false;}
+  };
+  document.body.append(modal);modal.showModal();input.focus();
+}
+function claveFicha(h){
+  return JSON.stringify([h.codigo,h.nombre,h.base,h.tamano,h.tipo_pintura,h.producto,h.formula]);
+}
+function idTicketFicha(h){return h.id||_claveHist(h);}

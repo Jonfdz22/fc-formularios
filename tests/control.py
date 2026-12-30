@@ -54,10 +54,15 @@ with sync_playwright() as pw:
       await abrirStock();
       if(!estadoInventario.resumen) throw Error(campoProd('estadoStock').textContent);
       editarStock(estadoInventario,estadoInventario.resumen.filas.L1);
-      const form=document.querySelector('#editarStock form');
+      const sku=document.querySelector('#editarStock [name=sku]');
+      sku.value='001-AZ';
+      await sku.form.onsubmit({preventDefault(){}});
+      editarStock(estadoInventario,estadoInventario.resumen.filas.L1);
+      const form=document.querySelector('#editarStock form:last-of-type');
       for(const [k,v] of Object.entries({cajas:4,suelto:2300,min:946,max:20000,motivo:'Conteo inicial'})) form.elements[k].value=v;
       await form.onsubmit({preventDefault(){}});
       const saldo=()=>estadoInventario.resumen.filas.L1.saldo;
+      if(estadoInventario.resumen.filas.L1.sku!=='001-AZ') throw Error('SKU');
       if(saldo()!==25004) throw Error('Conteo '+saldo());
       window.HISTORIAL_PREP=[{...h,timestamp:Date.now(),formula:'Azul = 2000 mL'}];
       await abrirStock();
@@ -85,5 +90,11 @@ with sync_playwright() as pw:
     for width in [390,1280]:
         page.set_viewport_size({"width":width,"height":840})
         assert page.locator("#panelStock").evaluate("p=>p.scrollWidth<=p.clientWidth+1")
+    page.get_by_role('button',name='Imprimir inventario').click()
+    page.wait_for_selector('.vista-informe canvas',timeout=10000)
+    page.click('.vista-informe [data-cerrar]')
+    page.get_by_role('button',name='Exportar CSV').click()
+    assert '001-AZ' in page.inner_text('.vista-informe table')
+    page.click('.vista-informe [data-cerrar]')
     assert not errores, errores
     browser.close()

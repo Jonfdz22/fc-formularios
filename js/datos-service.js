@@ -26,7 +26,7 @@ function _fechaEsAMs(txt) {
 }
 
 /** Lector de CSV (comillas, comas dentro de comillas, saltos de línea, BOM) */
-function _parsearCSV(texto) {
+function _parsearCSV(texto,crudo=false) {
   const filas = [];
   let fila = [], campo = "", enComillas = false;
   const t = String(texto || "").replace(/^﻿/, "");
@@ -46,19 +46,14 @@ function _parsearCSV(texto) {
   }
   fila.push(campo);
   if (fila.some(x => x !== "")) filas.push(fila);
+  if (crudo) return filas;
   if (!filas.length) return [];
   const enc = filas[0].map(h => String(h).toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/\s/g, ""));
   return filas.slice(1).map(f => { const o = {}; enc.forEach((h, i) => { o[h] = (f[i] || "").trim(); }); return o; });
 }
 
 function _descargarTexto(nombre, texto, mime) {
-  const blob = new Blob([texto], { type: mime || "application/json;charset=utf-8" });
-  const a = document.createElement("a");
-  a.href = URL.createObjectURL(blob);
-  a.download = nombre;
-  document.body.appendChild(a);
-  a.click();
-  a.remove();
+  return vistaTexto(nombre,texto,mime||'application/json;charset=utf-8','exportar');
 }
 
 function _hoyISO() { return new Date().toISOString().split("T")[0]; }
