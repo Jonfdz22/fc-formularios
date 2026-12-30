@@ -1220,7 +1220,7 @@ async function guardarMinutosPC() {
 
 /* ==================== ARRANQUE ==================== */
 
-(function arrancarAcceso() {
+document.addEventListener("DOMContentLoaded", function arrancarAcceso() {
   if (!fcAuth || !fcDb) {
     vistaError("No se pudo cargar el sistema de usuarios. Revisa tu conexión a internet y vuelve a intentar.");
     return;
@@ -1229,22 +1229,28 @@ async function guardarMinutosPC() {
     vistaError("Abre la app desde su dirección segura (https://…). Desde un archivo local no funcionan los usuarios.");
     return;
   }
-  vistaCargando();
+  vistaCargando("Verificando tu sesión…");
+  vigilarInicio();
   fcAuth.onAuthStateChanged(user => {
-    FC_AUTH.user = user;
-    if (!user) {
-      FC_AUTH.perfil = null;
-      actualizarAjustes();
-      FC_AUTH.usuarios = [];
-      _detenerEscuchas();
-      document.body.classList.remove("es-admin");
-      document.body.classList.remove("es-pc-tienda");
-      const chip = document.getElementById("chipUsuario");
-      if (chip) chip.style.display = "none";
-      _pintarOperador();
-      vistaLogin();
-      return;
+    try {
+      FC_AUTH.user = user;
+      if (!user) {
+        FC_AUTH.perfil = null;
+        actualizarAjustes();
+        FC_AUTH.usuarios = [];
+        _detenerEscuchas();
+        document.body.classList.remove("es-admin");
+        document.body.classList.remove("es-pc-tienda");
+        const chip = document.getElementById("chipUsuario");
+        if (chip) chip.style.display = "none";
+        _pintarOperador();
+        vistaLogin();
+        return;
+      }
+      _iniciarSesion(user);
+    } catch (e) {
+      console.error("Inicio de sesión",e);
+      vistaError("No se pudo iniciar la sesión. Vuelve a intentarlo.");
     }
-    _iniciarSesion(user);
-  });
-})();
+  }, () => vistaError("No se pudo verificar la sesión. Revisa tu conexión."));
+}, {once:true});

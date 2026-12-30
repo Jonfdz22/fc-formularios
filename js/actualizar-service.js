@@ -3,7 +3,7 @@
    - El chip de arriba ("RELMA · v1.25") muestra la versión que tiene ESTE aparato.
    - Al tocarlo, revisa si hay una versión nueva y, si la hay, pregunta y actualiza.
    - Al abrir la app (y al volver a ella) revisa solo, y si hay versión nueva el chip avisa.
-   - No borra datos: solo limpia los archivos guardados de la app y recarga.
+   - No borra datos: actualiza los archivos de la app y recarga.
    ========================================================================== */
 (function () {
   let versionNueva = null;
@@ -61,21 +61,33 @@
     } catch (e) { /* sin internet o sin acceso: no pasa nada */ }
   }
 
-  /** Limpia los archivos guardados de la app y recarga. NO toca fórmulas, clientes ni historial. */
+  // Conservar la versión activa hasta que la nueva esté completa.
   window.forzarActualizacion = async function () {
     try {
-      if ("serviceWorker" in navigator) {
-        const regs = await navigator.serviceWorker.getRegistrations();
-        await Promise.all(regs.filter(r => r.scope === new URL("./",location.href).href).map(r => r.unregister()));
+      const reg = await navigator.serviceWorker?.getRegistration("./");
+      if (reg) {
+        await reg.update();
+        const worker = reg.installing || reg.waiting;
+        if (worker) await new Promise((resolve,reject)=>{
+          const limite=setTimeout(()=>reject(Error("Tiempo de espera agotado")),45000);
+          function comprobar(){
+            if (!["activated","redundant"].includes(worker.state)) return;
+            clearTimeout(limite);
+            worker.removeEventListener("statechange",comprobar);
+            if (worker.state==="activated") resolve();
+            else reject(Error("Instalación incompleta"));
+          }
+          worker.addEventListener("statechange",comprobar);
+          comprobar();
+        });
       }
-      if (window.caches) {
-        const claves = await caches.keys();
-        await Promise.all(claves.filter(k => k.startsWith("fc-formularios-")).map(k => caches.delete(k)));
-      }
-    } catch (e) { console.warn("No se pudo limpiar todo:", e); }
-    const url = new URL(location.href);
-    url.searchParams.set("u", Date.now());
-    location.replace(url.toString());
+      const url = new URL(location.href);
+      url.searchParams.set("nc",Date.now());
+      location.replace(url.href);
+    } catch (e) {
+      console.warn("Actualización pendiente",e);
+      alert("No se completó la actualización. Puedes seguir usando esta versión y reintentar con mejor conexión.");
+    }
   };
 
   /** Lo que hace el chip de versión al tocarlo */

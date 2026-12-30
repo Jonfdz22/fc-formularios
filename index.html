@@ -17,13 +17,38 @@
 </head>
 <body>
 <!-- PANTALLA DE ENTRADA (usuarios). La controla js/auth-service.js -->
-<div id="pantallaAcceso" class="acceso-overlay"><div class="acceso-caja"><div class="acceso-cargando"><div class="acceso-spinner"></div><p>Cargando…</p></div></div></div>
+<div id="pantallaAcceso" class="acceso-overlay"><div class="acceso-caja"><div class="acceso-cargando"><div class="acceso-spinner"></div><p role="status">Abriendo FC Formularios…</p></div></div></div>
+<script>
+  // Este control funciona incluso si algún script externo no termina de llegar.
+  function vigilarInicio() {
+    const panel=document.querySelector('#pantallaAcceso .acceso-cargando');
+    if (!panel) return;
+    setTimeout(function(){
+      if (!panel.isConnected) return;
+      const ayuda=document.createElement('p');
+      ayuda.textContent=navigator.onLine
+        ? 'Está tardando más de lo habitual. Puedes esperar o reintentar sin borrar tus datos.'
+        : 'Sin conexión. Revisa la red y vuelve a intentar.';
+      const boton=document.createElement('button');
+      boton.className='btn acceso-btn';
+      boton.textContent='Reintentar inicio';
+      boton.onclick=function(){ location.reload(); };
+      panel.append(ayuda,boton);
+    },10000);
+  }
+  vigilarInicio();
+  if (new URL(location.href).searchParams.has("nc")) {
+    const inicioURL=new URL(location.href);
+    inicioURL.searchParams.delete("nc");
+    history.replaceState(history.state,"",inicioURL.href);
+  }
+</script>
 
 <div class="contenedor">
   <div class="header-app">
     <div class="marca-movil"><b>RELMA</b> FC Formularios</div>
     <button class="tema-movil" onclick="toggleTema()">Tema medio</button>
-    <div class="header-brand"><h2>🧪 FC Formularios</h2><button type="button" id="chipVersion" class="version-chip" onclick="revisarActualizacion()" title="Toca para buscar una versión nueva">RELMA · v1.51</button></div>
+    <div class="header-brand"><h2>🧪 FC Formularios</h2><button type="button" id="chipVersion" class="version-chip" onclick="revisarActualizacion()" title="Toca para buscar una versión nueva">RELMA · v1.52</button></div>
     <div class="header-actions">
       <span id="estadoConexion" class="status-chip">● Listo</span>
       <button id="chipOperador" class="chip-operador" style="display:none;" onclick="clicChipOperador()" title="Operador actual en la PC TIENDA"></button>
@@ -1304,44 +1329,43 @@
   </dialog>
 
   <!-- Bibliotecas Externas -->
-  <script src="dymo.connect.framework.js"></script>
-  <script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/2.16.105/pdf.min.js"></script>
+  <script defer src="dymo.connect.framework.js"></script>
   <!-- Firebase (usuarios y nube) -->
-  <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-app-compat.js"></script>
-  <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-auth-compat.js"></script>
-  <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore-compat.js"></script>
+  <script defer crossorigin="anonymous" src="https://www.gstatic.com/firebasejs/10.14.1/firebase-app-compat.js"></script>
+  <script defer crossorigin="anonymous" src="https://www.gstatic.com/firebasejs/10.14.1/firebase-auth-compat.js"></script>
+  <script defer crossorigin="anonymous" src="https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore-compat.js"></script>
 
     <!-- Módulos de la Aplicación -->
-  <script src="js/firebase-config.js?v=1512"></script>
-  <script src="js/constants.js?v=140"></script>
-  <script src="js/colores-rgb-data.js?v=140"></script>
-  <script src="js/rgb-model.js?v=140"></script>
-  <script src="js/color-math.js?v=140"></script>
-  <script src="js/paginas-sw.js?v=140"></script>
-  <script src="js/datos-service.js?v=148"></script>
-  <script src="js/storage-service.js?v=149"></script>
-  <script src="js/clients-service.js?v=1512"></script>
-  <script src="js/mixer-service.js?v=151"></script>
-  <script src="js/vendor/qrcode.js?v=1"></script>
-  <script src="js/etiqueta-service.js?v=1421"></script>
-  <script src="js/dymo-service.js?v=1441"></script>
-  <script src="js/pdf-service.js?v=140"></script>
-  <script src="js/catalog-service.js?v=149"></script>
-  <script src="js/app.js?v=151"></script>
-  <script src="js/equipo.js?v=148"></script>
-  <script src="js/produccion.js?v=151"></script>
-  <script src="js/vista-reportes.js?v=148"></script>
-  <script src="js/control.js?v=149"></script>
-  <script src="js/central.js?v=147"></script>
-  <script src="js/conexiones.js?v=151"></script>
-  <script src="js/seguridad.js?v=149"></script>
-  <script src="js/ajustes.js?v=1511"></script>
-  <script src="js/auth-service.js?v=149"></script>
-  <script src="js/sync-service.js?v=149"></script>
-  <script src="js/cola-impresion.js?v=1441"></script>
-  <script src="js/wakelock-service.js?v=140"></script>
-  <script src="js/actualizar-service.js?v=143"></script>
-  <script src="js/foto-color.js?v=147"></script>
-  <script src="js/estadisticas-service.js?v=148"></script>
+  <script defer src="js/firebase-config.js?v=152"></script>
+  <script defer src="js/constants.js?v=140"></script>
+  <script defer src="js/colores-rgb-data.js?v=140"></script>
+  <script defer src="js/rgb-model.js?v=140"></script>
+  <script defer src="js/color-math.js?v=140"></script>
+  <script defer src="js/paginas-sw.js?v=140"></script>
+  <script defer src="js/datos-service.js?v=148"></script>
+  <script defer src="js/storage-service.js?v=149"></script>
+  <script defer src="js/clients-service.js?v=1512"></script>
+  <script defer src="js/mixer-service.js?v=151"></script>
+  <script defer src="js/vendor/qrcode.js?v=1"></script>
+  <script defer src="js/etiqueta-service.js?v=1421"></script>
+  <script defer src="js/dymo-service.js?v=1441"></script>
+  <script defer src="js/pdf-service.js?v=152"></script>
+  <script defer src="js/catalog-service.js?v=149"></script>
+  <script defer src="js/app.js?v=151"></script>
+  <script defer src="js/equipo.js?v=148"></script>
+  <script defer src="js/produccion.js?v=151"></script>
+  <script defer src="js/vista-reportes.js?v=148"></script>
+  <script defer src="js/control.js?v=149"></script>
+  <script defer src="js/central.js?v=147"></script>
+  <script defer src="js/conexiones.js?v=151"></script>
+  <script defer src="js/seguridad.js?v=149"></script>
+  <script defer src="js/ajustes.js?v=1511"></script>
+  <script defer src="js/auth-service.js?v=152"></script>
+  <script defer src="js/sync-service.js?v=149"></script>
+  <script defer src="js/cola-impresion.js?v=1441"></script>
+  <script defer src="js/wakelock-service.js?v=140"></script>
+  <script defer src="js/actualizar-service.js?v=152"></script>
+  <script defer src="js/foto-color.js?v=147"></script>
+  <script defer src="js/estadisticas-service.js?v=148"></script>
 </body>
 </html>

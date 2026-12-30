@@ -2,24 +2,11 @@
    FC FORMULARIOS V4 — LECTOR Y PARSER DE CATÁLOGOS PDF (PDF.JS)
    ========================================================================== */
 
-const pdfjsLib = window['pdfjs-dist/build/pdf'] || window.pdfjsLib || null;
-if (pdfjsLib && pdfjsLib.GlobalWorkerOptions) {
-  pdfjsLib.GlobalWorkerOptions.workerSrc = 'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/2.16.105/pdf.worker.min.js';
-}
-
 /**
  * Procesa un archivo PDF de catálogo de fórmulas mediante PDF.js.
  */
 async function procesarPDF() {
   const status = document.getElementById("statusPDF");
-  if (!pdfjsLib) {
-    if (status) {
-      status.textContent = "No se pudo cargar PDF.js. Comprueba la conexión a Internet y vuelve a intentarlo.";
-      status.style.color = "var(--alerta)";
-    }
-    return;
-  }
-
   const fileInput = document.getElementById("pdfFile");
   if (!fileInput || !fileInput.files.length) {
     if (status) {
@@ -41,7 +28,9 @@ async function procesarPDF() {
   try {
     const file = fileInput.files[0];
     const arrayBuffer = await file.arrayBuffer();
-    const pdf = await pdfjsLib.getDocument(arrayBuffer).promise;
+    const lib = await import('./vendor/pdf.4.10.38.js?v=1');
+    lib.GlobalWorkerOptions.workerSrc = new URL('js/vendor/pdf.worker.4.10.38.js?v=1',document.baseURI).href;
+    const pdf = await lib.getDocument({data:arrayBuffer,isEvalSupported:false}).promise;
     let nuevasFormulas = 0;
 
     for (let i = 1; i <= pdf.numPages; i++) {
