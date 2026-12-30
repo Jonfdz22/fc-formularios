@@ -174,9 +174,21 @@ async function empujar(k, todo = false) {
     id: e.id, hash: e.hash, restaurar:known[e.id]==="restaurar",
     data: { d: JSON.stringify(e.item), t: c.ts(e.item), por, act: firebase.firestore.FieldValue.serverTimestamp() }
   }));
+  // El marcador conserva solo la dosis necesaria para inventario, sin los datos del cliente.
+  const consumos=new Map();
+  if(k==='historial'&&borrar.length){
+    const diario=await idbGet('diario139:'+sucursalTrabajo());
+    for(const e of diario?.papelera||[]){
+      if(e.k!=='historial'||consumos.has(e.registro.id)) continue;
+      const {id,tipo,formula,cantidad,copias,tipo_pintura,linea,producto,marca,timestamp,fechaCreacion}=e.registro;
+      if(!formula||tipo==='conversion') continue;
+      const consumido=_msSync(timestamp||fechaCreacion);
+      if(consumido) consumos.set(id,{consumido,dosis:JSON.stringify({tipo,formula,cantidad,copias,tipo_pintura,linea,producto,marca,timestamp:consumido})});
+    }
+  }
   borrar.forEach(id => ops.push({
     id, borrar: true,
-    data: { borrado: true, t: Date.now(), por, act: firebase.firestore.FieldValue.serverTimestamp() }
+    data: { ...consumos.get(id), borrado: true, t: Date.now(), por, act: firebase.firestore.FieldValue.serverTimestamp() }
   }));
 
   for (let i = 0; i < ops.length; i += SYNC_MAX_BATCH) {

@@ -68,11 +68,11 @@ service cloud.firestore {
       allow read: if activo() && request.auth.uid == uid;
       allow create, update: if activo() && request.auth.uid == uid
         && request.resource.data.keys().hasOnly(['modo','estilo','orden'])
-        && request.resource.data.modo in ['light','dark','auto']
+        && request.resource.data.modo in ['light','medio','dark','auto']
         && request.resource.data.estilo in ['clasico','moderno']
         && request.resource.data.orden is list && request.resource.data.orden.size() <= 16
         && request.resource.data.orden.hasOnly(['tab-inicio','tab-prep','tab-clientes','tab-igualar',
-          'tab-emerald','tab-conv','tab-comp','tab-rgb','tab-hist','tab-config']);
+          'tab-emerald','tab-conv','tab-comp','tab-rgb','tab-hist','tab-stock','tab-config']);
     }
 
     function soloEtiquetaLocal(antes, despues) {
@@ -97,6 +97,14 @@ service cloud.firestore {
     }
 
     // Ajustes generales (minutos de la PC, lista de sucursales, etc.)
+    match /auditoria/{sid}/eventos/{id} {
+      allow read: if admin();
+      allow create: if escribeSuc(sid) && request.resource.data.uid == request.auth.uid
+        && request.resource.data.fecha == request.time
+        && request.resource.data.keys().hasOnly(['uid','cuenta','operador','accion','detalle','fecha'])
+        && request.resource.data.accion is string && request.resource.data.accion.size() <= 100
+        && request.resource.data.detalle is string && request.resource.data.detalle.size() <= 600;
+    }
     match /traspasos/{folio} { allow read, create, update: if admin(); }
     match /config/{doc} {
       allow get: if accion('inventario') && doc == 'tintas_' + miSuc();

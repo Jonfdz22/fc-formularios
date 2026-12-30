@@ -52,6 +52,16 @@ with sync_playwright() as pw:
     assert page.locator('#gridClientes .cliente-stats b').text_content()=='1'
     assert 'Fórmulas (1)' in page.locator('#gridClientes').text_content()
     assert page.locator('#modalFormulasClienteConteo').text_content()=='1 fórmula encontrada'
+    page.click('.recuperar-ficha summary')
+    page.click('.recuperar-ficha button')
+    page.fill('.autorizar-ficha input','A1234')
+    page.click('.autorizar-ficha [type=submit]')
+    page.wait_for_function('CLIENTES[0].ticketsOcultos.length===0')
+    assert page.locator('#gridClientes .cliente-stats b').text_content()=='2'
+    page.click('[data-baja="1"]')
+    page.fill('.autorizar-ficha input','A1234')
+    page.click('.autorizar-ficha [type=submit]')
+    page.wait_for_function('CLIENTES[0].ticketsOcultos.length===2')
     page.click('[data-baja="0"]')
     page.fill('.autorizar-ficha input','A1234')
     page.click('.autorizar-ficha [type=submit]')

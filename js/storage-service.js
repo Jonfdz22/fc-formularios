@@ -810,7 +810,7 @@ async function borrarDB() {
 
 function borrarHistorialPrep() {
   if (!esAdminActual()) return;
-  if (confirm("⚠️ ¿Estás seguro de que quieres borrar TODO el historial? Se guardará una copia en la papelera local.")) {
+  if (confirm("⚠️ ¿Estás seguro de que quieres borrar TODO el historial? Se guardará una copia en la papelera local y se conservará el consumo.")) {
     const filas=window.HISTORIAL_PREP.slice();
     return enviarPapelera("historial",filas,()=>{
     const quitar=new Set(filas);

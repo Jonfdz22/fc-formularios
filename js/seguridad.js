@@ -46,6 +46,7 @@ async function cambiarDiario(accion,detalle,modificar) {
       tx.onabort = () => reject(tx.error || Error("No se pudo guardar el movimiento"));
     });
   } finally { db.close(); }
+  registrarAuditoria(suc,evento);
 }
 
 function auditar(accion,detalle) {
@@ -100,6 +101,7 @@ async function restaurarEntrada(clave) {
     _guardarKnown(k);
   }
   lista.unshift(r);
+  auditar("Registrar "+(r.tipo||"preparación"),descripcionRegistro(r));
   if (k==="propias") reconciliarPropias();
   if (k==="agregadas") reconciliarAgregadas();
   guardarEnStorage(k==="fabrica" ? "fc_conv_db" : SYNC_COLS[k].clave,lista);
@@ -329,6 +331,7 @@ function insertarTicketUnico(r) {
   if (lista.some(x=> x===r || (r.id && x.id===r.id) ||
     (r.contador && x.contador===r.contador && r.timestamp && r.timestamp===x.timestamp && _claveHist(x)===_claveHist(r)))) return;
   lista.unshift(r);
+  auditar("Registrar "+(r.tipo||"preparación"),descripcionRegistro(r));
 }
 
 // Escribir la copia en una transacción antes de actualizar la caché de lectura rápida.
@@ -370,4 +373,34 @@ async function restaurarCopiaNativa(datos) {
   for (const [k,v] of campos) {
     try { localStorage.setItem(k,v); } catch { localStorage.removeItem(k); }
   }
+}
+
+// La bitácora local sigue disponible si falta conexión o si las reglas aún no se actualizaron.
+function registrarAuditoria(sid,e){
+  if(!fcDb?.collection||!e.uid||FC_AUTH.user?.uid!==e.uid||sucursalTrabajo()!==sid) return;
+  const aviso=()=>{if(sucursalTrabajo()===sid) porIdSeg('estadoAuditoria').textContent='Hay eventos locales sin confirmar en Firebase. Revisa la conexión y las reglas.';};
+  try{
+    const ref=fcDb.collection('auditoria').doc(sid);
+    if(!ref.collection) return;
+    ref.collection('eventos').add({
+      uid:e.uid,cuenta:e.cuenta||'',operador:e.operador||'',accion:String(e.accion).slice(0,100),
+      detalle:String(e.detalle||'').slice(0,600),fecha:firebase.firestore.FieldValue.serverTimestamp()
+    }).catch(aviso);
+  }catch{aviso();}
+}
+async function consultarAuditoria(btn){
+  const s=contextoSeguro(),sid=sucursalTrabajo(),panel=porIdSeg('auditoriaSucursal');
+  if(!sesionDriveValida(s)) return;
+  btn.disabled=true;panel.textContent='Consultando…';
+  try{
+    const snap=await fcDb.collection('auditoria').doc(sid).collection('eventos').orderBy('fecha','desc').limit(100).get({source:'server'});
+    if(!sesionDriveValida(s)) return;
+    panel.textContent=nombreSucursal(sid)+' · Últimos '+snap.size+' eventos confirmados';
+    for(const doc of snap.docs){
+      const e=doc.data(),r=document.createElement('article');
+      r.textContent=[fechaCentral(e.fecha.toMillis()),e.cuenta,e.operador,e.accion,e.detalle].filter(Boolean).join(' · ');
+      panel.append(r);
+    }
+  }catch(e){if(sesionDriveValida(s)) panel.textContent='No se pudo leer la auditoría compartida. Revisa las reglas de Firestore y la conexión.';}
+  finally{btn.disabled=false;}
 }

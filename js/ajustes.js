@@ -49,13 +49,17 @@ let cuentaVista = null;
 function pintarTema() {
   const modo = document.getElementById("modoColor").value;
   document.body.classList.toggle("light-mode", modo === "light" || (modo === "auto" && !sistemaColor.matches));
+  document.body.classList.toggle("medio",modo==="medio");
+  const siguiente=modo==="medio"?"claro":document.body.classList.contains("light-mode")?"oscuro":"medio";
+  document.querySelector(".tema-movil").textContent="Tema "+siguiente;
+  document.querySelectorAll('[onclick="toggleTema()"]').forEach(b=>b.title="Cambiar a tema "+siguiente);
   document.body.classList.toggle("moderno", document.getElementById("estiloVista").value === "moderno");
   document.body.classList.remove("mas-abierto");
 }
 sistemaColor.addEventListener("change", pintarTema);
 
 function aplicarVista(v) {
-  document.getElementById("modoColor").value = ["light","dark","auto"].includes(v?.modo) ? v.modo : modoInicial;
+  document.getElementById("modoColor").value = ["light","medio","dark","auto"].includes(v?.modo) ? v.modo : modoInicial;
   document.getElementById("estiloVista").value = (v?.estilo === "moderno" || (!v?.estilo && matchMedia("(max-width:768px)").matches)) ? "moderno" : "clasico";
   const tabs = document.getElementById("tabsContainer");
   tabs.append(...tabsOriginales);

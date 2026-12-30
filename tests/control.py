@@ -38,6 +38,10 @@ with sync_playwright() as pw:
       for(let i=0;i<8;i++) f.cambios=guardarVersion(f,'prueba',[]);
       if(f.cambios.filter(c=>c.anterior).length!==5) throw Error('Versiones');
       const now=Date.now();
+      ajustarPedidos(r,'shagun',[{pendiente:true,id:'N1',destino:'shagun',piezas:1,recibidas:0,envase:946}]);
+      if(t.cajas!==0||t.entrante!==946) throw Error('Pedido duplicado');
+      FC_AUTH.config.skuGlobal={L1:'GLOBAL-01'};
+      if(resumenStock(cfg,[],'shagun').filas.L1.sku!=='GLOBAL-01') throw Error('Global');
       const formulas=[{...h,id:'x',tipo_pintura:'INDUSTRIAL',formula:'Negro (LB) = 1/32'},
           {...h,id:'y',tipo_pintura:'INDUSTRIAL ACCURATE',formula:'LB = 2/32'}];
       const industrial=resumenStock({tintas:{},accurate:{LB:'Negro'}},formulas,'shagun');
@@ -47,7 +51,8 @@ with sync_playwright() as pw:
       const docs=new Map();
       const ref=key=>({key,id:key.split('/').pop(),get:async()=>({exists:docs.has(key),data:()=>docs.get(key)})});
       const tx={get:r=>r.get(),set:(r,d)=>docs.set(r.key,structuredClone(d))};
-      fcDb={runTransaction:async fn=>fn(tx),collection:c=>({doc:id=>ref(c+'/'+id),where:()=>({get:async()=>({docs:[...docs].filter(([k,v])=>k.startsWith('traspasos/')&&v.pendiente).map(([k,v])=>({id:k.split('/')[1],data:()=>structuredClone(v)}))})})})};
+      let bajas=[];
+      fcDb={runTransaction:async fn=>fn(tx),collection:c=>({doc:id=>ref(c+'/'+id),where:()=>({limit:()=>({get:async()=>({size:bajas.length,docs:bajas})}),get:async()=>({docs:[...docs].filter(([k,v])=>k.startsWith('traspasos/')&&v.pendiente).map(([k,v])=>({id:k.split('/')[1],data:()=>structuredClone(v)}))})})})};
       SYNC.listo=true;SYNC.sucursal='shagun';SYNC.primeraCarga.historial=true;
       window.HISTORIAL_PREP=[];
       limpiarControl();
@@ -67,6 +72,13 @@ with sync_playwright() as pw:
       window.HISTORIAL_PREP=[{...h,timestamp:Date.now(),formula:'Azul = 2000 mL'}];
       await abrirStock();
       if(saldo()!==23004) throw Error('Consumo '+saldo());
+      const original=window.HISTORIAL_PREP[0];
+      bajas=[{id:original.id,data:()=>({borrado:true,dosis:JSON.stringify(original)})}];
+      window.HISTORIAL_PREP=[];await abrirStock();
+      if(saldo()!==23004) throw Error("Baja repuso tinta");
+      window.HISTORIAL_PREP=[original];await abrirStock();
+      if(saldo()!==23004) throw Error("Consumo duplicado");
+      bajas=[];
       docs.set('config/tintas_chapala',{registro:JSON.stringify({tintas:{L1:{inicial:0,movimientos:0,desde:1,min:1,max:10000}},revision:0,bitacora:[]})});
       calcularStock=async(sid,d,p)=>({resumen:resumenStock(d,sid==='shagun'?window.HISTORIAL_PREP:[],sid,p),incompleto:false});
       window.prompt=()=>6;

@@ -2344,3 +2344,38 @@ button.stock-alerta {border-color:#d99325}
 .autorizar-ficha {width:420px}
 .autorizar-ficha p,.autorizar-ficha input {margin:12px 0}
 .autorizar-ficha [role=status] {color:var(--alerta)}
+
+/* Pizarra mantiene los colores de las muestras y del papel de impresión. */
+@media screen {
+  body.medio,body.moderno.medio {
+    color-scheme:dark;
+    --fondo:#344456;--fondo-suave:#45596e;--borde:#72879b;--txt:#fff;
+    --txt-suave:#e1eaf3;--primario:#b8e5ff;--primario-hover:#d5efff;
+    --exito:#97f4cd;--alerta:#ffcbcd;--advertencia:#ffdf9c;--morado:#e5d8ff;
+    --sombra:0 10px 26px #12293e26;--sombra-card:0 3px 12px #16263824;
+    background:#35475c;color:var(--txt);
+  }
+  body {--bg:var(--fondo);--bg-card:var(--fondo-suave);--bg-input:var(--fondo);--texto:var(--txt)}
+  body.medio :is(.panel,.tabs,.quick-action,.stat-card,.welcome-panel,.config-group,.modal-editor-card,.tarjeta-cliente,.tarjeta-formula-cliente,.prep-item,.modal-content,.card) {
+    background:var(--fondo-suave);color:var(--txt);border-color:var(--borde);
+  }
+  body.medio :is(input:not([type=checkbox],[type=radio],[type=color],[type=range]),select,textarea,option,.busqueda-cristal,.tab-btn,th) {
+    background-color:var(--fondo);color:var(--txt);border-color:var(--borde)
+  }
+  body.medio :is(input,textarea)::placeholder {color:#cad9e7;opacity:1}
+  body.medio .tab-btn.activo {background:#164f86;color:white;box-shadow:inset 0 -3px #9ddaff}
+  body.medio .header-app {background:#263e59;color:#fff}
+  body.medio .btn:not(.peligro,.exito,.secundario,.advertencia) {background:linear-gradient(#2463ad,#164989);color:white}
+  body.medio .btn.secundario {background:linear-gradient(#405972,#30455f);color:white}
+  body.medio .btn.exito {background:#106547;color:white}
+  body.medio .btn.peligro {background:#a72440;color:white}
+  body.medio :is(a,.small-note) {color:var(--txt-suave)}
+  body.light-mode {color-scheme:light}
+  body.light-mode .hoja-informe td {color:var(--txt);background:var(--fondo-suave)}
+  #tab-inicio #alertaExistencias:not([hidden]) {display:block;margin:0 0 12px;width:100%;padding:13px;text-align:left;font:600 14px/1.5 system-ui;color:var(--txt);background:var(--fondo-suave);border:1px solid var(--borde);border-left:5px solid #e8a533;border-radius:12px;cursor:pointer}
+  #listaTiendas article,#auditoriaSucursal article,.recuperar-ficha {background:var(--fondo);color:var(--txt);border:1px solid var(--borde);border-radius:12px;margin:10px 0;padding:12px;overflow-wrap:anywhere}
+  #auditoriaSucursal {max-height:50vh;overflow:auto}
+  .recuperar-ficha button {margin:6px}
+  .recuperar-ficha summary {cursor:pointer}
+  .stock-item:focus-visible,button:focus-visible {outline:2px solid var(--primario);outline-offset:2px}
+}

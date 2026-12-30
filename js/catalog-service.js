@@ -1054,6 +1054,7 @@ function guardarFormulaPropia() {
 
   window._fpEdit = null;
   cerrarModalPropia();
+  if(!original) auditar("Alta de fórmula",descripcionRegistro(nuevaFormula));
   if (typeof mostrarToast === 'function') mostrarToast(original ? "✅ Cambios guardados" : (modoCat ? "✅ Fórmula agregada al catálogo" : "✅ Fórmula propia guardada con éxito"));
   if (typeof renderGestorCatalogo === 'function') renderGestorCatalogo();
   if (typeof actualizarResumenDB === 'function') actualizarResumenDB();

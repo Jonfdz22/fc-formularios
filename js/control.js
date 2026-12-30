@@ -2,11 +2,15 @@
 let paginaArchivo=null;
 function limpiarControl(){
   paginaArchivo=null;
-  for(const id of ['listaArchivo','estadoArchivo','resultadoDiagnostico','panelStock','estadoStock','recuperacionDelegada'])
+  consultaInicio=null;
+  for(const id of ['listaTiendas','estadoAuditoria','auditoriaSucursal','listaArchivo','estadoArchivo','resultadoDiagnostico','panelStock','estadoStock','recuperacionDelegada'])
     campoProd(id).replaceChildren();
   campoProd('masArchivo').hidden=true;
   campoProd('archivoDelegado').value='';
   campoProd('delegado').hidden=esAdminActual()||!puedeAjustar('restaurar');
+  campoProd('panelTiendas').hidden=!esAdminActual();
+  campoProd('panelTiendas').open=false;
+  campoProd('alertaExistencias').hidden=true;
   campoProd('controlTintas').hidden=!puedeAjustar('inventario');
   estadoInventario=null;
   for(const id of ['fpLinea','lineaRescate','filtroLineaBusqueda']){
@@ -165,6 +169,8 @@ function resumenStock(datos,historial,sid='',precios={}){
   for(const tinta of lista){
     const cfg=datos.tintas[tinta.id]||{};
     const t=filas[tinta.id]={...cfg,...tinta,agua:0,solvente:0,industrial:0,mes:0,consumo:0};
+    t.skuLocal=cfg.sku||'';
+    t.sku=t.skuLocal||FC_AUTH.config?.skuGlobal?.[t.id]||'';
     t.precio=precioStock(precios,sid,t.id);
     t.nivel=cfg.recarga?.nivel;
   }
@@ -222,10 +228,20 @@ async function calcularStock(sid,datos,precios){
     incompleto=snap.size>1000;
     for(const d of snap.docs) if(!d.data().borrado) registros.push({...JSON.parse(d.data().d),id:d.id});
   }
+  if(fechas.length){
+    const bajas=await fcCol('historial',sid).where('consumido','>=',desde).limit(1001).get({source:'server'});
+    if(bajas.size>1000) incompleto=true;
+    for(const doc of bajas.docs){
+      const d=doc.data();
+      if(d.borrado&&d.dosis) registros.push({...JSON.parse(d.dosis),id:doc.id,contador:'Consumo conservado · '+doc.id});
+    }
+  }
   return {resumen:resumenStock(datos,registros,sid,precios),incompleto};
 }
 async function abrirStock(){
   if(!puedeAjustar('inventario')) return;
+  campoProd('listaTiendas').replaceChildren();
+  campoProd('panelTiendas').hidden=!esAdminActual();
   const sid=sucursalTrabajo(),aviso=campoProd('estadoStock');
   const a=estadoInventario={sid,s:contextoSeguro(),admin:esAdminActual(),precios:{},viajes:[]};
   campoProd('panelStock').replaceChildren();
@@ -241,13 +257,16 @@ async function abrirStock(){
       const p=await leer(a.tarifas);
       if(p.exists) a.precios=JSON.parse(p.data().registro);
       const viajes=await fcDb.collection('traspasos').where('pendiente','==',true).get({source:'server'}).catch(e=>{if(e.code!=='permission-denied') throw e; a.sinReglas=true;return {docs:[]};});
-      a.viajes=viajes.docs.map(d=>({...d.data(),folio:d.id})).filter(t=>[t.origen,t.destino].includes(sid));
+      a.todos=viajes.docs.map(d=>({...d.data(),folio:d.id}));
+      a.viajes=a.todos.filter(t=>[t.origen,t.destino].includes(sid));
     }
     Object.assign(a,await calcularStock(sid,a.datos,a.precios));
     if(!vigenteStock(a)) return;
     aviso.textContent=nombreSucursal(sid)+' · '+new Date().toLocaleString('es-MX')+
       (a.incompleto?' · Más de 1,000 registros fuera de la ventana local. Actualiza el conteo físico.':' · Consumo desde cada conteo. Promedios de los últimos 30 días.');
+    ajustarPedidos(a.resumen,sid,a.viajes);
     pintarStock(a);
+    mostrarAlertaStock(a);
   }catch(e){if(vigenteStock(a)) aviso.textContent='Inventario no disponible · '+e.message;}
 }
 function botonStock(panel,texto,accion){
@@ -274,6 +293,7 @@ function pintarStock(a){
   if(a.sinReglas) detalle('Traspasos sin acceso',['Actualiza las reglas de Firestore y vuelve a consultar.']);
   if(!a.incompleto){
     const pedidos=lista.filter(t=>t.cajas);
+    detalle('Criterio de pedido',['Se consideran 6 días de entrega y 4 de reserva, el mínimo registrado y los traspasos entrantes confirmados. Se redondea a cajas completas hasta el máximo. Las recomendaciones dependen del historial disponible.']);
     detalle('Pedido sugerido · '+pedidos.length+' tintas',pedidos.map(t=>(t.sku?t.sku+' · ':'')+t.nombre+' · '+t.id+' · '+t.cajas+' cajas de '+t.caja+' piezas'));
     if(puedeAjustar('exportar')){
       botonStock(panel,'Exportar CSV',()=>reporteStock(a,'csv'));
@@ -306,6 +326,7 @@ function pintarStock(a){
         contenido.push(t.saldo+' mL · '+t.estado,'Mín. '+t.min+' / Máx. '+t.max+' mL',
           t.codigo?'Consumo '+mlStock(t.industrial)+' mL':'Agua '+mlStock(t.agua)+' · Solvente '+mlStock(t.solvente)+' mL',
           t.dias==null?'Sin consumo en 30 días':t.dias+' días estimados');
+        if(t.entrante) contenido.push('En camino · '+t.entrante+' mL');
         if(t.cajas) contenido.push('Pedir '+t.cajas+' caja(s)');
         if(t.recarga) contenido.push('Depósito ≈ '+Math.max(0,Math.round(t.nivel))+' mL'+(t.nivel<=t.recarga.capacidad*.2?' · Recargar':''));
         if(a.admin) contenido.push(t.precio==null?'Costo pendiente':pesosStock(t.precio)+' por envase · '+pesosStock(t.saldo*t.precio/t.envase)+' en stock');
@@ -329,7 +350,7 @@ async function guardarStock(a,id,texto,cambiar){
     anotarStock(d,id,texto);
     tx.set(a.ref,{registro:JSON.stringify(d)});
   });
-  if(vigenteStock(a)) await abrirStock();
+  if(vigenteStock(a)){auditar('Inventario · '+id,texto);await abrirStock();}
 }
 function altaAccurate(a){
   const codigo=normalizar(prompt('Código Accurate')),nombre=prompt('Nombre de la tinta')?.trim();
@@ -362,16 +383,21 @@ function editarStock(a,t){
   const skuForm=document.createElement('form');
   skuForm.className='fila';
   skuForm.innerHTML='<label>Código de producto / SKU<input type="text" maxlength="40" name="sku" placeholder="Ej. 001-AZ"></label><button class="btn secundario">Guardar SKU</button>';
-  skuForm.elements.sku.value=t.sku||'';
+  skuForm.elements.sku.value=t.skuLocal;
+  skuForm.elements.sku.placeholder=FC_AUTH.config?.skuGlobal?.[t.id]||'Ej. 001-AZ';
+  const leyenda=document.createElement('small');
+  leyenda.textContent='SKU de esta sucursal. Déjalo vacío para usar el global · '+(FC_AUTH.config?.skuGlobal?.[t.id]||'Sin definir');
+  skuForm.append(leyenda);
+  if(a.admin) botonStock(skuForm,'Editar SKU global',()=>editarSkuGlobal(a,t));
   panel.insertBefore(skuForm,form);
   skuForm.onsubmit=async e=>{
     e.preventDefault();
     const sku=skuForm.elements.sku.value.trim();
-    if(sku===String(t.sku||'')) return;
+    if(sku===t.skuLocal) return;
     if(!sku&&!confirm('¿Quitar el SKU de esta tinta?')) return;
     try{
       await guardarStock(a,t.id,'SKU · '+(sku||'Retirado'),d=>{
-        if(sku&&Object.entries(d.tintas).some(([id,x])=>id!==t.id&&String(x.sku||'').toUpperCase()===sku.toUpperCase())) throw Error('Ese SKU ya pertenece a otra tinta de la sucursal.');
+        if(sku&&Object.values(a.resumen.filas).some(x=>x.id!==t.id&&String(x.sku||'').toUpperCase()===sku.toUpperCase())) throw Error('Ese SKU ya pertenece a otra tinta de la sucursal.');
         (d.tintas[t.id]??={}).sku=sku;
       });
     }catch(err){alert(err.message);}
@@ -441,7 +467,7 @@ async function tarifaStock(a,t,sid){
     (d[clave]??=[]).unshift({precio,fecha:Date.now(),por:_quienSync()});
     tx.set(a.tarifas,{registro:JSON.stringify(d)});
   });
-  if(vigenteStock(a)) await abrirStock();
+  if(vigenteStock(a)){auditar('Tarifa de tinta',clave+' · '+(precio??'global'));await abrirStock();}
 }
 async function enviarStock(a,t,destino){
   if(!a.admin||t.codigo||!destino||destino===a.sid) throw Error('Elige otra sucursal.');
@@ -514,4 +540,105 @@ async function reporteStock(a,modo){
   pdf.autoTable({head:[tabla[0]],body:tabla.slice(1),startY:48,margin:30,styles:{fontSize:9,overflow:'linebreak'},headStyles:{fillColor:[21,69,120]}});
   await recuperarDestino(claveReporte());
   return vistaInforme({doc:pdf,nombre:(modo==='pedido'?'Pedido-':'Inventario-')+a.sid+'.pdf',destino:salidaReporte(),imprimir:modo!=='pedido',sesion:a.s,validar:()=>vigenteStock(a)});
+}
+
+function ajustarPedidos(resumen,sid,viajes){
+  for(const t of Object.values(resumen.filas)){
+    if(!t.desde) continue;
+    t.entrante=viajes.filter(v=>v.destino===sid&&v.id===t.id&&v.pendiente)
+      .reduce((ml,v)=>ml+(v.piezas-v.recibidas)*v.envase,0);
+    const disponible=t.saldo+t.entrante;
+    const punto=Math.min(t.max,Math.max(t.min,t.mes*10/30));
+    t.pedido=t.familia!=='Maxitoner'&&disponible<=punto?Math.max(0,Math.ceil((t.max-disponible)/t.envase)):0;
+    t.cajas=Math.ceil(t.pedido/t.caja);
+  }
+}
+async function editarSkuGlobal(a,t){
+  const anterior=FC_AUTH.config.skuGlobal?.[t.id]||'';
+  const entrada=prompt('SKU global de '+t.nombre+'. Se respetan las excepciones locales. Vacío para retirar.',anterior);
+  if(entrada===null||entrada.trim()===anterior) return;
+  const sku=entrada.trim();
+  if(sku.length>40) throw Error('El SKU admite hasta 40 caracteres.');
+  const ref=fcDb.collection('config').doc('general');
+  await fcDb.runTransaction(async tx=>{
+    const snap=await tx.get(ref);
+    if(!vigenteStock(a)||!a.admin) throw Error('Cambió la sesión.');
+    const globales=snap.data()?.skuGlobal||{};
+    if((globales[t.id]||'')!==anterior) throw Error('Otro administrador cambió el SKU. Actualiza el inventario.');
+    if(sku&&Object.entries(globales).some(([id,v])=>id!==t.id&&v.toUpperCase()===sku.toUpperCase())) throw Error('El SKU global ya está en uso.');
+    tx.set(ref,{skuGlobal:{[t.id]:sku}},{merge:true});
+  });
+  if(!vigenteStock(a)) return;
+  (FC_AUTH.config.skuGlobal??={})[t.id]=sku;
+  auditar('SKU global',t.id+' · '+(sku||'Retirado'));
+  await abrirStock();
+}
+async function consultarTiendas(btn){
+  const a=estadoInventario,panel=campoProd('listaTiendas');
+  if(!a?.admin||!vigenteStock(a)||!a.resumen) return alert('Primero actualiza el inventario.');
+  btn.disabled=true;panel.textContent='Consultando…';
+  try{
+    const viajes=await fcDb.collection('traspasos').where('pendiente','==',true).get({source:'server'});
+    const pendientes=viajes.docs.map(d=>d.data());
+    if(!vigenteStock(a)) return;
+    panel.replaceChildren();
+    for(const s of listaSucursales()){
+      if(!vigenteStock(a)) return;
+      const fila=document.createElement('article'),titulo=document.createElement('strong'),info=document.createElement('p');
+      titulo.textContent=s.nombre;fila.append(titulo,info);panel.append(fila);
+      try{
+        const datos=datosStock(await refStock(s.id).get({source:'server'}));
+        if(!vigenteStock(a)) return;
+        const n=Object.values(datos.tintas).filter(t=>t.desde).length;
+        if(!n){info.textContent='Sin conteos registrados';continue;}
+        const {resumen,incompleto}=await calcularStock(s.id,datos,a.precios);
+        if(!vigenteStock(a)) return;
+        if(incompleto){info.textContent='Consulta incompleta. Revisa los conteos.';continue;}
+        ajustarPedidos(resumen,s.id,pendientes);
+        const lista=Object.values(resumen.filas).filter(t=>t.desde);
+        const enCamino=pendientes.filter(v=>v.destino===s.id).length;
+        const valor=lista.reduce((total,t)=>total+Math.max(0,t.saldo)*(t.precio||0)/t.envase,0);
+        info.textContent=n+' tintas con conteo · '+lista.filter(t=>t.saldo<=t.min).length+' en mínimo o por debajo · '+
+          lista.reduce((total,t)=>total+t.cajas,0)+' cajas sugeridas · '+enCamino+' traspasos entrantes · '+
+          pesosStock(valor)+(lista.some(t=>t.precio==null)?' (valor parcial)':' estimados')+' · '+resumen.avisos.length+' tickets por revisar';
+        const detalle=document.createElement('details');detalle.innerHTML='<summary>Existencias y pedidos</summary>';
+        for(const t of lista){
+          const p=document.createElement('p');
+          p.textContent=[t.familia,t.nombre,t.sku,t.saldo+' mL',t.estado,t.cajas?'Pedir '+t.cajas+' cajas':''].filter(Boolean).join(' · ');
+          detalle.append(p);
+        }
+        fila.append(detalle);
+      }catch(e){info.textContent='Consulta incompleta · '+e.message;}
+    }
+  }catch(e){if(vigenteStock(a)) panel.textContent=e.message;}
+  finally{btn.disabled=false;}
+}
+
+let consultaInicio=null;
+function mostrarAlertaStock(a){
+  const boton=campoProd('alertaExistencias');
+  if(a.s!==contextoSeguro()||!puedeAjustar('inventario')) return;
+  const bajas=Object.values(a.resumen.filas).filter(t=>t.desde&&t.saldo<=t.min);
+  boton.hidden=!a.incompleto&&!bajas.length;
+  boton.textContent=a.incompleto?'Inventario incompleto · Revisar conteos':
+    'Inventario · '+bajas.length+' en mínimo o por debajo · '+bajas.slice(0,3).map(t=>t.nombre).join(', ')+' →';
+}
+async function alertaStockInicio(){
+  const s=contextoSeguro(),sid=sucursalTrabajo();
+  if(!puedeAjustar('inventario')||!fcDb||!SYNC.listo||!SYNC.primeraCarga.historial||!navigator.onLine||
+     !campoProd('tab-inicio').classList.contains('activo')) return;
+  if(consultaInicio?.s===s&&Date.now()-consultaInicio.fecha<300000) return;
+  const peticion=consultaInicio={s,fecha:Date.now()};
+  try{
+    const d=datosStock(await refStock(sid).get({source:'server'}));
+    if(peticion!==consultaInicio||s!==contextoSeguro()) return;
+    const fechas=Object.values(d.tintas).map(t=>t.desde).filter(Boolean);
+    if(!fechas.length) return;
+    // Evitar consultas grandes del archivo fuera de Inventario.
+    if(Math.min(...fechas)<Date.now()-30*86400000){
+      const b=campoProd('alertaExistencias');b.hidden=false;b.textContent='Hay conteos de más de 30 días · Revisar inventario →';return;
+    }
+    const resultado=await calcularStock(sid,d,{});
+    if(peticion===consultaInicio) mostrarAlertaStock({s,...resultado});
+  }catch{if(peticion===consultaInicio) consultaInicio=null;}
 }

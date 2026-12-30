@@ -1,7 +1,7 @@
 // Se ejecuta solo contra un emulador local con un proyecto ficticio.
 import {initializeTestEnvironment,assertSucceeds,assertFails} from '@firebase/rules-unit-testing';
 import {readFileSync} from 'node:fs';
-import {doc,setDoc,getDoc,deleteDoc} from 'firebase/firestore';
+import {doc,setDoc,getDoc,deleteDoc,serverTimestamp} from 'firebase/firestore';
 const env = await initializeTestEnvironment({projectId:'demo-relma',
   firestore:{host:'127.0.0.1',port:8080,rules:readFileSync('docs/firestore.rules','utf8')}});
 try {
@@ -11,6 +11,18 @@ try {
       await setDoc(doc(ctx.firestore(),'usuarios/ana'),{estado:'activo',esAdmin:admin,sucursal:sid,ajustes});
     });
     const db=env.authenticatedContext('ana').firestore(), ref=doc(db,ruta);
+    await perfil([]);
+    await assertSucceeds(setDoc(doc(db,'preferencias/ana'),{modo:'medio',estilo:'moderno',orden:['tab-stock','tab-config']}));
+    const bitacora=doc(db,'auditoria/'+sid+'/eventos/1');
+    const evento={uid:'ana',cuenta:'Ana',accion:'Alta',detalle:'ticket',fecha:serverTimestamp()};
+    await assertFails(setDoc(bitacora,{...evento,uid:'otro'}));
+    await assertSucceeds(setDoc(bitacora,evento));
+    await assertFails(getDoc(bitacora));
+    await assertFails(setDoc(bitacora,evento));
+    await assertFails(setDoc(doc(db,'auditoria/tercera/eventos/2'),evento));
+    await perfil([],true);
+    await assertSucceeds(getDoc(bitacora));
+    await assertFails(deleteDoc(bitacora));
     await perfil([]);
     const stock=doc(db,'config/tintas_'+sid),viaje=doc(db,'traspasos/TR1');
     await assertFails(getDoc(stock));

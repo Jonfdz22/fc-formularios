@@ -78,7 +78,7 @@ if (localStorage.getItem("fc_tema") === "light") {
 }
 
 function toggleTema() {
-  document.getElementById("modoColor").value = document.body.classList.contains("light-mode") ? "dark" : "light";
+  document.getElementById("modoColor").value = document.body.classList.contains("light-mode") ? "dark" : document.body.classList.contains("medio") ? "light" : "medio";
   guardarVista();
 }
 
@@ -1657,7 +1657,7 @@ function toggleDetalleHistorial(idFila) {
 function eliminarRegistroHistorial(i) {
   const h = window.HISTORIAL_PREP[i];
   if (!h) return;
-  if (!confirm(`¿Eliminar el ticket ${h.contador || 'sin número'} del historial?`)) return;
+  if (!confirm(`¿Eliminar el ticket ${h.contador || 'sin número'} del historial? Se conserva el consumo ya preparado.`)) return;
 
   return enviarPapelera("historial",[h],()=>{
   window.HISTORIAL_PREP.splice(window.HISTORIAL_PREP.indexOf(h), 1);
@@ -1720,6 +1720,7 @@ function actualizarResumenDB() {
 }
 
 function actualizarDashboard() {
+  if(typeof alertaStockInicio==="function") alertaStockInicio();
   const total = window.DATABASE_SW?.length || 0;
   const hist = window.HISTORIAL_PREP || [];
   const today = new Date();

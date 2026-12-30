@@ -451,6 +451,7 @@ function guardarModalCliente() {
       fechaCreacion: new Date().toISOString()
     };
     window.CLIENTES.unshift(nuevo);
+    auditar("Alta de cliente",nuevo.nombre);
     mostrarToast("✅ Cliente registrado");
   }
 
@@ -664,6 +665,25 @@ function verFormulasCliente(ref) {
   listaEl.querySelectorAll('[data-baja]').forEach(b=>{
     b.onclick=()=>solicitarBajaFicha(cliObj,formulasCliente[Number(b.dataset.baja)],formulasCliente);
   });
+  if(cliObj?.ticketsOcultos?.length&&permisoFicha('editar')){
+    const ocultas=new Map(),ids=new Set(cliObj.ticketsOcultos);
+    for(const h of window.HISTORIAL_PREP||[]){
+      if(esDeCli(h)&&ids.has(idTicketFicha(h))) ocultas.set(claveFicha(h),h);
+    }
+    const grupo=document.createElement('details');
+    grupo.className='recuperar-ficha';
+    const titulo=document.createElement('summary');
+    titulo.textContent='Fórmulas quitadas de esta ficha · '+ocultas.size+' disponibles en el historial local';
+    grupo.append(titulo);
+    for(const [key,h] of ocultas){
+      const boton=document.createElement('button');
+      boton.className='btn secundario btn-sm';
+      boton.textContent='Recuperar · '+[h.codigo,h.nombre,h.producto,h.tamano].filter(Boolean).join(' · ');
+      boton.onclick=()=>solicitarBajaFicha(cliObj,{...h,_claveFicha:key},formulasCliente,true);
+      grupo.append(boton);
+    }
+    listaEl.append(grupo);
+  }
   modal.style.display = "flex";
 }
 
@@ -810,7 +830,7 @@ async function comprobarAdminFicha(codigo){
 function permisoFicha(accion){
   return (esAdminActual()||FC_AUTH.perfil?.esPC===true)&&puedeAjustar(accion);
 }
-function solicitarBajaFicha(cli,f,lista){
+function solicitarBajaFicha(cli,f,lista,recuperar=false){
   const historial=!!f._claveFicha;
   const permiso=historial?'editar':'eliminar';
   if(!permisoFicha(permiso)||!cli) return;
@@ -823,9 +843,9 @@ function solicitarBajaFicha(cli,f,lista){
     <label>PIN de administrador · Inicial y cuatro números
       <input type="password" autocomplete="off" maxlength="5" required autocapitalize="characters">
     </label><p role="status"></p><footer><button type="button" class="btn secundario">Cancelar</button>
-    <button class="btn peligro" type="submit">${historial?'Quitar de la ficha':'Eliminar fórmula'}</button></footer></form>`;
+    <button class="btn peligro" type="submit">${recuperar?'Recuperar':historial?'Quitar de la ficha':'Eliminar fórmula'}</button></footer></form>`;
   const input=modal.querySelector('input'),btn=modal.querySelector('[type=submit]'),estado=modal.querySelector('[role=status]');
-  modal.querySelector('p').textContent=cli.nombre+' · '+f.codigo+' — '+f.nombre+'. '+(historial?
+  modal.querySelector('p').textContent=cli.nombre+' · '+f.codigo+' — '+f.nombre+'. '+(recuperar?'Se volverá a mostrar en la ficha sin registrar otra preparación.':historial?
     'Se quitará de esta ficha. Los tickets y el consumo se conservan.':'La fórmula propia se enviará a la papelera. El historial se conserva.');
   modal.querySelector('button').onclick=()=>modal.close();
   modal.onclose=()=>modal.remove();
@@ -842,11 +862,13 @@ function solicitarBajaFicha(cli,f,lista){
       if(historial){
         const tickets=(window.HISTORIAL_PREP||[]).filter(h=>registroEsDeCliente(h,cli)&&claveFicha(h)===f._claveFicha);
         if(!tickets.length) throw Error('La ficha cambió. Vuelve a abrirla.');
-        cli.ticketsOcultos=[...new Set([...(cli.ticketsOcultos||[]),...tickets.map(idTicketFicha)])];
+        const ids=new Set(tickets.map(idTicketFicha));
+        cli.ticketsOcultos=recuperar?(cli.ticketsOcultos||[]).filter(id=>!ids.has(id)):
+          [...new Set([...(cli.ticketsOcultos||[]),...ids])];
         cli.fechaActualizacion=new Date().toISOString();
         persistirClientes();
         renderizarListaClientes();
-        auditar('Quitar de ficha',detalle);
+        auditar(recuperar?'Recuperar en ficha':'Quitar de ficha',detalle);
         modal.close();
         verFormulasCliente(cli.id);
         return;
