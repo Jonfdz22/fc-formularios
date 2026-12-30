@@ -82,7 +82,7 @@
         });
       }
       const url = new URL(location.href);
-      url.searchParams.set("nc",Date.now());
+      url.searchParams.set("u",Date.now());
       location.replace(url.href);
     } catch (e) {
       console.warn("Actualización pendiente",e);

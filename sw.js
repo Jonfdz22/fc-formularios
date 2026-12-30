@@ -106,7 +106,7 @@ self.addEventListener('fetch',e=>{
   if(!pagina && url.searchParams.has('nc')) return;
   e.respondWith((async()=>{
     const cache=await caches.open(CACHE);
-    const copia=await cache.match(req);
+    const copia=await cache.match(req,{ignoreSearch:pagina && url.searchParams.has("u")});
     if(copia) return copia;
     try {
       const resp=await fetch(req);

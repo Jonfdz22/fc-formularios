@@ -37,11 +37,6 @@
     },10000);
   }
   vigilarInicio();
-  if (new URL(location.href).searchParams.has("nc")) {
-    const inicioURL=new URL(location.href);
-    inicioURL.searchParams.delete("nc");
-    history.replaceState(history.state,"",inicioURL.href);
-  }
 </script>
 
 <div class="contenedor">
