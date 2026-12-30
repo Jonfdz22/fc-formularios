@@ -73,6 +73,17 @@ with sync_playwright() as pw:
     page.locator('.comparacionRGB button').first.click()
     assert page.evaluate("JSON.parse(localStorage.fc_rgb_revision_demo_shagun)[0].puesto")==1
     assert page.evaluate("document.documentElement.scrollWidth")<=390
+    page.evaluate('''()=>{
+      window.DATABASE_SW=['SW9094','SW9095','072-02','SW6099','SW6092'].map((codigo,i)=>({
+        codigo,nombre:'Demo',rgb:'808080',rgb_manual:true,marca:i===2?'COMEX':'SHERWIN WILLIAMS'
+      }));
+      buscarPorRGB();
+    }''')
+    for selector in ['.comparacionRGB','.rgb-card']:
+        assert page.locator(selector+' .pagina-rgb').all_text_contents()==['Pág. 202-C1','Pág. 202-C2','Pág. 201-C1','Pág. 200-C1']
+    page.evaluate("DATABASE_SW[2].pagina='42';buscarPorRGB()")
+    assert page.locator('.comparacionRGB').nth(2).locator('.pagina-rgb').inner_text()=='Pág. 42'
+    assert page.evaluate("document.documentElement.scrollWidth")<=390
     page.click('#btnVivo')
     page.wait_for_function("videoRGB.readyState>=2")
     page.click('#capturarRGB')

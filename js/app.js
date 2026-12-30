@@ -1329,12 +1329,19 @@ function buscarPorRGB() {
     return;
   }
 
+  const paginaRGB = f => {
+    // Las demás marcas solo usan la página registrada en su propia fórmula.
+    const sw = (f.marca || 'SHERWIN WILLIAMS').trim().toUpperCase() === 'SHERWIN WILLIAMS';
+    const {pagina} = infoPaginaFormula(sw ? f : {pagina:f.pagina});
+    return pagina === 'N/A' ? '' : `<small class="pagina-rgb">Pág. <b>${safe(pagina)}</b></small>`;
+  };
   const tarjeta = x => {
     const hexv = String(x.hex).replace('#', '');
     return `
           <div class="rgb-card" style="background:#${safe(hexv)}; color:${getContrastColor(hexv)}">
             <b>${safe(x.f.nombre)}</b>
             <strong>${safe(x.f.codigo)}</strong>
+            ${paginaRGB(x.f)}
             <small>${safe(x.f.marca || '')} · ${safe(String(x.f.tipo_pintura || '').replace('BASE ', ''))}</small>
             <span>${x.est ? '≈ estimado · ' : ''}ΔE00 ${x.d.toFixed(1)} · ${x.d < 2 ? 'Muy cercano' : (x.d < 5 ? 'Cercano' : (x.d < 10 ? 'Diferencia visible' : 'Diferente'))}</span>
           </div>`;
@@ -1361,6 +1368,7 @@ function buscarPorRGB() {
     <div class="rgb-results">${mejores.map(x=>`<article class="comparacionRGB">
       <div style="background:linear-gradient(90deg,${hex} 50%,#${x.hex} 50%)"></div>
       <b>${safe(x.f.codigo)} · ${safe(x.f.nombre)}</b>
+      ${paginaRGB(x.f)}
       <small>${safe(x.f.marca || "SHERWIN WILLIAMS")} · #${x.hex}</small>
       <small>${x.est ? "Estimado" : x.f.rgb_manual ? "RGB manual" : "RGB de catálogo"} · ΔE00 ${x.d.toFixed(1)}</small>
       <button class="btn secundario btn-sm">Este es el color correcto</button>
