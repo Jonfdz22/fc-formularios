@@ -32,10 +32,14 @@ with sync_playwright() as pw:
       window.HISTORIAL_PREP=[{id:'t',cliente:'GHD',clienteId:'c',timestamp:Date.now(),tipo:'preparacion',cantidad:1,tamano:'4 LT',producto:'Ejemplo',codigo:'IGUALACION',nombre:'RAL 9002',formula:'Negro = 1/64'}];
       const hash=await _huellaPIN('A1234');
       fcDb={collection:k=>({doc:id=>({get:async()=>({exists:k!=='pinIndex'||id===hash,data:()=>({uid:'ana',nombre:'Ana',esAdmin:true,estado:'activo',indice:hash})})})})};
+      HISTORIAL_PREP.push({...HISTORIAL_PREP[0],id:'t2',contador:'2'});
+      renderizarListaClientes();
       verFormulasCliente('c');
     }""")
     page.set_default_timeout(8000)
     assert page.locator('[data-baja]').count()==2
+    assert page.locator('#gridClientes .cliente-stats b').text_content()=='2'
+    assert 'Fórmulas (2)' in page.locator('#gridClientes').text_content()
     page.click('[data-baja="1"]')
     page.fill('.autorizar-ficha input','A1111')
     page.click('.autorizar-ficha [type=submit]')
@@ -44,12 +48,16 @@ with sync_playwright() as pw:
     page.fill('.autorizar-ficha input','A1234')
     page.click('.autorizar-ficha [type=submit]')
     page.wait_for_function("document.querySelectorAll('[data-baja]').length===1")
-    assert page.evaluate("HISTORIAL_PREP.length===1 && FORMULAS_PROPIAS.length===1 && CLIENTES[0].ticketsOcultos[0]==='t'")
+    assert page.evaluate("HISTORIAL_PREP.length===2 && FORMULAS_PROPIAS.length===1 && CLIENTES[0].ticketsOcultos[0]==='t'")
+    assert page.locator('#gridClientes .cliente-stats b').text_content()=='1'
+    assert 'Fórmulas (1)' in page.locator('#gridClientes').text_content()
+    assert page.locator('#modalFormulasClienteConteo').text_content()=='1 fórmula encontrada'
     page.click('[data-baja="0"]')
     page.fill('.autorizar-ficha input','A1234')
     page.click('.autorizar-ficha [type=submit]')
     page.wait_for_function('FORMULAS_PROPIAS.length===0')
-    assert page.evaluate("HISTORIAL_PREP.length===1")
+    assert page.evaluate("HISTORIAL_PREP.length===2")
+    assert page.locator('#gridClientes .cliente-stats b').text_content()=='0'
     page.evaluate("()=>{cerrarModalFormulasCliente();exportarExcel()}")
     page.wait_for_selector('.vista-informe td')
     assert 'IGUALACION' in page.inner_text('.vista-informe')

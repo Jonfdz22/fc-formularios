@@ -208,9 +208,67 @@ function llenarSelectoresClientes() {
   }
 }
 
-/**
- * Renderiza la lista de tarjetas de clientes en la pestaña tab-clientes
- */
+function textoConteoFicha(n) {
+  return n===1 ? "1 fórmula encontrada" : n+" fórmulas encontradas";
+}
+
+// La tarjeta y el detalle aplican las mismas reglas. Cada colección se recorre una vez.
+function indiceFichasClientes(clientes,soloNombre=false) {
+  const ids=new Map(), nombres=new Map();
+  const fichas=clientes.map(c=>{
+    const ficha={propias:[],catalogo:[],historial:[],ocultos:new Set(c.ticketsOcultos||[])};
+    if(c.id) ids.set(String(c.id),ficha);
+    const k=_normCli(c.nombre);
+    if(!nombres.has(k)) nombres.set(k,[]);
+    nombres.get(k).push(ficha);
+    return ficha;
+  });
+  function asignar(registro,tipo,idx){
+    if(!registro?.cliente && !registro?.clienteId) return;
+    const porId=registro.clienteId && ids.get(String(registro.clienteId));
+    const destinos=registro.clienteId && !soloNombre ? (porId?[porId]:[]) : nombres.get(_normCli(registro.cliente))||[];
+    for(const ficha of destinos) ficha[tipo].push({registro,idx});
+  }
+  (window.FORMULAS_PROPIAS||[]).forEach((f,i)=>asignar(f,'propias',i));
+  (window.DATABASE_SW||[]).forEach((f,i)=>asignar(f,'catalogo',i));
+  (window.HISTORIAL_PREP||[]).forEach((h,i)=>asignar(h,'historial',i));
+  return fichas.map(({propias,catalogo,historial,ocultos})=>{
+    const formulasCliente=[],codigosVistos=new Set(),preparaciones=new Set();
+    for(const {registro:f} of propias){
+      const entrada=catalogo.find(({registro:item})=>item===f || (item.esPropia &&
+        (f.id ? item.id===f.id : item.codigo===f.codigo && normalizar(item.nombre)===normalizar(f.nombre))));
+      formulasCliente.push({...f,origen:'Fórmula Propia',_dbIndex:entrada?.idx??-1});
+      codigosVistos.add(f.codigo);
+    }
+    for(const {registro:f,idx} of catalogo){
+      if(codigosVistos.has(f.codigo)) continue;
+      formulasCliente.push({...f,origen:'Fórmula Registrada',_dbIndex:idx});
+      codigosVistos.add(f.codigo);
+    }
+    for(const {registro:h} of historial){
+      if(ocultos.has(idTicketFicha(h))||codigosVistos.has(h.codigo)) continue;
+      const key=claveFicha(h);
+      if(preparaciones.has(key)) continue;
+      preparaciones.add(key);
+      formulasCliente.push({
+        id: h.formulaId, tamano: h.tamano, maquina: h.maquina, marca: h.marca,
+        codigo: h.codigo || "S/C",
+        nombre: h.nombre || "Color preparado",
+        producto: h.producto || "SUPER KEM-TONE",
+        base_color: h.base || "EXTRA WHITE",
+        tipo_pintura: h.tipo_pintura || h.linea || "",
+        formula: h.formula || "",
+        cliente: h.cliente,
+        fecha: h.fecha,
+        esPropia: true,
+        origen: 'Historial de preparación', _claveFicha:key,
+        _dbIndex: -1
+      });
+    }
+    return formulasCliente;
+  });
+}
+
 function renderizarListaClientes() {
   const contenedor = document.getElementById("gridClientes");
   if (!contenedor) return;
@@ -236,18 +294,9 @@ function renderizarListaClientes() {
     return;
   }
 
-  // Contabilizar fórmulas por cliente
-  const formulasPorCliente = {};
-  const contar = r => {
-    if (!r || !r.cliente) return;
-    const k = r.clienteId ? "id:" + r.clienteId : "n:" + _normCli(r.cliente);
-    formulasPorCliente[k] = (formulasPorCliente[k] || 0) + 1;
-  };
-  (window.HISTORIAL_PREP || []).forEach(contar);
-  (window.FORMULAS_PROPIAS || []).forEach(contar);
-
-  contenedor.innerHTML = lista.map(c => {
-    const cantFormulas = (formulasPorCliente["id:" + c.id] || 0) + (formulasPorCliente["n:" + _normCli(c.nombre)] || 0);
+  const fichas = indiceFichasClientes(lista);
+  contenedor.innerHTML = lista.map((c,i) => {
+    const cantFormulas = fichas[i].length;
     const telLimpio = String(c.telefono || "").replace(/\D/g, "");
     const waLink = telLimpio ? `https://wa.me/52${telLimpio}` : null;
 
@@ -277,7 +326,7 @@ function renderizarListaClientes() {
 
         <div class="cliente-footer">
           <div class="cliente-stats" onclick="verFormulasCliente('${safe(c.id)}')" style="cursor: pointer;" title="Ver fórmulas del cliente">
-            <b>${cantFormulas}</b> ${cantFormulas === 1 ? 'fórmula / preparación' : 'fórmulas / preparaciones'}
+            <b>${cantFormulas}</b> ${cantFormulas === 1 ? 'fórmula' : 'fórmulas'}
           </div>
           <div class="cliente-acciones">
             <button class="btn-sm secundario" onclick="verFormulasCliente('${safe(c.id)}')" title="Ver fórmulas de este cliente">
@@ -502,49 +551,7 @@ function verFormulasCliente(ref) {
     };
   }
 
-  // Buscar en FORMULAS_PROPIAS y DATABASE_SW
-  const formulasCliente = [];
-  const codigosVistos = new Set();
-  const db = window.DATABASE_SW || [];
-
-  (window.FORMULAS_PROPIAS || []).forEach(f => {
-    if (esDeCli(f)) {
-      const dbIndex = db.findIndex(item => item === f || (item.esPropia && (f.id ? item.id===f.id : esDeCli(item) && item.codigo === f.codigo && normalizar(item.nombre) === normalizar(f.nombre))));
-      formulasCliente.push({ ...f, origen: 'Fórmula Propia', _dbIndex: dbIndex });
-      codigosVistos.add(f.codigo);
-    }
-  });
-
-  db.forEach((f, idx) => {
-    if (esDeCli(f) && !codigosVistos.has(f.codigo)) {
-      formulasCliente.push({ ...f, origen: 'Fórmula Registrada', _dbIndex: idx });
-      codigosVistos.add(f.codigo);
-    }
-  });
-
-  // También buscar preparaciones del historial para rescatar colores que no estén en propias
-  (window.HISTORIAL_PREP || []).forEach(h => {
-    if (esDeCli(h)&&!cliObj?.ticketsOcultos?.includes(idTicketFicha(h))) {
-      const key = claveFicha(h);
-      if (!codigosVistos.has(key) && !codigosVistos.has(h.codigo)) {
-        codigosVistos.add(key);
-        formulasCliente.push({
-          id: h.formulaId, tamano: h.tamano, maquina: h.maquina, marca: h.marca,
-          codigo: h.codigo || "S/C",
-          nombre: h.nombre || "Color preparado",
-          producto: h.producto || "SUPER KEM-TONE",
-          base_color: h.base || "EXTRA WHITE",
-          tipo_pintura: h.tipo_pintura || h.linea || "",
-          formula: h.formula || "",
-          cliente: h.cliente,
-          fecha: h.fecha,
-          esPropia: true,
-          origen: 'Historial de preparación', _claveFicha:key,
-          _dbIndex: -1
-        });
-      }
-    }
-  });
+  const formulasCliente = indiceFichasClientes([cliObj || {nombre:nombreCliente}],!cliObj)[0];
 
   window._formulasClienteActuales = formulasCliente;
 
@@ -571,7 +578,7 @@ function verFormulasCliente(ref) {
   }
 
   if (conteoEl) {
-    conteoEl.textContent = `${formulasCliente.length} fórmula(s) encontrada(s)`;
+    conteoEl.textContent = textoConteoFicha(formulasCliente.length);
   }
 
   if (formulasCliente.length === 0) {
@@ -673,7 +680,7 @@ function filtrarFormulasCliente() {
   });
   const conteoEl = document.getElementById("modalFormulasClienteConteo");
   if (conteoEl) {
-    conteoEl.textContent = `${visibles} fórmula(s) encontrada(s)`;
+    conteoEl.textContent = textoConteoFicha(visibles);
   }
 }
 
@@ -838,6 +845,7 @@ function solicitarBajaFicha(cli,f,lista){
         cli.ticketsOcultos=[...new Set([...(cli.ticketsOcultos||[]),...tickets.map(idTicketFicha)])];
         cli.fechaActualizacion=new Date().toISOString();
         persistirClientes();
+        renderizarListaClientes();
         auditar('Quitar de ficha',detalle);
         modal.close();
         verFormulasCliente(cli.id);

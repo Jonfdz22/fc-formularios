@@ -424,7 +424,9 @@ function refrescarVistas(k) {
     const cambios = new Set(vistasPendientes);
     vistasPendientes.clear();
     const t = fn => { try { if (typeof window[fn] === "function") window[fn](); } catch (e) { console.warn(fn, e); } };
-    if (cambios.has("clientes")) { t("llenarSelectoresClientes"); t("renderizarListaClientes"); }
+    if (cambios.has("clientes")) t("llenarSelectoresClientes");
+    if (["clientes","historial","propias","agregadas","compartidas"].some(k=>cambios.has(k)))
+      t("renderizarListaClientes");
     if (cambios.has("historial")) { t("accesosPreparar"); t("inicializarFiltrosHistorial"); t("aplicarFiltrosHistorial"); }
     if (["propias", "compartidas", "agregadas"].some(k => cambios.has(k))) {
       t("renderGestorCatalogo"); t("actualizarResumenDB"); t("llenarDatalistComparar");
