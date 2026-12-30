@@ -54,7 +54,7 @@ function _estOnzasDeTexto(txt) {
 /** "Y3 = 2 HOZ + 5/64 | L = 1/64"  →  [{tinta:"Y3", oz:2.078}, ...] */
 function _estParsearFormula(texto) {
   const out = [];
-  String(texto || "").split("|").forEach(seg => {
+  String(texto || "").replace(/\s*\(~[0-9.]+ (?:mL|LT)\)/gi,"").split(/[|\n]/).forEach(seg => {
     seg = seg.trim();
     if (!seg) return;
     let tinta, cant;
@@ -167,7 +167,7 @@ function calcularEstadisticas(desde, hasta, opc = {}) {
     const f = h.timestamp ? new Date(h.timestamp) : null;
     const envases = tipo === "preparacion" ? Math.max(1, parseInt(h.cantidad, 10) || 1) : 0;
     const lt = _estLitros(h.tamano);
-    const linea = esLineaProd(h.producto);
+    const linea = h.tipo_pintura || h.linea || esLineaProd(h.producto);
     R.push({
       h, tipo, f, envases, sucursal: h.sucursalId || opc.sucursalId || "",
       litros: tipo === "preparacion" ? lt * envases : 0,
@@ -177,7 +177,7 @@ function calcularEstadisticas(desde, hasta, opc = {}) {
       conCliente: !!(h.cliente && String(h.cliente).trim()),
       marca: (h.marca || "SHERWIN WILLIAMS").toString().trim().toUpperCase(),
       producto: (h.producto || "SIN PRODUCTO").toString().trim().toUpperCase(),
-      linea: linea === "TODAS" ? "Otra / sin clasificar" : (linea === "BASE AGUA" ? "Base Agua" : "Base Solvente"),
+      linea: linea === "TODAS" ? "Otra / sin clasificar" : (linea === "BASE AGUA" ? "Base Agua" : linea === "BASE SOLVENTE" ? "Base Solvente" : linea),
       colorClave: (h.codigo || "S/C") + "|" + (h.marca || "SHERWIN WILLIAMS"),
       tintas: tipo === "conversion" ? [] : _estParsearFormula(h.formula)
     });
@@ -242,7 +242,9 @@ function calcularEstadisticas(desde, hasta, opc = {}) {
     if (!r.tintas.length) return;
     const mult = r.tipo === "preparacion" ? r.envases : 1;
     r.tintas.forEach(t => {
-      const o = _estAcum(mt, t.tinta, () => ({ oz: 0, usos: 0, ozAjuste: 0 }));
+      const codigo=aliasStock.get(normalizar(t.tinta));
+      const nombre=codigo?tintasStock.find(v=>v[0]===codigo)[1]:t.tinta;
+      const o = _estAcum(mt, /INDUSTRIAL/i.test(r.linea)?r.linea+' · '+t.tinta:nombre, () => ({ oz: 0, usos: 0, ozAjuste: 0 }));
       const oz = t.oz * mult;
       o.oz += oz; o.usos++;
       if (r.tipo === "ajuste") o.ozAjuste += oz;

@@ -1,6 +1,6 @@
-const FC_VERSION = "1.46";
-const FC_REV = 1;   // sube con cada arreglo que NO cambia el número de versión visible
-const FC_BUILD = "v" + FC_VERSION + " · Centro de respaldos";
+const FC_VERSION = "1.47";
+const FC_REV = 0;   // sube con cada arreglo que NO cambia el número de versión visible
+const FC_BUILD = "v" + FC_VERSION + " · Control de tintas";
 /* ==========================================================================
    FC FORMULARIOS V4 — CONEXIÓN A FIREBASE
    Proyecto: fc-formularios-relma (cuenta de Google de la tienda)

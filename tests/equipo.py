@@ -34,7 +34,7 @@ with sync_playwright() as pw:
       DB_EQUIVALENCIAS={SW9697:{codigo_snap:'SW1234'}};
       window.DATABASE_SW=[{codigo:'SW7001',nombre:'Ejemplo',marca:'SHERWIN WILLIAMS',base_color:'EXTRA WHITE',colorantes:[{tinta:'Ocre',oz_galon:1}]}];
       window.lecturas=0;
-      fcDb={collection:()=>({doc:()=>({get:async()=>{lecturas++;return {exists:true,data:()=>({d:JSON.stringify({
+      fcDb={collection:col=>({doc:id=>({get:async()=>{if(col!=='catalogo'||id!=='equivalencias') return {exists:false};lecturas++;return {exists:true,data:()=>({d:JSON.stringify({
         '9501':{codigo_snap:'sw-7001',nombre_emerald:'Prueba'}
       })})}}})})};
     }""")

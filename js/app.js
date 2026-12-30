@@ -94,6 +94,7 @@ function cambiarTab(id, btn) {
   document.body.classList.remove("mas-abierto");
   document.querySelectorAll("[data-ir]").forEach(b => b.classList.toggle("seleccion", b.dataset.ir === id));
 
+  if (id === 'tab-stock') abrirStock();
   if (id === 'tab-prep') accesosPreparar();
   if (id === 'tab-hist') {
     inicializarFiltrosHistorial();
@@ -475,8 +476,8 @@ function generarHTMLPreparar(f, i) {
           <label style="display:flex; align-items:center; gap:6px; font-size:0.85rem;">
             ⚙️ Máquina:
             <select id="sel-maquina-${i}" onchange="recalcularActual(${i}, '')" style="padding:4px 8px; font-size:0.82rem; border-radius:6px; background:var(--bg-card); color:var(--txt);">
-              <option value="64" ${f.maquina == 32 ? '' : 'selected'}>64ths (Arquitectónica / SW)</option>
-              <option value="32" ${f.maquina == 32 ? 'selected' : ''}>32nds (Solvente / Taller)</option>
+              <option value="64" ${divisionTinta(f) === 32 ? '' : 'selected'}>1/64</option>
+              <option value="32" ${divisionTinta(f) === 32 ? 'selected' : ''}>1/32</option>
             </select>
           </label>
         </div>
@@ -550,7 +551,7 @@ function verFormulaPreparar(index, unidad, cap, prefix = "") {
   }
 
   window.prepTemporal = { index, unidad, cap, prefix };
-  const maquina = parseInt(document.getElementById(`sel-maquina-${prefix}${index}`)?.value || f.maquina || '64', 10);
+  const maquina = parseInt(document.getElementById(`sel-maquina-${prefix}${index}`)?.value || divisionTinta(f), 10);
   const exacto = document.getElementById(`chk-exacto-${prefix}${index}`)?.checked || false;
 
   let textoTamano = "GALÓN (4 LT)";
@@ -653,7 +654,7 @@ async function prepararEImprimir(index, prefix = "") {
   const incluirFormula = document.getElementById(`chk-formula-${prefix}${index}`)?.checked ?? true;
   const imprimirCliente = document.getElementById(`chk-cliente-${prefix}${index}`)?.checked ?? true;
   const exacto = document.getElementById(`chk-exacto-${prefix}${index}`)?.checked || false;
-  const maquina = parseInt(document.getElementById(`sel-maquina-${prefix}${index}`)?.value || f.maquina || '64', 10);
+  const maquina = parseInt(document.getElementById(`sel-maquina-${prefix}${index}`)?.value || divisionTinta(f), 10);
 
   // Si el cliente no existe en el directorio, registrarlo automáticamente (y ligarlo por número único)
   const cliObj = registrarClienteSiNuevo(cliente, "Registrado al preparar fórmula");

@@ -97,7 +97,12 @@ service cloud.firestore {
     }
 
     // Ajustes generales (minutos de la PC, lista de sucursales, etc.)
+    match /traspasos/{folio} { allow read, create, update: if admin(); }
     match /config/{doc} {
+      allow get: if accion('inventario') && doc == 'tintas_' + miSuc();
+      allow create, update: if accion('inventario') && doc == 'tintas_' + miSuc()
+        && request.resource.data.keys().hasOnly(['registro'])
+        && request.resource.data.registro is string;
       allow create: if doc == 'general' && activo() && soloEtiquetaLocal({}, request.resource.data);
       allow update: if doc == 'general' && activo() && soloEtiquetaLocal(resource.data, request.resource.data);
       allow get: if admin() || (activo() && (doc == 'general' || doc == 'equipo_' + miSuc()));
@@ -139,6 +144,7 @@ service cloud.firestore {
     }
     function cambio() {
       return baja() || (alta() && (admin() ||
+        (resource.data.get('borrado',false) == true && accion('restaurar')) ||
         (resource.data.get('borrado',false) == false &&
           (accion('editar') || request.resource.data.d == resource.data.d))));
     }

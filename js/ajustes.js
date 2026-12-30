@@ -1,5 +1,5 @@
 // Los permisos de gestión se conceden a la cuenta, nunca al operador temporal de una PC.
-const permisosAjustes = { editar:"Editar registros", eliminar:"Eliminar registros", exportar:"Exportar datos autorizados", etiquetas: "Etiquetas de la sucursal", impresora: "Impresora de este equipo", reportes: "Reportes de la sucursal" };
+const permisosAjustes = { inventario:"Gestionar existencias de la sucursal", restaurar:"Recuperar registros faltantes de su sucursal", editar:"Editar registros", eliminar:"Eliminar registros", exportar:"Exportar datos autorizados", etiquetas: "Etiquetas de la sucursal", impresora: "Impresora de este equipo", reportes: "Reportes de la sucursal" };
 function puedeAjustar(k) {
   const p = FC_AUTH.perfil;
   if (k === "catalogo") return esAdminActual() || (p?.estado === "activo" && p.pestanas?.includes("tab-config"));

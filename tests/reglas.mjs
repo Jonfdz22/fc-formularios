@@ -12,6 +12,16 @@ try {
     });
     const db=env.authenticatedContext('ana').firestore(), ref=doc(db,ruta);
     await perfil([]);
+    const stock=doc(db,'config/tintas_'+sid),viaje=doc(db,'traspasos/TR1');
+    await assertFails(getDoc(stock));
+    await perfil(['inventario']);
+    await assertSucceeds(setDoc(stock,{registro:'{}'}));
+    await assertFails(getDoc(doc(db,'config/preciosTintas')));
+    await assertFails(setDoc(doc(db,'config/tintas_tercera'),{registro:'{}'}));
+    await assertFails(setDoc(viaje,{pendiente:true}));
+    await perfil([],true);
+    await assertSucceeds(setDoc(viaje,{pendiente:true}));
+    await perfil([]);
     const indice=doc(db,'respaldosSucursal/'+sid);
     await assertSucceeds(getDoc(indice));
     await assertFails(setDoc(indice,{resumen:'{}'}));
@@ -50,6 +60,9 @@ try {
     await perfil(['eliminar']);
     await assertSucceeds(setDoc(ref,{borrado:true}));
     await assertFails(setDoc(ref,{d:'{}'}));
+    await perfil(['restaurar']);
+    await assertSucceeds(setDoc(ref,{d:'{}'}));
+    await assertFails(setDoc(ref,{d:'{"a":2}'}));
     await perfil([],true);
     await assertFails(getDoc(ajeno));
     await assertSucceeds(setDoc(ref,{d:'{}'}));

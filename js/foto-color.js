@@ -71,7 +71,13 @@
     }
     const n = canales[0].length;
     if (!n) return {aviso:"Zona transparente. Elige otra."};
-    const hex = aHex(...canales.map(mediana));
+    // Rechazar reflejos y sombras conservando juntos los canales de cada píxel.
+    const luz=canales[0].map((r,i)=>.2126*r+.7152*canales[1][i]+.0722*canales[2][i]);
+    const centro=mediana(luz.slice());
+    const margen=Math.max(6,3*mediana(luz.map(l=>Math.abs(l-centro))));
+    const muestra=canales.map(c=>c.filter((_,i)=>Math.abs(luz[i]-centro)<=margen));
+    const hex=aHex(...muestra.map(mediana));
+    canales.forEach(c=>c.sort((a,b)=>a-b));
     const recorte = canales.some(c => c[Math.floor(n*.88)] === 255);
     const dispersion = Math.max(...canales.map(c => c[Math.floor(n*.9)]-c[Math.floor(n*.1)]));
     const aviso = recorte ? "Canal saturado. Reduce la exposición" : blancos/n > .12 ? "Posible reflejo o sobreexposición" :

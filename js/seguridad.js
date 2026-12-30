@@ -115,6 +115,7 @@ async function restaurarEntrada(clave) {
 }
 
 function actualizarSeguridad() {
+  limpiarControl();
   porIdSeg('carpetaTienda').hidden=esAdminActual()||FC_AUTH.perfil?.estado!=='activo';
   for(const id of ['carpetaTienda','restaurarTienda']) porIdSeg(id).open=false;
   for(const id of ['estadoTienda','listaTienda']) porIdSeg(id).replaceChildren();

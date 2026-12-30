@@ -32,7 +32,7 @@ function crearModalEditor() {
           <select id="edLinea">
             <option>BASE AGUA</option>
             <option>BASE SOLVENTE</option>
-            <option>INDUSTRIAL</option>
+            <option>INDUSTRIAL</option><option>INDUSTRIAL ACCURATE</option>
           </select>
         </label>
         <label>Base de color
@@ -269,7 +269,7 @@ function guardarEditorFormula() {
       if (det.length) {
         const motivo = (prompt('Motivo del cambio (obligatorio):', '') || '').trim();
         if (motivo.length < 3) throw new Error('Para guardar el cambio escribe el motivo (obligatorio).');
-        f.cambios = (prev.cambios || []).concat([_nuevaEntradaCambio(motivo, det)]).slice(-30);
+        f.cambios = guardarVersion(prev,motivo,det);
         f.fechaModificacion = new Date().toISOString();
       }
     }
@@ -356,7 +356,7 @@ function abrirNuevaFormulaPropia(clientePreseleccionado = "") {
     elTamCustom.value = "";
     elTamCustom.style.display = "none";
   }
-  if (elMaq) elMaq.value = "64";
+  if (elMaq) elMaq.value = divisionTinta({});
   if (elCli) elCli.value = clientePreseleccionado || "";
   if (elProd) {
     elProd.value = "";
@@ -518,6 +518,7 @@ function agregarFilaTintePropia(nombreDefault = "", cantDefault = "") {
   const dl = document.getElementById("listaTintasDatalist");
   if (dl) {
     const requeridas = ["BLANCO", "BLEN A COLOR", "MAXITONER", "ACCURATE"];
+    if(sucursalTrabajo()==='shagun') requeridas.push(...maxitoner147.map(([k,n])=>n+' ('+k+')'));
     const existentes = new Set(Array.from(dl.options).map(o => o.value.toUpperCase()));
     requeridas.forEach(t => {
       if (!existentes.has(t)) {
@@ -668,6 +669,17 @@ function _quienCambia() {
   return localStorage.getItem("fc_operador_actual") || "";
 }
 
+function guardarVersion(f,motivo,det){
+  const campos='codigo nombre producto marca tipo tipo_pintura linea base base_color tamano capacidad_madre maquina notas formula rgb colorantes esPropia agregadaAdmin'.split(' ');
+  const anterior=JSON.parse(JSON.stringify(Object.fromEntries(campos.map(k=>[k,f[k]]))));
+  const cambios=[...(f.cambios||[]),{..._nuevaEntradaCambio(motivo,det),anterior}].slice(-30);
+  return cambios.map((c,i)=>{
+    if(i>=cambios.length-5) return c;
+    const {anterior,...detalle}=c;
+    return detalle;
+  });
+}
+
 function _nuevaEntradaCambio(motivo, det) {
   return { fecha: new Date().toISOString(), por: _quienCambia(), motivo: motivo, det: det };
 }
@@ -687,13 +699,14 @@ function verCambiosFormula(i) {
     document.body.appendChild(m);
   }
   const cambios = (f.cambios || []).slice().reverse();
-  const items = cambios.length ? cambios.map(c => {
+  const items = cambios.length ? cambios.map((c,j) => {
     const fecha = new Date(c.fecha);
     const fTxt = isNaN(fecha.getTime()) ? "" : fecha.toLocaleDateString("es-MX") + " " + fecha.toLocaleTimeString("es-MX", { hour: "2-digit", minute: "2-digit" });
     const det = (c.det || []).map(d => `<li><b>${safe(d.c)}:</b> <span style="color:#f87171; text-decoration:line-through;">${safe(d.a || "(vacío)")}</span> → <span style="color:#4ade80;">${safe(d.d || "(vacío)")}</span></li>`).join("");
     return `<div style="border:1px solid var(--borde); border-radius:8px; padding:10px; margin-bottom:10px;">
       <div style="font-size:0.8rem; color:var(--txt-suave);">📅 ${safe(fTxt)} · 👤 ${safe(c.por || "—")}</div>
       <div style="margin:4px 0;"><b>Motivo:</b> ${safe(c.motivo || "—")}</div>
+      ${c.anterior&&puedeAjustar("editar")?'<button class="btn" data-version="'+j+'">Recuperar como copia</button>':''}
       ${det ? `<ul style="margin:4px 0 0 18px; padding:0; font-size:0.85rem;">${det}</ul>` : ""}
     </div>`;
   }).join("") : '<p class="small-note">Esta fórmula no se ha modificado.</p>';
@@ -702,6 +715,14 @@ function verCambiosFormula(i) {
     <div style="max-height:60vh; overflow-y:auto;">${items}</div>
     <div class="modal-editor-actions"><button class="btn" onclick="document.getElementById('modalCambiosFormula').classList.remove('visible')">Cerrar</button></div>
   </div>`;
+  const sesion=contextoSeguro();
+  m.querySelectorAll('[data-version]').forEach(b=>b.onclick=()=>{
+    if(sesion!==contextoSeguro()||!puedeAjustar('editar')) return;
+    const anterior=cambios[b.dataset.version].anterior;
+    m.classList.remove("visible");
+    _llenarModalPropia(anterior,"base");
+    _prepararModoModalPropia("base",anterior);
+  });
   m.classList.add("visible");
 }
 
@@ -714,7 +735,7 @@ function _llenarModalPropia(f, modo) {
   set("fpMarca", f.marca || "SHERWIN WILLIAMS");
   set("fpLinea", f.tipo_pintura || f.linea || "BASE AGUA");
   set("fpBase", f.base_color || f.base || "EXTRA WHITE");
-  set("fpMaquina", String(Number(f.maquina) === 32 ? 32 : 64));
+  set("fpMaquina", String(f.maquina || divisionTinta(f)));
   set("fpCliente", modo === "base" ? "" : (f.cliente || ""));
   set("fpProducto", f.producto && f.producto !== "PINTURA PREPARADA" ? f.producto : (f.producto || ""));
   set("fpNotas", f.notas || "");
@@ -951,9 +972,7 @@ function guardarFormulaPropia() {
   if (errorEnTinta) return alert("Hubo un error en las cantidades. Revisa que estén bien escritas (ej. 1/64, 2 oz, 50 ML, 1 LT).");
   if (colorantes.length === 0) return alert("Debes llenar al menos una tinta completa.");
 
-  // Si detecta MAXITONER o ACCURATE, forzar máquina a 32avos
-  const usa32avos = colorantes.some(c => /MAXITONER|ACCURATE/i.test(c.tinta || ""));
-  const maquinaFinal = usa32avos ? 32 : maquina;
+  const maquinaFinal = maquina;
   const rgbManual = (document.getElementById("fpRGB")?.value || "").trim().replace("#", "").toUpperCase();
   if (rgbManual && !/^[0-9A-F]{6}$/.test(rgbManual)) {
     return alert("El RGB debe tener exactamente 6 caracteres (0-9 y A-F), o déjalo vacío para calcularlo automáticamente.");
@@ -1003,7 +1022,7 @@ function guardarFormulaPropia() {
       if (typeof mostrarToast === 'function') mostrarToast("No cambiaste nada, no se guardó");
       return;
     }
-    const cambios = (original.cambios || []).concat([_nuevaEntradaCambio(motivoCambio, det)]).slice(-30);
+    const cambios = guardarVersion(original,motivoCambio,det);
     delete nuevaFormula.fechaCreacion;
     auditar("Editar fórmula",descripcionRegistro(original)+" · "+motivoCambio);
     Object.assign(original, nuevaFormula, { cambios: cambios, fechaModificacion: new Date().toISOString() });
@@ -1092,6 +1111,7 @@ async function confirmarAjuste() {
     codigo: h.codigo,
     nombre: h.nombre,
     producto: "AJUSTE DE TINTE",
+    tipo_pintura: h.tipo_pintura || h.linea || "",
     base: h.base,
     tamano: h.tamano,
     comentarios: obsFinal,

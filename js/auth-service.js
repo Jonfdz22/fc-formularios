@@ -597,6 +597,7 @@ function _tabPermitida(id) {
   if (id === "tab-inicio") return true;
   const p = FC_AUTH.perfil;
   if (!p || p.estado !== "activo") return false;
+  if (id==="tab-stock") return puedeAjustar("inventario");
   if (p.esAdmin || id === "tab-config") return true;
   return Array.isArray(p.pestanas) && p.pestanas.includes(id);
 }

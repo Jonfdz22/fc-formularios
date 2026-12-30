@@ -287,7 +287,7 @@ function candidatosRescate(datos, actual, filtro, paso, diluir=false) {
     }
     opciones.push({f,agregar,extra,baseMl,exacta,excede:!!max && mlTinta(total)>max*factor+1e-8});
   }
-  return opciones.sort((a,b)=>a.baseMl-b.baseMl || a.extra-b.extra);
+  return opciones.sort((a,b)=>Number(a.excede)-Number(b.excede)||Number(b.exacta)-Number(a.exacta)||a.baseMl-b.baseMl||a.extra-b.extra);
 }
 
 function buscarRescate() {
@@ -318,7 +318,7 @@ function buscarRescate() {
   const actual=dosisComparacion({colorantes:tintas.map(([tinta,n])=>({tinta,oz_galon:n/128}))},4);
   const opciones=candidatosRescate(d,actual,normalizar(campoProd('buscarRescate').value),Number(campoProd('pasoRescate').value),campoProd('diluirRescate').checked);
   const resumen=document.createElement('p');
-  resumen.textContent=opciones.length ? d.linea+' · '+d.litros+' L · '+opciones.length+' opciones. Se muestran hasta 10 por menor base adicional y luego por menor tinta.' :
+  resumen.textContent=opciones.length ? d.linea+' · '+d.litros+' L · '+opciones.length+' opciones. Se priorizan capacidad, dosis compatibles, menor base adicional y menor tinta.' :
     'Sin opciones para estos datos. Se excluyen fórmulas incompatibles, incompletas o que requieren retirar tinta.';
   salida.append(resumen);
   for (const {f,agregar,extra,baseMl,exacta,excede} of opciones.slice(0,10)) {
@@ -337,7 +337,7 @@ function buscarRescate() {
     for (const [tinta,n] of agregar) {
       const renglon=document.createElement('div');
       const cantidad=Math.abs(n*4-Math.round(n*4))<1e-8 ? formatearOZExacto(n) : (n/128).toPrecision(6)+' oz aprox.';
-      renglon.textContent=tinta+' · + '+cantidad;
+      renglon.textContent=tinta+' · + '+cantidad+' · '+mlTinta(n).toFixed(3)+' mL · Total '+formatearOZExacto((actual.get(tinta)||0)+n);
       ficha.append(renglon);
     }
     salida.append(ficha);

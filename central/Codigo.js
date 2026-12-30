@@ -64,12 +64,20 @@ function registros(ruta) {
 }
 function sucursal(sid) {
   const ruta=sid==='shagun'?'':'sucursales/'+sid+'/';
-  return {formato:'relma-central-1',sucursalId:sid,fecha:instante,
+  reservar(1);
+  const [stock]=json(FIRE+':batchGet',{documents:[BASE+'/config/tintas_'+sid],readTime:instante});
+  const inventario=stock.missing?null:JSON.parse(stock.found.fields.registro.stringValue);
+  return {inventario,formato:'relma-central-1',sucursalId:sid,fecha:instante,
     fc_clientes:registros(ruta+'clientes'),fc_formulas_propias:registros(ruta+'formulasPropias'),
     fc_formulas_agregadas:registros(ruta+'catalogoAgregado'),fc_hist_prep:registros(ruta+'historial')};
 }
 function globales(config) {
-  const trozos=[], datos={formato:'relma-global-1',fecha:instante,
+  reservar(1);
+  const [p]=json(FIRE+':batchGet',{documents:[BASE+'/config/preciosTintas'],readTime:instante});
+  const preciosTintas=p.missing?null:JSON.parse(p.found.fields.registro.stringValue);
+  const traspasos=[];
+  listar('traspasos',(id,campos)=>traspasos.push({id,campos}));
+  const trozos=[], datos={formato:'relma-global-1',fecha:instante,preciosTintas,traspasos,
     etiquetasFirestore:config.etiquetas||null,sucursalesFirestore:config.sucursales||null,
     compartidas:registros('formulasCompartidas')};
   let meta;
@@ -111,7 +119,7 @@ function guardar(raiz,clave,datos) {
   if(bytes.length>4500000) throw Error('Copia comprimida demasiado grande');
   const sha=huella(bytes);
   const limite='relma_'+Utilities.getUuid();
-  const meta=JSON.stringify({name,parents:[dir],mimeType:'application/gzip'});
+  const meta=JSON.stringify({name,parents:[dir],mimeType:'application/gzip',appProperties:{relma:props.getProperty('origen')}});
   const inicio='--'+limite+'\r\nContent-Type: application/json; charset=UTF-8\r\n\r\n'+meta+
     '\r\n--'+limite+'\r\nContent-Type: application/gzip\r\n\r\n';
   const payload=Array.from(Utilities.newBlob(inicio).getBytes()).concat(Array.from(bytes),Array.from(Utilities.newBlob('\r\n--'+limite+'--\r\n').getBytes()));
@@ -121,6 +129,21 @@ function guardar(raiz,clave,datos) {
   if(!id || huella(llamar(DRIVE+'/'+id+'?alt=media').getContent())!==sha)
     throw Error('Drive no confirmó el contenido');
   return {id,sha,fecha:instante,bytes:bytes.length};
+}
+function activarLimpieza(){PropertiesService.getScriptProperties().setProperty('limpiar','1');}
+function desactivarLimpieza(){PropertiesService.getScriptProperties().setProperty('limpiar','0');}
+function limpiarCopias(dir,clave,copias){
+  validarTiempo();
+  const origen=props.getProperty('origen');
+  if(!/^[a-z0-9-]+$/i.test(origen)) return;
+  const q="'"+dir+"' in parents and trashed=false and appProperties has { key='relma' and value='"+origen+"' }";
+  const r=json(DRIVE+'?fields=files(id,name,createdTime,shared,ownedByMe)&pageSize=100&orderBy=createdTime%20desc&q='+encodeURIComponent(q));
+  for(const f of r.files.slice(14)){
+    if(!f.ownedByMe||f.shared||!f.name.startsWith('RELMA_'+clave+'_')||!f.name.endsWith('.json.gz')) continue;
+    if(copias.some(c=>c.id===f.id)||!(Date.parse(f.createdTime)<Date.now()-30*86400000)) continue;
+    validarTiempo();
+    json(DRIVE+'/'+encodeURIComponent(f.id)+'?fields=id,trashed',{trashed:true},'patch');
+  }
 }
 function respaldar() {
   const lock=LockService.getScriptLock();
@@ -179,6 +202,12 @@ function respaldar() {
       } catch(e) {
         completo=false;
         console.warn('Índice pendiente · '+sid);
+      }
+    }
+    if(completo&&props.getProperty('limpiar')==='1'){
+      for(const clave of claves){
+        try{limpiarCopias(carpeta(raiz,clave),clave,grupos[clave].copias);}
+        catch(e){console.warn('Limpieza pendiente · '+clave);}
       }
     }
     return completo;

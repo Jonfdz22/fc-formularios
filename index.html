@@ -13,7 +13,7 @@
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" type="image/png" sizes="192x192" href="icons/icon-192.png">
 <link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
-<link rel="stylesheet" href="app.css?v=1461">
+<link rel="stylesheet" href="app.css?v=147">
 </head>
 <body>
 <!-- PANTALLA DE ENTRADA (usuarios). La controla js/auth-service.js -->
@@ -50,6 +50,7 @@
     <button class="tab-btn" draggable="true" data-target="tab-comp" onclick="cambiarTab('tab-comp', this)">⚖️ Comparar</button>
     <button class="tab-btn" draggable="true" data-target="tab-rgb" onclick="cambiarTab('tab-rgb', this)">🎯 Buscar RGB</button>
     <button class="tab-btn" draggable="true" data-target="tab-hist" onclick="cambiarTab('tab-hist', this)">📋 Historial</button>
+    <button class="tab-btn" draggable="true" data-target="tab-stock" onclick="cambiarTab('tab-stock', this)">📦 Inventario</button>
     <button class="tab-btn" draggable="true" data-target="tab-config" onclick="cambiarTab('tab-config', this)">⚙️ Configuración</button>
   </div>
 
@@ -147,6 +148,8 @@
             <option value="TODAS">Todas</option>
             <option value="BASE AGUA">Base Agua</option>
             <option value="BASE SOLVENTE">Base Solvente</option>
+            <option value="INDUSTRIAL">Industrial · Maxitoner</option>
+            <option value="INDUSTRIAL ACCURATE">Industrial · Accurate</option>
           </select>
         </label>
         <label style="justify-content: flex-end; flex: 1;">
@@ -305,7 +308,7 @@
           <select id="marcaRescate"><option value="">Seleccionar</option><option>SHERWIN WILLIAMS</option><option>COMEX</option><option>BEREL</option></select>
         </label>
         <label>Línea
-          <select id="lineaRescate"><option value="">Según producto</option><option>BASE AGUA</option><option>BASE SOLVENTE</option></select>
+          <select id="lineaRescate"><option value="">Según producto</option><option>BASE AGUA</option><option>BASE SOLVENTE</option><option value="INDUSTRIAL">Industrial · Maxitoner</option><option value="INDUSTRIAL ACCURATE">Industrial · Accurate</option></select>
         </label>
         </div>
         <div class="fila">
@@ -646,6 +649,13 @@
   <div id="tab-hist" class="tab-content">
     <div class="panel">
       <h3>📋 Historial de Registros</h3>
+      <details class="control147">
+        <summary>Consultar historial en Firebase · Incluye más de 30 días</summary>
+        <div class="fila"><label>Desde<input type="date" id="archivoDesde"></label><label>Hasta<input type="date" id="archivoHasta"></label></div>
+        <button class="btn" onclick="leerArchivo()">Consultar hasta 100 registros</button>
+        <p id="estadoArchivo" role="status"></p><div id="listaArchivo"></div>
+        <button class="btn" id="masArchivo" hidden onclick="leerArchivo(true)">Siguientes 100</button>
+      </details>
       <div class="fila" style="align-items:center; margin:8px 0 14px">
         <strong id="histSucursal"></strong>
         <button type="button" class="btn secundario" id="histCambiarSucursal" hidden onclick="abrirMiCuenta()">Cambiar sucursal</button>
@@ -759,6 +769,15 @@
   </div>
 
   <!-- PESTAÑA CONFIGURACIÓN -->
+  <div id="tab-stock" class="tab-content">
+    <section class="control147" id="controlTintas">
+      <h2>Inventario de tintas</h2>
+      <p>Saldo total estimado de almacén, envases abiertos y máquina. Registra un conteo inicial por tinta. Cada preparación y ajuste descuenta según el historial. Las reimpresiones no descuentan.</p>
+      <p class="small-note">Si corriges o eliminas tickets se recalcula el saldo. Incluye solo los registros sincronizados. Verifica periódicamente con un conteo físico.</p>
+      <button class="btn" onclick="abrirStock()">Actualizar existencias</button>
+      <p id="estadoStock" role="status"></p><div id="panelStock"></div>
+    </section>
+  </div>
   <div id="tab-config" class="tab-content">
     <div class="panel">
       <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:10px; margin-bottom:15px;">
@@ -769,6 +788,12 @@
         </div>
       </div>
 
+      <details id="delegado" class="control147" hidden>
+        <summary>Recuperar registros de mi sucursal</summary>
+        <p>Solo registros faltantes de clientes, fórmulas propias e historial. Selecciona una copia de confianza.</p>
+        <input id="archivoDelegado" type="file" accept=".json,.gz" onchange="restaurarArchivoSucursal(this)">
+        <div id="recuperacionDelegada"></div>
+      </details>
       <details id="carpetaTienda" class="config-group" hidden ontoggle="if(this.open) consultarCarpetaTienda()">
         <summary>Respaldos de mi sucursal</summary>
         <div class="config-content">
@@ -781,6 +806,11 @@
       <details id="seguridadLocal" class="config-group" hidden ontoggle="mostrarSeguridad()">
         <summary>Seguridad y sincronización</summary>
         <div class="config-content">
+          <details class="control147"><summary>Diagnóstico del equipo y la sucursal</summary>
+            <p>Compara esta PC con Firebase. Hasta 501 lecturas por colección, solo al solicitarlo. Ejecuta en ambos equipos para localizar diferencias.</p>
+            <button class="btn" onclick="diagnosticar(this)">Comparar con Firebase</button>
+            <button class="btn secundario" onclick="probarSalida(this)">Imprimir etiqueta de prueba</button>
+            <div id="resultadoDiagnostico" role="status"></div></details>
           <h4>Respaldos de la sucursal activa</h4>
           <p id="copiasSucursal" role="status"></p>
           <details id="restaurarTienda" ontoggle="if(!this.open) limpiarRevisionDrive()">
@@ -815,6 +845,7 @@
               <a href="https://github.com/Jonfdz22/fc-formularios/blob/main/docs/central-144.md" target="_blank" rel="noopener">Guía, permisos y límites</a>
             </details>
           </section>
+          <details class="control147"><summary>Google Drive · Copia manual y carpeta de esta PC</summary>
           <h4>Google Drive en línea · Copia manual opcional</h4>
           <strong id="destinoDriveWeb"></strong>
           <p class="small-note">Copia manual de la sucursal activa en Mi unidad. Elige la cuenta de Google que administra Firebase. Si aparece «Google listo», pulsa el botón otra vez.</p>
@@ -833,6 +864,7 @@
           <p id="estadoAuto" role="status" style="overflow-wrap:anywhere"></p>
           <p id="avisoCarpeta" role="status"></p>
           <p class="small-note">Activa la copia diaria en una PC por sucursal. Elige una carpeta sincronizada por Drive para escritorio. La app crea fc-formularios y la subcarpeta de la sucursal. La app verifica el archivo local y Drive para escritorio confirma la subida.</p>
+          </details>
           <h4>Sincronización de la sucursal</h4>
           <div id="resumenSync" role="status"></div>
           <div class="fila"><button class="btn secundario" onclick="mostrarSeguridad()">Actualizar estado</button>
@@ -1024,10 +1056,10 @@
           <input type="text" id="fpMarca" list="listaMarcasDatalist" value="SHERWIN WILLIAMS" style="text-transform: uppercase;">
         </label>
         <label>Línea:
-          <select id="fpLinea">
+          <select id="fpLinea" onchange="document.getElementById('fpMaquina').value=divisionTinta({tipo_pintura:this.value})">
             <option value="BASE AGUA">BASE AGUA</option>
             <option value="BASE SOLVENTE">BASE SOLVENTE</option>
-            <option value="INDUSTRIAL">INDUSTRIAL</option>
+            <option value="INDUSTRIAL">Industrial · Maxitoner</option><option value="INDUSTRIAL ACCURATE">Industrial · Accurate</option>
           </select>
         </label>
       </div>
@@ -1270,7 +1302,7 @@
   <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore-compat.js"></script>
 
     <!-- Módulos de la Aplicación -->
-  <script src="js/firebase-config.js?v=1461"></script>
+  <script src="js/firebase-config.js?v=147"></script>
   <script src="js/constants.js?v=140"></script>
   <script src="js/colores-rgb-data.js?v=140"></script>
   <script src="js/rgb-model.js?v=140"></script>
@@ -1279,25 +1311,26 @@
   <script src="js/datos-service.js?v=143"></script>
   <script src="js/storage-service.js?v=1435"></script>
   <script src="js/clients-service.js?v=140"></script>
-  <script src="js/mixer-service.js?v=1461"></script>
+  <script src="js/mixer-service.js?v=147"></script>
   <script src="js/vendor/qrcode.js?v=1"></script>
   <script src="js/etiqueta-service.js?v=1421"></script>
   <script src="js/dymo-service.js?v=1441"></script>
   <script src="js/pdf-service.js?v=140"></script>
-  <script src="js/catalog-service.js?v=1421"></script>
-  <script src="js/app.js?v=143"></script>
+  <script src="js/catalog-service.js?v=147"></script>
+  <script src="js/app.js?v=147"></script>
   <script src="js/equipo.js?v=1432"></script>
-  <script src="js/produccion.js?v=146"></script>
-  <script src="js/central.js?v=145"></script>
+  <script src="js/produccion.js?v=147"></script>
+  <script src="js/control.js?v=147"></script>
+  <script src="js/central.js?v=147"></script>
   <script src="js/conexiones.js?v=145"></script>
-  <script src="js/seguridad.js?v=145"></script>
-  <script src="js/ajustes.js?v=1421"></script>
-  <script src="js/auth-service.js?v=1402"></script>
+  <script src="js/seguridad.js?v=147"></script>
+  <script src="js/ajustes.js?v=147"></script>
+  <script src="js/auth-service.js?v=147"></script>
   <script src="js/sync-service.js?v=1441"></script>
   <script src="js/cola-impresion.js?v=1441"></script>
   <script src="js/wakelock-service.js?v=140"></script>
   <script src="js/actualizar-service.js?v=143"></script>
-  <script src="js/foto-color.js?v=143"></script>
-  <script src="js/estadisticas-service.js?v=1432"></script>
+  <script src="js/foto-color.js?v=147"></script>
+  <script src="js/estadisticas-service.js?v=147"></script>
 </body>
 </html>

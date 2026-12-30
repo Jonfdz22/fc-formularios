@@ -132,6 +132,19 @@ function previsualizarCentral(datos,panel,sesion) {
     resumen.textContent=titulo+' · '+cantidad+' ausentes en esta PC de '+lista.length;
     panel.append(grupo);
   }
+  if(datos.inventario?.tintas&&sesionDriveValida(sesion)){
+    botonStock(panel,'Recuperar inventario si está ausente',async()=>{
+      const sid=datos.sucursalId,ref=refStock(sid);
+      if(!confirm('¿Recuperar el inventario de '+nombreSucursal(sid)+'? Verifica después los traspasos y las existencias físicas.')) return;
+      await fcDb.runTransaction(async tx=>{
+        const snap=await tx.get(ref);
+        validarRecuperacion(sid,sesion);
+        if(!sesionDriveValida(sesion)||snap.exists) throw Error('Se requiere administrador y un inventario ausente.');
+        tx.set(ref,{registro:JSON.stringify(datos.inventario)});
+      });
+      alert('Inventario recuperado. Revisa el conteo.');
+    });
+  }
   if(!candidatos.length) return;
   const boton=document.createElement('button'), estado=document.createElement('p');
   boton.className='btn';
@@ -140,11 +153,11 @@ function previsualizarCentral(datos,panel,sesion) {
   boton.onclick=async()=>{
     const filas=candidatos.filter(c=>c.input.checked);
     if(!filas.length || filas.length>100) {estado.textContent='Selecciona entre 1 y 100 registros.';return;}
-    if(!confirm('¿Descargar una copia local preventiva y recuperar '+filas.length+' registros en '+nombreSucursal(datos.sucursalId)+'? Los cambios se sincronizarán con la sucursal.')) return;
+    if(!confirm('¿Recuperar '+filas.length+' registros en '+nombreSucursal(datos.sucursalId)+'? Los cambios se sincronizarán con la sucursal.')) return;
     boton.disabled=true;
     try {
       validarRecuperacion(datos.sucursalId,sesion);
-      if(!await descargarRespaldo() || !confirm('¿Se descargó la copia preventiva? Acepta para recuperar los datos.')) return;
+      if(sesionDriveValida(sesion) && (!await descargarRespaldo() || !confirm('¿Se descargó la copia preventiva? Acepta para recuperar los datos.'))) return;
       const n=await recuperarCentral(filas,datos.sucursalId,sesion);
       estado.textContent='Recuperados · '+n+' · Ya existentes en Firebase · '+(filas.length-n);
       auditar('Recuperación central',datos.fecha+' · '+n);
@@ -153,12 +166,16 @@ function previsualizarCentral(datos,panel,sesion) {
     finally {boton.disabled=false;}
   };
 }
+function puedeRecuperar(s){
+  return sesionDriveValida(s)||(s===contextoSeguro() && puedeAjustar('restaurar'));
+}
 function validarRecuperacion(sid,sesion) {
-  if(!sesionDriveValida(sesion)||sucursalTrabajo()!==sid||!SYNC.listo||!SYNC.activo||!navigator.onLine)
+  if(!puedeRecuperar(sesion)||sucursalTrabajo()!==sid||!SYNC.listo||!SYNC.activo||!navigator.onLine)
     throw Error('Confirma la sucursal y espera a que termine la sincronización.');
 }
 async function recuperarCentral(filas,sid,sesion) {
   validarRecuperacion(sid,sesion);
+  if(!sesionDriveValida(sesion)&&filas.some(f=>!['clientes','propias','historial'].includes(f.k))) throw Error('Sin permiso de recuperación.');
   const refs=filas.map(({k,registro})=>fcCol(SYNC_COLS[k].col,sid).doc(registro.id));
   return fcDb.runTransaction(async tx=>{
     const documentos=await Promise.all(refs.map(ref=>tx.get(ref)));
@@ -191,17 +208,20 @@ async function restaurarArchivoSucursal(input,desdeDrive=false) {
   }
   const revision=revisionDrive;
   const archivo=input.files[0], sesion=contextoSeguro(), sid=sucursalTrabajo();
-  const panel=porIdSeg('revisionArchivo');
+  const delegado=input===porIdSeg('archivoDelegado');
+  const autorizado=()=>delegado?puedeRecuperar(sesion):sesionDriveValida(sesion);
+  const panel=porIdSeg(delegado?'recuperacionDelegada':'revisionArchivo');
   panel.replaceChildren();
-  if(!archivo || !sesionDriveValida(sesion)) return;
+  if(!archivo || !autorizado()) return;
   try {
-    const d=JSON.parse(await archivo.text());
-    if(revision!==revisionDrive||!sesionDriveValida(sesion)||input.files[0]!==archivo) return;
+    if(archivo.size>25000000) throw Error('Archivo demasiado grande.');
+    const d=/\.gz$/i.test(archivo.name)?await new Response(archivo.stream().pipeThrough(new DecompressionStream('gzip'))).json():JSON.parse(await archivo.text());
+    if(revision!==revisionDrive||!autorizado()||input.files[0]!==archivo) return;
     if(d.sucursalId!==sid) throw Error('Selecciona un respaldo identificado de '+nombreSucursal(sid)+'.');
     const datos={sucursalId:sid,fecha:archivo.name};
     let total=0;
     for(const k of ['clientes','propias','historial','agregadas']) {
-      const clave=SYNC_COLS[k].clave, v=d[clave]??[];
+      const clave=SYNC_COLS[k].clave, v=delegado&&k==='agregadas'?[]:d[clave]??[];
       const lista=typeof v==='string'?JSON.parse(v):v;
       if(!Array.isArray(lista)||lista.some(r=>typeof r?.id!=='string'||!r.id||r.id.includes('/')))
         throw Error('Registros sin identificador válido. Revisa el archivo en Datos → Importar.');
@@ -211,7 +231,7 @@ async function restaurarArchivoSucursal(input,desdeDrive=false) {
     if(!total) throw Error('Sin registros de sucursal para recuperar.');
     previsualizarCentral(datos,panel,sesion);
   } catch(e) {
-    if(revision===revisionDrive&&sesionDriveValida(sesion)&&input.files[0]===archivo) panel.textContent=e.message;
+    if(revision===revisionDrive&&autorizado()&&input.files[0]===archivo) panel.textContent=e.message;
   }
 }
 

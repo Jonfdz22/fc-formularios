@@ -19,6 +19,8 @@ ctx.llamar=(url,op)=>{
   const result=x=>({getContentText:()=>JSON.stringify(x)});
   if(url.endsWith(':batchGet')){
     const [name,status]=JSON.parse(op.payload).documents;
+    if(name.includes('/config/tintas_')) return result([{found:{fields:{registro:{stringValue:'{"revision":7}'}}}}]);
+    if(name.endsWith('/config/preciosTintas')) return result([{missing:name}]);
     const values=['shagun','chapala'].map(id=>({mapValue:{fields:{id:{stringValue:id}}}}));
     return result([{found:{name,fields:{sucursales:{arrayValue:{values}}}},readTime:new Date().toISOString()},
       resumen?{found:{name:status,fields:resumen,updateTime:'fecha'}}:{missing:status}]);
@@ -55,6 +57,7 @@ assert.deepEqual(indices.shagun.copias,[{fecha:copia.fecha,bytes:copia.bytes}]);
 assert.deepEqual(Object.keys(indices).sort(),['chapala','shagun']);
 const datos=await ctx.verificarCentral(primera,copia,'shagun');
 assert.equal(datos.fc_clientes.length,1);
+assert.equal(datos.inventario.revision,7);
 await assert.rejects(ctx.verificarCentral(primera,copia,'chapala'),/sucursal/);
 await assert.rejects(ctx.verificarCentral(primera,{...copia,sha:'x'},'shagun'),/coincide/);
 fallo=true;

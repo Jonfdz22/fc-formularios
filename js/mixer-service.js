@@ -322,7 +322,7 @@ function formatear128ATexto(total128) {
   if (f64 > 0) partes.push(`${f64}/64`);
   if (f128 > 0) partes.push(`${f128}/128`);
 
-  const fracTexto = partes.length > 0 ? partes.join(" + ") : "0";
+  const fracTexto = divisionTinta({tipo_pintura:lineaMezcla()})===32 ? formatearOZConMaquina(total128,32,false) : (partes.length > 0 ? partes.join(" + ") : "0");
 
   // Equivalente métrico en mL o LT
   const ml = (total128 / 128) * (964 / 32);
@@ -719,7 +719,7 @@ function cargarOrigenMezcla(f){
     campoProd('mezcladorNombreColor').value||campoProd('mezcladorCodigoColor').value)&&
     !confirm('¿Reemplazar la fórmula, nombre, código y pasos actuales? Se conservan cliente y notas.')) return;
   const {codigo,nombre,marca,tipo_pintura,linea,base_color,base,producto,colorantes,tipo,tamano}=f;
-  const fuente={maquina:Number(f.maquina)===32?32:64,codigo,nombre,marca,tipo_pintura,linea,base_color,base,producto,tipo,tamano,
+  const fuente={maquina:divisionTinta(f),codigo,nombre,marca,tipo_pintura,linea,base_color,base,producto,tipo,tamano,
     colorantes:colorantes.map(({tinta,oz_litro,oz_galon,oz_cubeta})=>({tinta,oz_litro,oz_galon,oz_cubeta}))};
   SESION_IGUALAR={tintas:{...original},pasos:[],origen:{f:fuente,original,litros,dosificado}};
   seleccionarOrigen('marcaRescate',marca||'SHERWIN WILLIAMS');
@@ -738,7 +738,7 @@ function referenciaMezcla(){
 function textoDosisOrigen(n){
   const o=SESION_IGUALAR.origen;
   // Mismo redondeo visual que Preparar. La dosis original se conserva para los cálculos.
-  return formatearOZConMaquina(n,o?.f.maquina||64,!!o?.exacto)||'< 1/512';
+  return formatearOZConMaquina(n,o?.f.maquina||divisionTinta({tipo_pintura:lineaMezcla()}),!!o?.exacto)||'< 1/512';
 }
 function validarOrigenMezcla(){
   const o=SESION_IGUALAR.origen;
@@ -858,7 +858,10 @@ function pintarDosisOrigen(panel){
     const nombre=document.createElement('b');
     nombre.textContent=tinta;
     const inicial=document.createElement('small');
-    inicial.textContent='Original · '+textoDosisOrigen(o.original[tinta]||0);
+    const base=o.original[tinta]||0, diferencia=n-base;
+    inicial.textContent='Original · '+textoDosisOrigen(base)+(Math.abs(diferencia)>1e-8?
+      ' · '+(diferencia>0?'Agregado +':'Reducido −')+textoDosisOrigen(Math.abs(diferencia))+
+      ' ('+mlTinta(Math.abs(diferencia)).toFixed(3)+' mL)':' · Sin cambios');
     const cantidad=document.createElement('input');
     cantidad.type='text';
     cantidad.value=textoDosisOrigen(n);

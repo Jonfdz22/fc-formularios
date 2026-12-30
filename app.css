@@ -2311,3 +2311,18 @@ body.moderno #tab-inicio > #busquedaGeneral {display:block}
 body.light-mode #buscarOrigen { color-scheme: light; }
 #buscarOrigen::placeholder { color: var(--txt-suave); opacity: 1; }
 #buscarOrigen:autofill { -webkit-text-fill-color: var(--txt); box-shadow: 0 0 0 100px var(--fondo) inset; }
+
+.control147 {background:var(--fondo-suave);border:1px solid var(--borde);border-radius:12px;padding:14px;margin:12px 0;overflow-wrap:anywhere}
+.control147 summary {cursor:pointer;color:var(--primario);font-weight:700}
+.control147 p,#listaArchivo>* {margin:10px 0}
+.stock-grid {display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,210px),1fr));gap:10px;margin:12px 0}
+button.stock-item {display:flex;flex-direction:column;gap:5px;align-items:flex-start;text-align:left;background:var(--fondo);color:var(--txt);border:1px solid var(--borde);border-radius:12px;padding:14px;cursor:pointer;height:auto;white-space:normal}
+.stock-item:hover,.stock-item:focus-visible {outline:2px solid var(--primario)}
+button.stock-alerta {border-color:#d99325}
+#editarStock {scroll-margin-top:90px}
+#panelStock details,#panelStock h3,#editarStock form {margin:16px 0}
+#panelStock .btn {margin:5px 6px 5px 0}
+#editarStock:not(:empty) {padding:14px;border:1px solid var(--borde);border-radius:12px;background:var(--fondo)}
+#editarStock select,#editarStock input {width:100%;min-width:0}
+#editarStock>select {max-width:250px}
+#panelStock .stock-item small {font-size:.84rem}
