@@ -30,8 +30,10 @@ with sync_playwright() as pw:
         FieldValue: {delete: () => null}
       }};
       const prefs = {}, writes = [];
+      let recibirVista;
       fcDb = {collection: name => ({doc: id => ({
         onSnapshot(opts, fn) {
+          if(name==='preferencias') recibirVista=fn;
           fn({data: () => prefs[id], metadata: {}});
           return () => {};
         },
@@ -154,6 +156,29 @@ with sync_playwright() as pw:
       verificar(n === 1, 'respaldo verificado');
       login('uno');
       verificar(document.body.classList.contains('moderno'), 'recuperar tema');
+      const guardar=cuentaVista.ref.set;
+      cuentaVista.ref.set=async v=>{
+        recibirVista({data:()=>v,metadata:{hasPendingWrites:true}});
+        recibirVista({data:()=>({...v,modo:'dark'}),metadata:{}});
+        throw Object.assign(Error('rechazo'),{code:'permission-denied'});
+      };
+      for(const estilo of ['win98','xp']){
+        estiloVista.value=estilo;
+        estiloVista.dispatchEvent(new Event('change'));
+        await new Promise(r=>setTimeout(r,30));
+        verificar(modoColor.value===estilo && document.body.classList.contains('vintage'),'reversión de color');
+        verificar(!reintentarVista.hidden && estadoVista.textContent.includes('rechazó'),'aviso de rechazo');
+      }
+      cuentaVista.ref.set=guardar;
+      login('dos');
+      login('uno');
+      await new Promise(r=>setTimeout(r,80));
+      verificar(modoColor.value==='xp' && estiloVista.value==='xp','recuperar XP local');
+      await guardarVista();
+      verificar(prefs.uno.modo==='xp' && reintentarVista.hidden,'reintentar');
+      recibirVista({data:()=>({...prefs.uno,modo:'win98'}),metadata:{}});
+      verificar(modoColor.value==='win98' && estiloVista.value==='xp','combinación remota');
+      recibirVista({data:()=>({...prefs.uno,estilo:'moderno',modo:'auto'}),metadata:{}});
     }""")
     page.evaluate('''() => {
       window.HISTORIAL_PREP = [{contador:'001', usuario:'Ana', cliente:'Demo',

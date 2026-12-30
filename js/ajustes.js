@@ -86,21 +86,35 @@ function iniciarApariencia(uid) {
   aplicarVista(null);
   const estado = document.getElementById("estadoVista");
   estado.textContent = "";
+  document.getElementById("reintentarVista").hidden=true;
   if (!uid) return;
   const clave = "fc_vista_" + uid;
   try { aplicarVista(JSON.parse(localStorage.getItem(clave))); } catch {}
   const ref = fcDb.collection("preferencias").doc(uid);
   const sesion = cuentaVista = { uid, ref, clave, cancelar: () => {} };
+  // Una escritura rechazada produce otra instantánea con la preferencia anterior.
+  // Recuperar la elección local incluso si localStorage ya estaba lleno.
+  idbGet(clave+":pendiente").then(v=>{
+    if (!v || sesion!==cuentaVista || sesion.editada || firmaVista(v)===sesion.anterior) return;
+    sesion.pendiente=v;
+    aplicarVista(v);
+    avisoVista("Apariencia local pendiente de sincronizar.");
+  }).catch(()=>{});
   // Solo se escucha el documento privado, sin invalidar la lista compartida de usuarios.
   sesion.cancelar = ref.onSnapshot({includeMetadataChanges:true}, snap => {
     if (sesion !== cuentaVista) return;
     const v = snap.data();
+    if (snap.metadata.hasPendingWrites) return;
+    if (sesion.pendiente) {
+      if (snap.metadata.fromCache || firmaVista(v)!==firmaVista(sesion.pendiente)) return;
+      confirmarVista(sesion,v);
+    }
     if (!v && snap.metadata.fromCache) {
       estado.textContent = "Esperando preferencias de la nube";
       return;
     }
     if (v) { try { localStorage.setItem(clave, JSON.stringify(v)); } catch {} }
-    const json = JSON.stringify(v ? { modo:v.modo, estilo:v.estilo, orden:v.orden } : null);
+    const json = firmaVista(v);
     if (sesion.anterior !== json) aplicarVista(v);
     sesion.anterior = json;
     estado.textContent = snap.metadata.hasPendingWrites ? "Pendiente de sincronizar" :
@@ -110,14 +124,48 @@ function iniciarApariencia(uid) {
   });
 }
 
-function guardarVista() {
+function firmaVista(v) {
+  return JSON.stringify(v ? {modo:v.modo,estilo:v.estilo,orden:v.orden} : null);
+}
+
+function cambiarEstiloVista(estilo) {
+  if (estilo==="xp" || estilo==="win98") document.getElementById("modoColor").value=estilo;
+  guardarVista();
+}
+
+function avisoVista(texto) {
+  document.getElementById("estadoVista").textContent=texto;
+  document.getElementById("reintentarVista").hidden=false;
+}
+
+function confirmarVista(s,v) {
+  s.anterior=firmaVista(v);
+  s.pendiente=null;
+  idbSet(s.clave+":pendiente",null).catch(()=>{});
+  if (s!==cuentaVista) return;
+  document.getElementById("reintentarVista").hidden=true;
+  document.getElementById("estadoVista").textContent="Preferencias sincronizadas";
+}
+
+async function guardarVista() {
   pintarTema();
   const s = cuentaVista;
   if (!s) return;
   const v = { modo: document.getElementById("modoColor").value, estilo: document.getElementById("estiloVista").value, orden: ordenActual() };
-  if (JSON.stringify(v) === s.anterior) return;
+  if (!s.pendiente && firmaVista(v)===s.anterior) return;
+  s.editada=true;
+  s.pendiente=v;
+  document.getElementById("reintentarVista").hidden=true;
+  document.getElementById("estadoVista").textContent="Pendiente de sincronizar";
   try { localStorage.setItem(s.clave, JSON.stringify(v)); } catch {}
-  s.ref.set(v).catch(() => {
-    if (s === cuentaVista) document.getElementById("estadoVista").textContent = "No se pudo guardar la preferencia en Firebase.";
-  });
+  idbSet(s.clave+":pendiente",v).catch(()=>{});
+  try {
+    await s.ref.set(v);
+    if (s.pendiente===v && s===cuentaVista) confirmarVista(s,v);
+  } catch (error) {
+    if (s!==cuentaVista || s.pendiente!==v) return;
+    avisoVista(error.code==="permission-denied"
+      ? "Apariencia aplicada en este equipo. Firebase rechazó el cambio. Revisa las reglas de preferencias."
+      : "Apariencia aplicada en este equipo. Falta sincronizarla con tu cuenta.");
+  }
 }
