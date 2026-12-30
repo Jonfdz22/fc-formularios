@@ -155,7 +155,7 @@ function buscarClientes(termino, soloActivos = true) {
   return (window.CLIENTES || []).filter(c => {
     if (soloActivos && c.activo === false) return false;
     if (!q) return true;
-    const matchNom = String(c.nombre || "").toLowerCase().includes(q);
+    const matchNom = String(c.nombre || "").toLowerCase().includes(q) || (qNorm && _normCli(c.nombre).includes(qNorm));
     const matchTel = String(c.telefono || "").replace(/\D/g, "").includes(q);
     const matchNotas = String(c.notas || "").toLowerCase().includes(q);
     const matchFormula = clientesConFormula
@@ -275,7 +275,17 @@ function renderizarListaClientes() {
 
   const termino = (document.getElementById("buscarClienteInput")?.value || "").trim();
   const soloActivos = document.getElementById("chkSoloClientesActivos")?.checked ?? true;
-  const lista = buscarClientes(termino, soloActivos);
+  const coincidencias = buscarClientes(termino, false);
+  const lista = soloActivos ? coincidencias.filter(c => c.activo !== false) : coincidencias;
+  const ocultos = coincidencias.length - lista.length;
+  document.getElementById("clientesVisibles").textContent = "Mostrando " + lista.length;
+  document.getElementById("clientesOcultos").hidden = !ocultos;
+  const ver = document.getElementById("verClientesInactivos");
+  ver.textContent = ocultos === 1 ? "Mostrar también 1 cliente inactivo" : "Mostrar también " + ocultos + " clientes inactivos";
+  ver.onclick = () => {
+    document.getElementById("chkSoloClientesActivos").checked = false;
+    renderizarListaClientes();
+  };
 
   const totalEl = document.getElementById("totalClientesRegistrados");
   if (totalEl) totalEl.textContent = window.CLIENTES.length;
@@ -284,11 +294,11 @@ function renderizarListaClientes() {
     contenedor.innerHTML = `
       <div class="tarjeta-vacia" style="grid-column: 1 / -1; text-align: center; padding: 40px 20px; background: var(--bg-card); border: 1px dashed var(--borde); border-radius: 12px;">
         <span style="font-size: 2.5rem; display: block; margin-bottom: 10px;">👥</span>
-        <h4 style="margin: 0 0 8px 0; color: var(--txt);">No se encontraron clientes</h4>
+        <h4 style="margin: 0 0 8px 0; color: var(--txt);">${ocultos ? 'Solo hay clientes inactivos' : 'No se encontraron clientes'}</h4>
         <p style="margin: 0 0 15px 0; font-size: 0.9rem; color: var(--txt-suave);">
-          ${termino ? 'No hay coincidencias con la búsqueda.' : 'Aún no tienes clientes registrados.'}
+          ${ocultos ? 'Usa el botón de arriba para verlos.' : termino ? 'No hay coincidencias con la búsqueda.' : 'Aún no tienes clientes registrados.'}
         </p>
-        <button class="btn" onclick="abrirModalNuevoCliente()">+ Registrar Primer Cliente</button>
+
       </div>
     `;
     return;
@@ -301,15 +311,15 @@ function renderizarListaClientes() {
     const waLink = telLimpio ? `https://wa.me/52${telLimpio}` : null;
 
     return `
-      <div class="tarjeta-cliente ${!c.activo ? 'cliente-inactivo' : ''}">
+      <div class="tarjeta-cliente ${c.activo === false ? 'cliente-inactivo' : ''}">
         <div class="cliente-header">
           <div class="cliente-avatar">${c.nombre.charAt(0).toUpperCase()}</div>
           <div class="cliente-info">
             <h4 class="cliente-nombre">${safe(c.nombre)}</h4>
             ${c.contacto ? `<small class="cliente-contacto">👤 ${safe(c.contacto)}</small>` : ''}
           </div>
-          <span class="badge ${c.activo ? 'badge-activo' : 'badge-inactivo'}">
-            ${c.activo ? 'Activo' : 'Inactivo'}
+          <span class="badge ${c.activo !== false ? 'badge-activo' : 'badge-inactivo'}">
+            ${c.activo !== false ? 'Activo' : 'Inactivo'}
           </span>
         </div>
 
@@ -349,6 +359,7 @@ function renderizarListaClientes() {
  * Abre modal para nuevo cliente
  */
 function abrirModalNuevoCliente() {
+  document.getElementById("duplicadoCliente").hidden = true;
   document.getElementById("modalClienteTitulo").textContent = "➕ Nuevo Cliente";
   document.getElementById("clienteId").value = "";
   document.getElementById("clienteNombre").value = "";
@@ -371,6 +382,7 @@ function editarCliente(id) {
   if (!autorizarAccion("editar")) return;
   const c = obtenerClientePorId(id);
   if (!c) return;
+  document.getElementById("duplicadoCliente").hidden = true;
   document.getElementById("modalClienteTitulo").textContent = "✏️ Editar Cliente";
   document.getElementById("clienteId").value = c.id;
   document.getElementById("clienteNombre").value = c.nombre || "";
@@ -417,7 +429,27 @@ function guardarModalCliente() {
   const parecidos = buscarClientesParecidos(nombre, telefono, id);
   const identico = parecidos.find(x => x.motivo === "mismo nombre");
   if (identico) {
-    alert(`Ya existe un cliente con ese nombre: "${identico.c.nombre}"${identico.c.telefono ? " (" + identico.c.telefono + ")" : ""}.\n\nBúscalo en la lista o añade un distintivo al nombre (ej. "Juan Pérez - Taller Norte").`);
+    const c = identico.c;
+    const aviso = document.getElementById("duplicadoCliente");
+    const sesion = contextoSeguro();
+    const inactivo = c.activo === false;
+    const editable = puedeAjustar("editar");
+    aviso.querySelector("button").hidden = !editable;
+    const mensajes = [`Ya existe «${c.nombre}»${c.telefono ? " (" + c.telefono + ")" : ""}.`,
+      inactivo ? "Está inactivo." : "Está activo."];
+    if (!editable) mensajes.push("Solicita la edición a un administrador.");
+    else {
+      if (inactivo) mensajes.push("Para reactivarlo, abre su registro, marca Cliente Activo y guarda.");
+      mensajes.push("Al abrirlo se descartarán los cambios sin guardar.");
+    }
+    aviso.querySelector("p").textContent = mensajes.join(" ");
+    aviso.querySelector("button").onclick = () => {
+      if (sesion !== contextoSeguro() || !obtenerClientePorId(c.id)) return cerrarModalCliente();
+      editarCliente(c.id);
+    };
+    aviso.hidden = false;
+    document.getElementById("clienteNombre").oninput = () => { aviso.hidden = true; };
+    aviso.scrollIntoView({block:"nearest"});
     return;
   }
   if (parecidos.length) {
@@ -456,6 +488,11 @@ function guardarModalCliente() {
   }
 
   persistirClientes();
+  if (document.getElementById("tab-clientes").classList.contains("activo")) {
+    const buscar = document.getElementById("buscarClienteInput");
+    if (buscar.value.trim()) buscar.value = nombre;
+    if (!activo) document.getElementById("chkSoloClientesActivos").checked = false;
+  }
   // Si el cliente se creó desde otra pestaña (ej. Igualar Color), dejarlo ya elegido allí
   const destinoSel = window._clienteDestinoSelect;
   cerrarModalCliente();

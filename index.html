@@ -279,10 +279,13 @@
           <input type="checkbox" id="chkSoloClientesActivos" checked onchange="renderizarListaClientes()"> Mostrar solo activos
         </label>
         <div style="font-size: 0.9rem; color: var(--txt-suave);">
-          Total registrados: <b id="totalClientesRegistrados" style="color: var(--primario);">0</b>
+          <span id="clientesVisibles"></span> de <b id="totalClientesRegistrados" style="color: var(--primario);">0</b>
         </div>
       </div>
 
+      <div id="clientesOcultos" hidden style="margin-bottom:12px">
+        <button class="btn secundario btn-sm" id="verClientesInactivos" type="button"></button>
+      </div>
       <div id="gridClientes" class="clientes-grid"></div>
     </div>
   </div>
@@ -1164,6 +1167,10 @@
     <div class="modal-content" style="background: var(--fondo-suave); border: 1px solid var(--borde); border-radius: 14px; max-width: 480px; width: 100%; padding: 25px; box-shadow: 0 10px 30px rgba(0,0,0,0.5);">
       <h3 id="modalClienteTitulo" style="margin-top: 0; color: var(--primario);">➕ Nuevo Cliente</h3>
       <input type="hidden" id="clienteId">
+      <div id="duplicadoCliente" role="status" hidden style="padding:12px;margin:10px 0;border:1px solid var(--borde);border-radius:var(--radio);overflow-wrap:anywhere">
+        <p style="margin:0 0 8px"></p>
+        <button type="button" class="btn secundario btn-sm">Abrir registro existente</button>
+      </div>
 
       <div class="fila" style="margin-bottom: 12px;">
         <label style="width: 100%;">Nombre del Cliente / Empresa *:
@@ -1331,7 +1338,7 @@
   <script defer crossorigin="anonymous" src="https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore-compat.js"></script>
 
     <!-- Módulos de la Aplicación -->
-  <script defer src="js/firebase-config.js?v=1521"></script>
+  <script defer src="js/firebase-config.js?v=1522"></script>
   <script defer src="js/constants.js?v=140"></script>
   <script defer src="js/colores-rgb-data.js?v=140"></script>
   <script defer src="js/rgb-model.js?v=140"></script>
@@ -1339,7 +1346,7 @@
   <script defer src="js/paginas-sw.js?v=140"></script>
   <script defer src="js/datos-service.js?v=148"></script>
   <script defer src="js/storage-service.js?v=149"></script>
-  <script defer src="js/clients-service.js?v=1512"></script>
+  <script defer src="js/clients-service.js?v=1522"></script>
   <script defer src="js/mixer-service.js?v=151"></script>
   <script defer src="js/vendor/qrcode.js?v=1"></script>
   <script defer src="js/etiqueta-service.js?v=1421"></script>
